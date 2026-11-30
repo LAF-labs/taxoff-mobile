@@ -46,8 +46,6 @@ export const PHONE_TEXT_MAX = 2000;
 /** 판정 입력 상한(바이트, chat_route_v1 maxInputBytes와 같다). 넘으면 판정 없이 돈다. */
 export const PHONE_ROUTE_MAX_BYTES = 4096;
 const REPLAY_MAX = 12;
-/** 대화 세션 하나(실행 토큰 하나)로 여는 사용자 턴 수. 게이트웨이 대화 예산(l2PerChat 20)에 닿기 전에 새 세션을 연다. */
-export const PHONE_SESSION_TURNS = 16;
 /** 사본이 이보다 오래되면 stale */
 export const PHONE_COPY_FRESH_MS = 24 * 3600_000;
 const FRAME_MAX = 12;
@@ -59,6 +57,8 @@ const NAME_MAX = 40;
 
 export const PHONE_FALLBACK_TEXT = '제가 잘 못 알아들었어요. 조금만 다르게 말씀해 주실래요?';
 export const PHONE_NUMBER_TEXT = '찾아서 아래에 정리해 뒀어요.';
+export const PHONE_BLOCKED_TEXT = '그건 제가 정확히 알려 드리기 어려워요.';
+export const PHONE_UNCHECKED_TEXT = '제가 장부에서 확인하지 못했어요.';
 /**
  * 폰이 직접 되묻는 고정 문장(되묻기 칸별). 모델이 되묻는 문장에 숫자를 섞었거나 틀린 슬롯을 썼을 때 쓴다(PC의 CHAT_AGENT_ASK_TEXT와 같은 쓰임).
  * 화면은 이 문장 아래 그 칸의 선택지를 붙인다.
@@ -216,9 +216,9 @@ interface Result {
 interface Session {
   id: string;
   red: Redactor;
+  scope: string;
   token: string | null;
   lastAt: number;
-  turns: number;
   facts: Map<string, string>;
 }
 
@@ -251,6 +251,7 @@ interface Turn {
   /** 사장님이 쓴 말 그대로(가리기 전). 깎아 줌, 반품 같은 말을 읽는 데만 쓴다. */
   text: string;
   frameRefs: Set<string>;
+  facts: boolean;
   unknownName?: string;
   intent: IssueIntent;
   screens: PhoneScreen[];
@@ -411,17 +412,26 @@ export class PhoneChat {
 
   private open(now: number): Session {
     let s = this.session;
-    if (s && (now - s.lastAt > CHAT_MAP_IDLE_MS || s.turns >= PHONE_SESSION_TURNS)) {
+    if (s && now - s.lastAt > CHAT_MAP_IDLE_MS) {
       s.red.map.clear();
       s = null;
     }
     if (!s) {
       const id = `chat_${this.ports.randomHex()}`;
-      s = { id, red: new Redactor({ chatSessionId: id }), token: null, lastAt: now, turns: 0, facts: new Map() };
+      s = { id, red: new Redactor({ chatSessionId: id }), scope: id, token: null, lastAt: now, facts: new Map() };
       this.session = s;
     }
     s.lastAt = now;
     return s;
+  }
+
+  private async runToken(s: Session): Promise<string> {
+    return (s.token ??= await this.ports.model.runToken(s.scope));
+  }
+
+  private renew(s: Session): void {
+    s.scope = `chat_${this.ports.randomHex()}`;
+    s.token = null;
   }
 
   private ref(st: State, kind: 'r' | 'd'): string {
@@ -472,8 +482,12 @@ export class PhoneChat {
     }
     if (new TextEncoder().encode(input).length > PHONE_ROUTE_MAX_BYTES) return null;
     try {
-      s.token ??= await this.ports.model.runToken(s.id);
-      const answers = await model.route!({ text: input, runToken: s.token });
+      const ask = async () => model.route!({ text: input, runToken: await this.runToken(s) });
+      const answers = await ask().catch((e: unknown) => {
+        if (!(e instanceof PhoneChatError && e.code === 'chat.budget_exceeded')) throw e;
+        this.renew(s);
+        return ask();
+      });
       return answers ? capStreak(routeAck(answers), this.streak(st)) : null;
     } catch {
       s.token = null;
@@ -519,10 +533,10 @@ export class PhoneChat {
       }
     } else rec.emit({ type: 'route', act: null, domain: null, mode: 'answer', band: 'lt80', unsure: true, failed: true });
     rec.emit({ type: 'path', path: 'tools', tools: [] });
-    const turn: Turn = { user, replay: [], done: new Map(), made: [], created: [], amends: [], certs: [], text, frameRefs: new Set(cards.map((c) => c.ref)), intent: issueIntent(user), screens: [], reaction, ackReply: !!ack?.capped, replied };
+    const turn: Turn = { user, replay: [], done: new Map(), made: [], created: [], amends: [], certs: [], text, frameRefs: new Set(cards.map((c) => c.ref)), facts: false, intent: issueIntent(user), screens: [], reaction, ackReply: !!ack?.capped, replied };
     const facts = this.facts(st, s, copy, now, user);
+    turn.facts = facts.length > 0;
     const message = this.compose(st, s, copy, now, turn, facts, cards);
-    s.turns++;
     let reply = await this.advance(st, s, copy, now, turn, message);
     if (intentMissed(turn, reply)) {
       turn.retry = true;
@@ -629,19 +643,23 @@ export class PhoneChat {
 
   private async advance(st: State, s: Session, copy: PhoneCopy | null, now: number, turn: Turn, message: RedactedText): Promise<CheckedReply<PhoneReplyKind, AgentAsk>> {
     const model = this.ports.model;
+    let renewed = false;
     for (;;) {
       let r: PhoneRespondResult;
       try {
-        s.token ??= await model.runToken(s.id);
-        r = await model.respond({ toolset: 'chat_phone', text: message, replay: [...turn.replay], runToken: s.token });
+        r = await model.respond({ toolset: 'chat_phone', text: message, replay: [...turn.replay], runToken: await this.runToken(s) });
       } catch (e) {
         s.token = null;
         throw e instanceof PhoneChatError ? e : new PhoneChatError('chat.unavailable');
       }
       if (r.status === 'refusal') return { kind: 'cannot', text: PHONE_FALLBACK_TEXT, show: [], ask: null, filtered: 'refusal' };
       if (r.status === 'error') {
+        if (r.code === 'chat.budget_exceeded' && !turn.replay.length && !renewed) {
+          renewed = true;
+          this.renew(s);
+          continue;
+        }
         if (r.tokenInvalid || r.code === 'chat.unavailable') s.token = null;
-        if (r.code === 'chat.budget_exceeded') s.turns = PHONE_SESSION_TURNS;
         throw new PhoneChatError(r.code);
       }
       turn.replay.push(...r.replay);
@@ -915,6 +933,9 @@ export class PhoneChat {
         canShow: (ref) => this.results.has(ref) || turn.frameRefs.has(ref) || st.drafts.some((d) => d.ref === ref && d.state !== 'discarded'),
         fallbackText: PHONE_FALLBACK_TEXT,
         numberText: PHONE_NUMBER_TEXT,
+        blockedText: PHONE_BLOCKED_TEXT,
+        ledger: turn.done.size > 0 || turn.frameRefs.size > 0 || turn.facts || this.results.size > 0,
+        uncheckedText: PHONE_UNCHECKED_TEXT,
         userText: turn.user,
         askText: (a) => PHONE_ASK_TEXT[a],
         badSlot: (k, a, refs) => {
@@ -1035,8 +1056,12 @@ export class PhoneChat {
     const today = kstDate(now);
     const lines = old.map((m) => `(${koDate(kstDate(m.at), today)}) ${m.from === 'user' ? '사용자' : '앱'}: ${this.line(s, recs, m)}`);
     const text = s.red.apply(`${st.fold?.summary ? `[앞 요약]\n${rebind(s.red, st.fold.summary)}\n` : ''}[대화]\n${lines.join('\n')}`, { frame: 'none' }).redacted;
-    s.token ??= await this.ports.model.runToken(s.id);
-    const r = await this.ports.model.respond({ toolset: 'chat_digest', text, replay: [], runToken: s.token });
+    const fold = async () => this.ports.model.respond({ toolset: 'chat_digest', text, replay: [], runToken: await this.runToken(s) });
+    let r = await fold();
+    if (r.status === 'error' && r.code === 'chat.budget_exceeded') {
+      this.renew(s);
+      r = await fold();
+    }
     if (r.status !== 'completed' || r.toolCalls.length) {
       if (r.status === 'error' && (r.tokenInvalid || r.code === 'chat.unavailable')) s.token = null;
       throw new PhoneChatError('chat.bad_response');
