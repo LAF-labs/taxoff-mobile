@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import { describe, it } from 'node:test';
-import { alertLine, dueLine, dueSoon, shortWon, sortOpen, storeable, unsureLine, type CashFlowMonth, type MoneySnapshot, type ReceivableView } from '../src/money.ts';
+import type { CashFlowMonth, MoneySnapshot, ReceivableView } from '../src/money.ts';
+
+registerHooks({
+  resolve(spec, ctx, next) {
+    return spec === '@sax/remote' ? next(new URL('../vendor/sax-remote/src/index.ts', import.meta.url).href, ctx) : next(spec, ctx);
+  },
+});
+
+const { alertLine, dueLine, dueSoon, shortWon, sortOpen, storeable, unsureLine } = await import('../src/money.ts');
 
 const NB = ' ';
 const rv = (o: Partial<ReceivableView>): ReceivableView => ({
@@ -16,7 +25,7 @@ describe('돈 탭 표기(11 §3.4·§3.5)', () => {
     assert.equal(shortWon(-150_000_000), `−1억${NB}5,000만원`);
   });
   it('알림 문구는 §3.5 초안 그대로', () => {
-    assert.equal(alertLine({ id: 'a', kind: 'shortfall', gap: 1_200_000 }), '다음 30일에 낼 돈이 통장 잔액과 들어올 돈보다 1,200,000원 많아요');
+    assert.equal(alertLine({ id: 'a', kind: 'shortfall', gap: 1_200_000 }), '다음 30일에 낼 돈이 통장 잔액과 들어올 돈보다 120만원 많아요');
     assert.equal(alertLine({ id: 'b', kind: 'slowdown', counterpartyKey: 'k', cpName: 'A상사', priorDays: 32, recentDays: 51 }), 'A상사 입금이 평소보다 늦어지고 있어요(평균 32일 → 51일)');
     assert.equal(alertLine({ id: 'c', kind: 'concentration', counterpartyKey: 'k', cpName: 'A상사', share: 0.62 }), '지난 3개월 매출의 62%가 A상사예요');
   });

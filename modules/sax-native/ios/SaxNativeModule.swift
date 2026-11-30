@@ -15,8 +15,24 @@ public class SaxNativeModule: Module {
   // 지금 만드는 리포트 PDF. 끝날 때까지 웹 보기를 붙잡아 둔다.
   private var pdf: HtmlPdf?
 
+  private var cover: UIWindow?
+
   public func definition() -> ModuleDefinition {
     Name("SaxNative")
+
+    OnCreate {
+      let nc = NotificationCenter.default
+      nc.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.showCover() }
+      nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+        self?.cover?.isHidden = true
+        self?.cover = nil
+      }
+    }
+
+    AsyncFunction("closePreview") { () in
+      guard let qc = self.preview?.controller, qc.presentingViewController != nil else { return }
+      qc.presentingViewController?.dismiss(animated: false)
+    }.runOnQueue(.main)
 
     // 파일·폴더에 백업 제외(NSURLIsExcludedFromBackupKey)와 NSFileProtectionComplete를 건다. 결과를 다시 읽어 돌려준다.
     AsyncFunction("protectPath") { (uri: String) -> [String: Any] in
@@ -231,6 +247,7 @@ public class SaxNativeModule: Module {
       let qc = QLPreviewController()
       qc.dataSource = p
       qc.delegate = p
+      p.controller = qc
       top.present(qc, animated: true)
     }.runOnQueue(.main)
 
@@ -314,6 +331,19 @@ private func pxPub(_ key: SecKey) throws -> String {
   return raw.base64EncodedString()
 }
 
+extension SaxNativeModule {
+  fileprivate func showCover() {
+    guard cover == nil, let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+    let w = UIWindow(windowScene: scene)
+    w.windowLevel = .alert + 1
+    let vc = UIViewController()
+    vc.view.backgroundColor = .systemBackground
+    w.rootViewController = vc
+    w.isHidden = false
+    cover = w
+  }
+}
+
 enum SaxError: Error {
   case badUri
   case noView
@@ -395,6 +425,7 @@ final class PreviewItem: NSObject, QLPreviewItem {
 
 final class PdfPreview: NSObject, QLPreviewControllerDataSource, QLPreviewControllerDelegate {
   let item: PreviewItem
+  weak var controller: QLPreviewController?
   var onDone: (() -> Void)?
   init(url: URL, title: String) {
     item = PreviewItem(url: url, title: title)

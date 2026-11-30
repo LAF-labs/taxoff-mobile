@@ -1,4 +1,5 @@
 import * as SplashScreen from 'expo-splash-screen';
+import SaxNative from './modules/sax-native/src/SaxNativeModule';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
@@ -66,6 +67,7 @@ export default function App() {
   }, []);
 
   const lock = useCallback(() => {
+    void SaxNative?.closePreview?.();
     const k = keysRef.current;
     clearDeviceToken();
     closeOfflineChat();
