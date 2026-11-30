@@ -74,6 +74,7 @@ export function LockScreen({ firstRun, onUnlocked, onReset, preview }: { firstRu
     setErr(null);
     setDetail(null);
     onReset();
+    if (firstRun) void open();
   };
 
   const m = shown ? MESSAGES[shown] : null;
