@@ -116,6 +116,7 @@ export const PHONE_TOOL_ARGS: { [K in ChatPhoneToolName]: (a: Record<string, unk
   draft_edit: (a) => keysAre(a, ['draft', 'amount', 'vat', 'item', ...EXTRA_KEYS]) && typeof a.draft === 'string' && nullableString(a.amount) && vat(a.vat) && nullableString(a.item) && extraOk(a),
   draft_discard: (a) => keysAre(a, ['draft']) && typeof a.draft === 'string',
   open_screen: (a) => keysAre(a, ['screen']) && (PHONE_SCREENS as readonly unknown[]).includes(a.screen),
+  cert_draft: (a) => keysAre(a, ['doc', 'purpose']) && typeof a.doc === 'string' && nullableString(a.purpose),
   invoice_amend: (a) => keysAre(a, ['invoice', 'amount', 'vat', 'item', 'date_month_offset', 'date_day', 'counterparty']) && nullableString(a.invoice) && nullableString(a.amount) && vat(a.vat) && nullableString(a.item) && monthOffset(a.date_month_offset) && nullableString(a.date_day) && nullableString(a.counterparty),
 };
 const TOOL_NAMES: ReadonlySet<string> = new Set(CHAT_PHONE_TOOLS.map((t) => t.name));
@@ -123,6 +124,11 @@ const TOOL_NAMES: ReadonlySet<string> = new Set(CHAT_PHONE_TOOLS.map((t) => t.na
 export function validPhoneToolCall(name: unknown, args: unknown): args is Record<string, unknown> {
   return typeof name === 'string' && TOOL_NAMES.has(name) && isObj(args) && short(args) && PHONE_TOOL_ARGS[name as ChatPhoneToolName](args);
 }
+
+export const PHONE_TOOLSET_DIGESTS: Record<PhoneRespondRequest['toolset'], string> = {
+  chat_phone: '7feeecb446b3082d3da73c9904abd2b45d2f27ffae01e5442f21e323e2799825',
+  chat_digest: 'c081065b4f01588d61b71b534686db82b15d82f0c575b25314e6b763ea38b7de',
+};
 
 /** 게이트웨이 /v1/respond 응답({status, output:[{item, tag}], toolsetDigest, usage})을 도구 호출·출력으로 읽는다. */
 export function parseRespond(v: unknown): PhoneRespondResult {
@@ -205,6 +211,7 @@ export class PhoneGateway implements PhoneModel {
     if (!wasMinted(req.text) || req.replay.some((x) => 'output' in x && !wasMinted(x.output))) return { status: 'error', code: 'chat.unavailable' };
     const r = await this.call('POST', '/v1/respond', {
       toolset: req.toolset,
+      toolsetDigest: PHONE_TOOLSET_DIGESTS[req.toolset],
       messages: [{ role: 'user', content: [{ type: 'input_text', text: req.text }] }],
       replay: req.replay,
       runToken: req.runToken,

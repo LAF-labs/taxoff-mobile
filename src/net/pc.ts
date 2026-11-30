@@ -16,7 +16,7 @@ import { enrollPx } from './pxLive';
 import type { PxDevice } from '../approvalKey';
 import { unlockCaps, unlockDesk, type UxDevice } from '../unlock';
 import { enrollUx, holdForUnlock, unlockAware } from './unlockLive';
-import { replaying, tapping } from './hold';
+import { tapping } from './hold';
 import { causeOf, needsRelink, pushWhy, whyCode } from './pcWhy';
 import { catchingDocs, newDocsInbox, syncDocs } from './pcDocs';
 import { dropAll as dropDocs } from '../docs/box';
@@ -271,11 +271,11 @@ async function viaLive(d: SyncDeps, pair: Pair): Promise<SyncResult | { why: str
       book: { list: () => d.data().book ?? [], save: (f) => d.update((x) => ({ ...x, book: f(x.book ?? []) })) },
       alive: d.alive,
     };
-    await driveCmds(replaying(ch, held), s.peerHello.capabilities, io).finally(async () => {
+    const approves = s.peerHello.capabilities.includes(CAP.approve);
+    for (const e of held.splice(0)) await applyIncoming(e, approves, io);
+    await driveCmds(ch, s.peerHello.capabilities, io).finally(async () => {
       if (!session.closed) return;
       await drained;
-      const approves = s.peerHello.capabilities.includes(CAP.approve);
-      for (const e of held) await applyIncoming(e, approves, io);
       for (let frame = queuedFrame(session); frame; frame = queuedFrame(session)) {
         const e = s.channel.accept(frame);
         if (e) await applyIncoming(e, approves, io);
@@ -284,7 +284,7 @@ async function viaLive(d: SyncDeps, pair: Pair): Promise<SyncResult | { why: str
     await syncDocs({ ch, peerCaps: s.peerHello.capabilities, inbox: docsInbox, pairId: pair.pairId, fileKey: d.keys.fileKey, alive: d.alive }).catch(() => undefined);
     if (unlocks) {
       // 풀기를 기다리다 PC가 세션을 닫는 것은 정상 끝이다.
-      await holdForUnlock(replaying(ch, held), unlockDesk, d.alive);
+      await holdForUnlock(ch, unlockDesk, d.alive);
       s.channel.close();
       channel = null;
     } else finish();

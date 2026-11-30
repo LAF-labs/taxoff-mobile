@@ -28,6 +28,8 @@ export interface Job {
   run?: RunView;
   pcOnly?: boolean;
   wait?: 'pcBusy' | 'newDay';
+  /** 증명서 발급(ADR-074 결정 3): 카드에 보일 사용 용도, 제출처, 주민번호 공개 */
+  cert?: Array<{ label: string; value: string }>;
   waitDay?: string;
 }
 

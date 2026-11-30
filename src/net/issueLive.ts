@@ -1,5 +1,5 @@
 import { CAP, type Channel, type CmdAckBody, type Envelope, type GateRequestBody, type GateResolvedBody, type PhoneCopyBody, type RunEventBody } from '@sax/remote';
-import { applyAck, cmdBody, applyEvent, applyGate, applyHumanRequest, applyResolved, busyWaiting, forRetry, markAnswered, offlineNeedsRedate, responseDue, retryDue, settled, type PhoneCmd } from '../phoneCmd.ts';
+import { adoptGate, applyAck, cmdBody, applyEvent, applyGate, foreignGone, applyHumanRequest, applyResolved, busyWaiting, forRetry, markAnswered, offlineNeedsRedate, responseDue, retryDue, settled, type PhoneCmd } from '../phoneCmd.ts';
 import { applyBookAck, bookOpen, bookReady, bookRun, linkBook, type BookCmd } from '../book.ts';
 
 const WATCH_MS = 10 * 60_000;
@@ -63,6 +63,7 @@ export async function driveCmds(ch: Ch, peerCaps: readonly string[], io: CmdIo, 
   const send = async (c: PhoneCmd) => {
     requireLink();
     ids.add(c.cmdId);
+    if (c.fromPc) return;
     let body: ReturnType<typeof cmdBody>;
     try {
       body = cmdBody(c);
@@ -174,13 +175,17 @@ export async function applyIncoming(e: Envelope, approves: boolean, io: Pick<Cmd
     await io.save((cs) => cs.map((c) => applyHumanRequest(c, b)));
   } else if (e.type === 'run.event') {
     const ev = e.body as RunEventBody;
-    await io.save((cs) => cs.map((c) => applyEvent(c, ev)));
+    await io.save((cs) => cs.map((c) => applyEvent(c, ev)).filter((c) => !foreignGone(c)));
   } else if (e.type === 'gate.request' && approves) {
     const g = e.body as GateRequestBody;
-    await io.save((cs) => cs.map((c) => applyGate(c, g)));
+    await io.save((cs) => {
+      if (cs.some((c) => c.runId === g.runId)) return cs.map((c) => applyGate(c, g));
+      const adopted = adoptGate(g, now());
+      return adopted ? [...cs, adopted] : cs;
+    });
   } else if (e.type === 'gate.resolved' && approves) {
     const r = e.body as GateResolvedBody;
-    await io.save((cs) => cs.map((c) => applyResolved(c, r)));
+    await io.save((cs) => cs.map((c) => applyResolved(c, r)).filter((c) => !foreignGone(c)));
   } else if (e.type === 'phone.copy' && io.onCopy) {
     await io.onCopy(e.body as PhoneCopyBody);
   }
