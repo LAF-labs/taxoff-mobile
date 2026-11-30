@@ -185,7 +185,7 @@ export function QueueProvider({
         void sess?.update((d) => ({ ...d, simpleId: v, cmds: (d.cmds ?? []).map((c) => (c.cmdId === cmdId ? askSimple(c, value, v.provider) : c)) })).then(() => sess?.sync());
       },
       runAction: (id, a) => {
-        if (a === 'simpleAuth') return setSimpleId(id);
+        if (a === 'simpleAuth' || a === 'simpleInfo') return setSimpleId(id);
         if ((a === 'authDone' || a === 'resendAuth') && id.startsWith('cmd-')) {
           const cmdId = id.slice(4);
           void sess

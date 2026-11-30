@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { certChoices, certDocByCode, certPickText, CERT_PICK_KEYS, CERT_PICK_LABEL, type CertPickKey, type PhoneCertDraft } from '@sax/chat-core';
+import { certChoices, certDocByCode, certPickText, PORTAL_NAME, CERT_PICK_KEYS, CERT_PICK_LABEL, type CertPickKey, type PhoneCertDraft } from '@sax/chat-core';
 import { Actions, Card, Kv, KvRow } from '../ui/card';
 import { Button, Notice } from '../ui/kit';
 import { PickRows, Sheet } from '../ui/sheet';
@@ -27,6 +27,7 @@ export function CertCard({ cert, onChange, onIssue, sent }: Props) {
   return (
     <Card kind="doc" title={def.label} testID="cert-card">
       <Kv>
+        {def.portal !== 'hometax' && <KvRow label="발급처" value={PORTAL_NAME[def.portal]} testID="cert-portal" />}
         {keys.map((k) => (
           <KvRow key={k} label={CERT_PICK_LABEL[k]} value={certPickText(k, cert.inputs[k]!)} onPress={live ? () => setOpen(k) : undefined} testID={`cert-pick-${k}`} />
         ))}

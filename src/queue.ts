@@ -1,5 +1,6 @@
 
 import type { PhoneGate } from './approval';
+import type { CertPortal } from '../vendor/sax-chat-core/src/cert-docs.ts';
 import type { RunView } from './run';
 
 export const EXPIRE_MS = 72 * 3_600_000;
@@ -30,6 +31,7 @@ export interface Job {
   wait?: 'pcBusy' | 'newDay';
   /** 증명서 발급(ADR-074 결정 3): 카드에 보일 사용 용도, 제출처, 주민번호 공개 */
   cert?: Array<{ label: string; value: string }>;
+  portal?: CertPortal;
   waitDay?: string;
 }
 

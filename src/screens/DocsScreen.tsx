@@ -38,16 +38,17 @@ const LOGO: Record<string, number> = { 홈택스: hometaxLogo, 위택스: wetaxL
 const SOON_DAYS = 7;
 
 /** 증명서를 낸 곳. 지방세는 위택스, 나머지 앱이 떼는 증명서는 홈택스다. */
-const issuerOf = (it: DocItem): string => (/지방세/.test(it.name) ? '위택스' : '홈택스');
+const issuerOf = (it: DocItem): string => (/지방세/.test(it.name) ? '위택스' : /주민등록/.test(it.name) ? '정부24' : '홈택스');
 
 function Mark({ it }: { it: DocItem }) {
   const p = usePalette();
   const kind = kindOf(it.docType);
   const tile = { width: 34, height: 34, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' } as const;
-  if (kind !== 'cert') return <View style={[tile, { backgroundColor: p.sunken }]}><Glyph kind={kind === 'invoice' ? 'receipt' : 'contract'} size={20} color={p.ink} /></View>;
+  const logo = kind === 'cert' ? LOGO[issuerOf(it)] : undefined;
+  if (logo === undefined) return <View style={[tile, { backgroundColor: p.sunken }]}><Glyph kind={kind === 'invoice' ? 'receipt' : 'contract'} size={20} color={p.ink} /></View>;
   return (
     <View style={[tile, { backgroundColor: p.overlay }]}>
-      <Image source={LOGO[issuerOf(it)]} style={{ width: 22, height: 22 }} accessibilityIgnoresInvertColors />
+      <Image source={logo} style={{ width: 22, height: 22 }} accessibilityIgnoresInvertColors />
     </View>
   );
 }

@@ -1,9 +1,10 @@
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { PORTAL_NAME, type CertPortal } from '@sax/chat-core';
 import { REJECT_LINE } from '../phoneCmd';
 import type { Job } from '../queue';
-import { ACTION_LABEL, AUTH_APPS, STEPS, STEP_LABEL, STOP_COPY, actionsOf, chipOf, elapsed, groupApprovalNo, mmss, pcTurnOf, stepOf, type IssueResult, type RunAction, type RunView } from '../run';
+import { ACTION_LABEL, AUTH_APPS, STEPS, STOP_COPY, stepLabel, actionsOf, chipOf, elapsed, groupApprovalNo, mmss, pcTurnOf, stepOf, type IssueResult, type RunAction, type RunView } from '../run';
 import { space, usePalette } from '../theme';
 import { Actions, Card, Kv, KvRow, type CardKind } from '../ui/card';
 import { Button, Check, Chevron, StatusDot, T, success, won } from '../ui/kit';
@@ -85,8 +86,8 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
                 </T>
               ))}
           </View>
-          {r.kind !== 'refused' && !(r.kind === 'stopped' && (r.reason === 'pcStopped' || r.reason === 'appOld')) && (compact ? <FoldSteps id={job.id} r={r} /> : <StepBar r={r} />)}
-          <StateLines r={r} />
+          {r.kind !== 'refused' && !(r.kind === 'stopped' && (r.reason === 'pcStopped' || r.reason === 'appOld')) && (compact ? <FoldSteps id={job.id} r={r} portal={job.portal} /> : <StepBar r={r} portal={job.portal} />)}
+          <StateLines r={r} portal={job.portal} />
           <UnlockInline job={job} />
         </>
       )}
@@ -97,14 +98,14 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
           </Actions>
         )
       ) : (
-        compact && (!job.pcOnly || pcTurn(r) || r.kind === 'done') && <CardActions r={r} now={now} onAction={onAction} onOpen={onOpen} />
+        compact && (!job.pcOnly || pcTurn(r) || r.kind === 'done' || (r.kind === 'stopped' && STOP_COPY[r.reason].action === 'docs')) && <CardActions r={r} now={now} onAction={(a) => (a === 'docs' ? onDocs?.() : onAction?.(a))} onOpen={onOpen} />
       )}
     </Card>
   );
 }
 
 const opened = new Set<string>();
-function FoldSteps({ id, r }: { id: string; r: RunView }) {
+function FoldSteps({ id, r, portal }: { id: string; r: RunView; portal?: CertPortal }) {
   const p = usePalette();
   const [open, setOpen] = useState(() => opened.has(id));
   const cur = STEPS.indexOf(stepOf(r));
@@ -121,12 +122,12 @@ function FoldSteps({ id, r }: { id: string; r: RunView }) {
         hitSlop={8}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${STEPS.length}단계 중 ${cur + 1}단계, ${STEP_LABEL[STEPS[cur]!]}. ${open ? '단계 접기' : '단계 보기'}`}
+        accessibilityLabel={`${STEPS.length}단계 중 ${cur + 1}단계, ${stepLabel(STEPS[cur]!, portal)}. ${open ? '단계 접기' : '단계 보기'}`}
         style={({ pressed }) => [st.foldRow, pressed && { opacity: 0.6 }]}
         testID="run-steps-toggle"
       >
         <T v="sub" c="ink2" lines={1} style={{ flex: 1 }}>
-          {cur + 1}/{STEPS.length} <T v="subStrong">{STEP_LABEL[STEPS[cur]!]}</T>
+          {cur + 1}/{STEPS.length} <T v="subStrong">{stepLabel(STEPS[cur]!, portal)}</T>
         </T>
         <T v="meta" c="ink3">
           {open ? '접기' : '단계 보기'}
@@ -141,7 +142,7 @@ function FoldSteps({ id, r }: { id: string; r: RunView }) {
             <View key={x} style={st.stepItem}>
               <View style={[st.stepDot, { backgroundColor: i < cur ? p.ink3 : i === cur ? p.ink : p.ink4 }]} />
               <T v={i === cur ? 'subStrong' : 'sub'} c={i <= cur ? 'ink' : 'ink3'}>
-                {STEP_LABEL[x]}
+                {stepLabel(x, portal)}
               </T>
             </View>
           ))}
@@ -151,24 +152,24 @@ function FoldSteps({ id, r }: { id: string; r: RunView }) {
   );
 }
 
-function StepBar({ r }: { r: RunView }) {
+function StepBar({ r, portal }: { r: RunView; portal?: CertPortal }) {
   const p = usePalette();
   const cur = STEPS.indexOf(stepOf(r));
   return (
-    <View style={{ gap: space.s1 }} accessible accessibilityLabel={`${STEPS.length}단계 중 ${cur + 1}단계, ${STEP_LABEL[STEPS[cur]!]}`} testID="run-steps">
+    <View style={{ gap: space.s1 }} accessible accessibilityLabel={`${STEPS.length}단계 중 ${cur + 1}단계, ${stepLabel(STEPS[cur]!, portal)}`} testID="run-steps">
       <View style={st.bar}>
         {STEPS.map((s, i) => (
           <View key={s} style={[st.seg, i === cur && st.segCur, { backgroundColor: i < cur ? p.ink3 : i === cur ? p.ink : p.sunken }]} />
         ))}
       </View>
       <T v="sub" c="ink2" lines={1}>
-        <T v="subStrong">{STEP_LABEL[STEPS[cur]!]}</T> {cur + 1}/{STEPS.length}
+        <T v="subStrong">{stepLabel(STEPS[cur]!, portal)}</T> {cur + 1}/{STEPS.length}
       </T>
     </View>
   );
 }
 
-function StateLines({ r }: { r: RunView }) {
+function StateLines({ r, portal }: { r: RunView; portal?: CertPortal }) {
   const p = usePalette();
   switch (r.kind) {
     case 'running':
@@ -217,7 +218,7 @@ function StateLines({ r }: { r: RunView }) {
       return (
         <View style={{ gap: space.s1 }} testID="run-verify">
           <T v="sub" c="attention">
-            홈택스 발급목록에서 직접 확인해 주세요
+            {PORTAL_NAME[portal ?? 'hometax']} 발급목록에서 직접 확인해 주세요
           </T>
         </View>
       );
