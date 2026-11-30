@@ -1,3 +1,4 @@
+import type { VatDefault } from '@sax/remote';
 import { certDocByCode, PhoneChat, PhoneGateway, type ChatMessage, type ReactionId, type PhoneChatPorts, type PhoneCopy, type PhoneDraft, type PhoneGatewayOptions, type PhoneScreen, type PhoneShow, type PhoneTurnResult } from '@sax/chat-core';
 import type { ChatCard, ChatItem } from '../chat.ts';
 import { maskingSelfCheck, type SelfCheck } from './selfcheck.ts';
@@ -15,6 +16,7 @@ interface OfflinePorts {
   newId(): string;
   randomHex(): string;
   pcOnline?(): boolean;
+  vatDefault?(): VatDefault;
 }
 
 export interface OfflineReply {
@@ -29,17 +31,17 @@ export interface OfflineReply {
 const won = (n: number) => `${n.toLocaleString('en-US')}원`;
 const VAT: Record<string, string> = { separate: '부가세 별도', included: '부가세 포함' };
 
-export function cardOf(s: Exclude<PhoneShow, { type: 'screen' }>): ChatCard {
+export function cardOf(s: Exclude<PhoneShow, { type: 'screen' }>, vat: VatDefault = 'separate'): ChatCard {
   if (s.type === 'card') {
     const d = s.draft;
     return {
       title: `${s.counterparty} 세금계산서`,
       rows: [
         { label: '금액', value: won(d.amount), strong: true },
-        { label: '부가세', value: VAT[d.vat ?? 'separate']! },
+        { label: '부가세', value: VAT[d.vat ?? vat]! },
         ...(d.item ? [{ label: '품목', value: d.item }] : []),
       ],
-      draft: { id: d.id, counterpartyId: d.counterpartyId, amount: d.amount, vat: d.vat ?? 'separate', item: d.item },
+      draft: { id: d.id, counterpartyId: d.counterpartyId, amount: d.amount, vat: d.vat ?? vat, item: d.item },
     };
   }
   if (s.type === 'amend') return { title: s.card.view.title, rows: [], amend: { id: s.id, card: s.card } };
@@ -188,7 +190,7 @@ export class OfflineChat {
     const at = this.ports.now();
     const items: ChatItem[] = [];
     r.show.forEach((s, i) => {
-      if (s.type !== 'screen') items.push({ kind: 'msg', id: `${r.id}-${i}`, from: 'pc', via: 'phone', at, card: cardOf(s) });
+      if (s.type !== 'screen') items.push({ kind: 'msg', id: `${r.id}-${i}`, from: 'pc', via: 'phone', at, card: cardOf(s, this.ports.vatDefault?.()) });
     });
     return { items, chips: r.ask?.chips ?? [], drafts: r.show.flatMap((s) => (s.type === 'card' ? [s.draft] : [])), screens: r.show.flatMap((s) => (s.type === 'screen' ? [s.screen] : [])) };
   }

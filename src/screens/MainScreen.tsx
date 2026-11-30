@@ -15,6 +15,7 @@ import { captureScreen } from '../feedback';
 import { IssueSheet, issueCard, type IssueSheetPreview } from './IssueSheet';
 import { useQueue } from '../queueStore';
 import { useSession } from '../session';
+import { vatDefaultOf } from '../prefs';
 import { useCustomers } from '../customers';
 import { unreadCount } from '../notify/inbox';
 import { showCard } from '../cardFocus';
@@ -47,6 +48,7 @@ export function MainScreen({
   const q = useQueue();
   const s = useSession();
   const customers = useCustomers();
+  const vat = vatDefaultOf(s.data.vatPref, s.data.pcCopy);
   const [drawer, setDrawer] = useState(drawerOpen);
   const [issueOpen, setIssueOpen] = useState(!!issuePreview);
   // 리포트 "대화에서 더 묻기": 대화 칸에 질문을 채워 둔다(보내기는 사장님이)
@@ -68,7 +70,7 @@ export function MainScreen({
     if (!cp) return;
     q.clearPick();
     onTab('home');
-    q.addCard(issueCard({ cp }, q.prefill));
+    q.addCard(issueCard({ cp }, q.prefill, vat));
     q.setPrefill(null);
   }, [q.pickId, customers.counterparties, tab]);
   const close = useCallback(() => setDrawer(false), []);
@@ -94,7 +96,7 @@ export function MainScreen({
         preview={customersPreview}
         onIssue={(cp) => {
           onTab('home');
-          q.addCard(issueCard({ cp }));
+          q.addCard(issueCard({ cp }, null, vat));
         }}
       />
     ) : tab === 'docs' ? (
@@ -150,9 +152,9 @@ export function MainScreen({
             setIssueOpen(false);
             const pre = q.prefill;
             q.setPrefill(null);
-            if (pick.cp) return q.addCard(issueCard(pick, pre));
+            if (pick.cp) return q.addCard(issueCard(pick, pre, vat));
             // 처음 적은 거래처는 장부에도 넣는다. 저장하지 못해도 카드는 띄우고, 발급은 등록번호로 간다.
-            void customers.add({ bizNo: pick.bizNo, name: pick.name }).then((id) => q.addCard(issueCard(id ? { cp: { id, name: pick.name.trim(), bizNo: pick.bizNo, issued: 0 } } : pick, pre)));
+            void customers.add({ bizNo: pick.bizNo, name: pick.name }).then((id) => q.addCard(issueCard(id ? { cp: { id, name: pick.name.trim(), bizNo: pick.bizNo, issued: 0 } } : pick, pre, vat)));
           }}
           onCapture={() => {
             setIssueOpen(false);

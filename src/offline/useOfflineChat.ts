@@ -3,7 +3,9 @@ import type { ChatItem } from '../chat';
 import { useSession } from '../session';
 import type { OfflineReply } from './chat';
 import type { PhoneScreen } from '@sax/chat-core';
-import { offlineChat, setPcOnline } from './device';
+import { offlineChat, setPcOnline, setVatDefault } from './device';
+import { ulid } from '@sax/remote';
+import { changeVatPref, vatDefaultOf, vatDefaultSaid, VAT_DEFAULT_SET_TEXT } from '../prefs';
 import { chatCopyOf } from '../net/pcCopy';
 
 export interface ReplyTo {
@@ -37,6 +39,9 @@ export function useOfflineChat(): OfflineChatView {
   const pcRef = useRef(s.pc);
   pcRef.current = s.pc;
   useEffect(() => setPcOnline(() => pcRef.current === 'online'), []);
+  const dataRef = useRef(s.data);
+  dataRef.current = s.data;
+  useEffect(() => setVatDefault(() => vatDefaultOf(dataRef.current.vatPref, dataRef.current.pcCopy)), []);
   const chat = useMemo(() => (pair ? offlineChat(pair, s.keys, () => chatCopyOf(copyRef.current)) : null), [pair, s.keys]);
   const [log, setLog] = useState<ChatItem[]>([]);
   const [older, setOlder] = useState(0);
@@ -75,6 +80,21 @@ export function useOfflineChat(): OfflineChatView {
     async (text: string, reply: ReplyTo | null = null) => {
       if (!chat || sending.current) return;
       const replyTo = reply ? { replyTo: { text: reply.text, mine: reply.mine } } : {};
+      const vat = vatDefaultSaid(text);
+      if (vat) {
+        const at = Date.now();
+        const said: ChatItem[] = [
+          { kind: 'msg', id: `off-me-${at}`, from: 'me', at, text, ...replyTo },
+          { kind: 'msg', id: `off-vat-${at}`, from: 'pc', via: 'phone', at: at + 1, text: VAT_DEFAULT_SET_TEXT(vat) },
+        ];
+        setChips([]);
+        setScreens([]);
+        setExtra((x) => [...x, ...said]);
+        void chat.keep(said);
+        await s.update((d) => ({ ...d, vatPref: changeVatPref(d.vatPref, d.pcCopy, vat, ulid()) }));
+        void s.sync();
+        return;
+      }
       sending.current = true;
       setBusy(true);
       setChips([]);
@@ -105,7 +125,7 @@ export function useOfflineChat(): OfflineChatView {
         setBusy(false);
       }
     },
-    [chat],
+    [chat, s.update, s.sync],
   );
 
   const retry = useCallback(

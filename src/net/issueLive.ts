@@ -1,6 +1,7 @@
-import { CAP, type Channel, type CmdAckBody, type Envelope, type GateRequestBody, type GateResolvedBody, type PhoneCopyBody, type RunEventBody } from '@sax/remote';
+import { CAP, vatDefaultCmd, type Channel, type CmdAckBody, type Envelope, type GateRequestBody, type GateResolvedBody, type PhoneCopyBody, type RunEventBody } from '@sax/remote';
 import { adoptGate, applyAck, cmdBody, applyEvent, applyGate, foreignGone, applyHumanRequest, applyResolved, busyWaiting, forRetry, markAnswered, offlineNeedsRedate, responseDue, retryDue, settled, type PhoneCmd } from '../phoneCmd.ts';
 import { applyBookAck, bookOpen, bookReady, bookRun, linkBook, type BookCmd } from '../book.ts';
+import { applyPrefAck, prefOpen, type VatPref } from '../prefs.ts';
 
 const WATCH_MS = 10 * 60_000;
 const TICK_MS = 2_000;
@@ -14,6 +15,7 @@ interface CmdIo {
   onCopy?: (c: PhoneCopyBody) => Promise<void>;
   /** 폰에서 넣고 고친 거래처(ADR-066). 발급보다 먼저 보낸다. */
   book?: { list: () => BookCmd[]; save: (f: (bs: BookCmd[]) => BookCmd[]) => Promise<void> };
+  pref?: { get: () => VatPref | null | undefined; save: (f: (p: VatPref | null | undefined) => VatPref | null | undefined) => Promise<void> };
   alive?: () => boolean;
   now?: () => number;
 }
@@ -30,11 +32,23 @@ export async function driveCmds(ch: Ch, peerCaps: readonly string[], io: CmdIo, 
   const books = () => book?.list() ?? [];
   const canDrive = (c: PhoneCmd, at: number) => !settled(c, at) && !offlineNeedsRedate(c, at);
   const open = io.cmds().filter((c) => canDrive(c, now()));
-  if (!open.length && !books().some(bookReady)) return 'none';
+  const pref = io.pref;
+  if (!open.length && !books().some(bookReady) && !prefOpen(pref?.get())) return 'none';
   const ids = new Set<string>();
   const bookIds = new Set<string>();
   const t0 = now();
   let copyBy = 0;
+  let prefId: string | null = null;
+  const sendPref = async () => {
+    const p = pref?.get();
+    if (!pref || !prefOpen(p) || prefId === p.cmdId) return;
+    const mine = (f: (x: VatPref) => VatPref) => pref.save((x) => (x?.cmdId === p.cmdId ? f(x) : x));
+    if (!peerCaps.includes(CAP.prefs)) return mine((x) => ({ ...x, failed: 'pc_old' }));
+    prefId = p.cmdId;
+    ch.send('cmd.run', vatDefaultCmd(p.cmdId, p.vat));
+    if (!p.sentAt) await mine((x) => ({ ...x, sentAt: now() }));
+  };
+  await sendPref();
   /** 보낼 수 있는 거래처 명령을 보낸다. 넣기 답을 받은 뒤 이어 고친 명령도 여기서 나간다. */
   const sendBooks = async () => {
     if (!book) return;
@@ -58,7 +72,7 @@ export async function driveCmds(ch: Ch, peerCaps: readonly string[], io: CmdIo, 
     // 옛 PC: 발급을 못 받거나, 등록번호로 가리킨 새 거래처를 모른다.
     const old = new Set(open.filter((c) => !peerCaps.includes(CAP.issue) || !!c.req.newCounterparty).map((c) => c.cmdId));
     await io.save((cs) => cs.map((c) => (old.has(c.cmdId) ? { ...c, pcOld: true } : c)));
-    if (!peerCaps.includes(CAP.issue) && !bookIds.size) return 'pc_old';
+    if (!peerCaps.includes(CAP.issue) && !bookIds.size && !prefId) return 'pc_old';
   }
   const send = async (c: PhoneCmd) => {
     requireLink();
@@ -114,6 +128,7 @@ export async function driveCmds(ch: Ch, peerCaps: readonly string[], io: CmdIo, 
   };
   for (;;) {
     await flushApprovals();
+    await sendPref();
     for (const c of io.cmds()) {
       const at = now();
       if (!canDrive(c, at)) continue;
@@ -143,7 +158,9 @@ export async function driveCmds(ch: Ch, peerCaps: readonly string[], io: CmdIo, 
       await io.save((cs) => cs.map((x) => (x.cmdId === c.cmdId ? { ...x, simpleOutSentAt: now() } : x)));
     }
     const booksDone = books().every((b) => !bookOpen(b) || (!bookIds.has(b.cmdId) && !(b.after && bookIds.has(b.after)))) && (!copyBy || now() >= copyBy);
-    if (booksDone && !io.cmds().some((c) => ids.has(c.cmdId) && canDrive(c, now()))) return 'settled';
+    const p = pref?.get();
+    const prefDone = !prefOpen(p) || p.cmdId !== prefId;
+    if (booksDone && prefDone && !io.cmds().some((c) => ids.has(c.cmdId) && canDrive(c, now()))) return 'settled';
     if (ch.closed) return 'closed';
     if (io.alive && !io.alive()) return 'closed';
     const left = deadline - now();
@@ -158,6 +175,12 @@ export async function driveCmds(ch: Ch, peerCaps: readonly string[], io: CmdIo, 
         copyBy = now() + COPY_AFTER_SAVE_MS;
         await sendBooks();
       }
+      continue;
+    }
+    if (e.type === 'cmd.ack' && pref && prefId === (e.body as CmdAckBody).cmdId) {
+      const a = e.body as CmdAckBody;
+      await pref.save((x) => applyPrefAck(x, a, now()));
+      if (a.state === 'saved') copyBy = now() + COPY_AFTER_SAVE_MS;
       continue;
     }
     await applyIncoming(e, approves, io);

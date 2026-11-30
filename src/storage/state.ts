@@ -2,6 +2,7 @@ import type { Thumb } from '../capture/thumb';
 import type { MoneySnapshot } from '../money';
 import type { PhoneCmd } from '../phoneCmd';
 import type { BookCmd } from '../book';
+import type { VatPref } from '../prefs';
 import type { CachedPhoneCopy } from '../net/pcCopy';
 import type { PcWhy } from '../net/pcWhy';
 import type { PxState } from '../net/pxLive';
@@ -78,6 +79,7 @@ export interface AppData {
   cmds?: PhoneCmd[];
   /** 폰에서 넣거나 고친 거래처. PC가 받아 사본에 실을 때까지 둔다(tex ADR-066). */
   book?: BookCmd[];
+  vatPref?: VatPref;
   pcLog?: PcWhy[];
   px?: PxState;
   /** PC 잠금 풀기 키 등록 상태(ADR-061). */

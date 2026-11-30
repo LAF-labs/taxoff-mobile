@@ -4,7 +4,9 @@ import SaxNative from '../../modules/sax-native/src/SaxNativeModule';
 import { PUBLIC_ORIGIN } from '../config';
 import { useSession } from '../session';
 import { useBioInfo, type BioInfo } from '../biometry';
+import { ulid, type VatDefault } from '@sax/remote';
 import { chatCopyOf } from '../net/pcCopy';
+import { changeVatPref, vatDefaultOf } from '../prefs';
 import { offlineChat } from '../offline/device';
 import { bioName } from '../biometryLabel';
 import { DEFAULT_PREFS, wakeOn } from '../notify/events';
@@ -153,6 +155,25 @@ export function SettingsScreen({
         </Group>
 
         <Group title="일반">
+          {pair && (
+            <Row
+              testID="settings-vat"
+              label="기본 부가세"
+              sub={s.data.vatPref?.failed ? '바꾸지 못했어요' : undefined}
+              subInk="attention"
+              accessory={
+                <Seg<VatDefault>
+                  testID="settings-vat-seg"
+                  options={[
+                    { key: 'separate', label: '별도' },
+                    { key: 'included', label: '포함' },
+                  ]}
+                  value={vatDefaultOf(s.data.vatPref, s.data.pcCopy)}
+                  onChange={(k) => void s.update((d) => ({ ...d, vatPref: changeVatPref(d.vatPref, d.pcCopy, k, ulid()) })).then(() => s.sync())}
+                />
+              }
+            />
+          )}
           <Row testID="settings-privacy" label="개인정보 처리방침" onPress={open(HELP.privacy)} />
           <Row testID="settings-terms" label="이용약관" onPress={open(HELP.terms)} />
           <Row testID="settings-feedback" label="의견 보내기" onPress={() => setFeedback(true)} />

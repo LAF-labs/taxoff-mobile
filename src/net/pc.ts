@@ -1,5 +1,5 @@
 import {
-  CAP, QUEUE, flushOutbox, fromB64, monotonicClock, openMobileSession, queueCmd, queueLeave, queueOutbox, queuedFrame, relayOrigin, relayQueue, softNoiseStatic, softSigner, verifyQBundle,
+  CAP, QUEUE, flushOutbox, vatDefaultCmd, fromB64, monotonicClock, openMobileSession, queueCmd, queueLeave, queueOutbox, queuedFrame, relayOrigin, relayQueue, softNoiseStatic, softSigner, verifyQBundle,
   wsRelayClient, VM_PURPOSES, type Channel, type FlushResult, type Link, type PhoneCopyBody, type QueueSendResult, type WebSocketLike,
 } from '@sax/remote';
 import { APP_VERSION, DEV_RELAY_HOST, DEV_STACK, PUBLIC_ORIGIN, RECONNECT_MS } from '../config';
@@ -12,6 +12,7 @@ import { applyIncoming, driveCmds, trimCmds } from './issueLive';
 import { peerSession } from './peerSession';
 import { cmdBody, cmdsToQueue, type PhoneCmd } from '../phoneCmd';
 import { bookRun, bookToQueue, trimBook } from '../book';
+import { prefToQueue, trimVatPref } from '../prefs';
 import { enrollPx } from './pxLive';
 import type { PxDevice } from '../approvalKey';
 import { unlockCaps, unlockDesk, type UxDevice } from '../unlock';
@@ -248,7 +249,7 @@ async function viaLive(d: SyncDeps, pair: Pair): Promise<SyncResult | { why: str
       d.update((x) => {
         if (x.pair?.pairId !== pair.pairId) return x;
         const pcCopy = newerCopy(x.pcCopy, { ...c, ownerDesktopDeviceId: pair.desktopDeviceId, reportCap: s.peerHello.capabilities.includes(CAP.report) });
-        return { ...x, pcCopy, book: trimBook(x.book ?? [], pcCopy) };
+        return { ...x, pcCopy, book: trimBook(x.book ?? [], pcCopy), vatPref: trimVatPref(x.vatPref, pcCopy) };
       });
     if (copy) await onCopy(copy);
     const px = await enrollPx(early, s.peerHello.capabilities, { pairId: pair.pairId, deviceId: d.keys.deviceId, vm: d.keys.vm, px: d.px ?? null, onCopy }).catch(() => null);
@@ -269,6 +270,7 @@ async function viaLive(d: SyncDeps, pair: Pair): Promise<SyncResult | { why: str
       save: (f: (cmds: PhoneCmd[]) => PhoneCmd[]) => d.update((x) => ({ ...x, cmds: trimCmds(f(x.cmds ?? [])) })),
       onCopy,
       book: { list: () => d.data().book ?? [], save: (f) => d.update((x) => ({ ...x, book: f(x.book ?? []) })) },
+      pref: { get: () => d.data().vatPref, save: (f) => d.update((x) => ({ ...x, vatPref: f(x.vatPref) ?? undefined })) },
       alive: d.alive,
     };
     const approves = s.peerHello.capabilities.includes(CAP.approve);
@@ -356,7 +358,8 @@ async function viaQueue(d: SyncDeps, pair: Pair): Promise<SyncResult> {
     const items = await d.outbox.list();
     const cmds = cmdsToQueue(d.data().cmds ?? [], QUEUE.ttlMs);
     const books = bookToQueue(d.data().book ?? [], QUEUE.ttlMs);
-    const need = books.length + cmds.length + items.reduce((n, it) => n + (it.kind === 'cash' ? 1 : 1 + Math.ceil(it.offer.bytes / QUEUE.chunk)), 0);
+    const pref = prefToQueue(d.data().vatPref, QUEUE.ttlMs);
+    const need = (pref ? 1 : 0) + books.length + cmds.length + items.reduce((n, it) => n + (it.kind === 'cash' ? 1 : 1 + Math.ceil(it.offer.bytes / QUEUE.chunk)), 0);
     if (need === 0) return { status: 'offline' };
     const start = d.data().queueSeq;
     await d.update((x) => ({ ...x, queueSeq: Math.max(x.queueSeq, start) + need }));
@@ -368,6 +371,11 @@ async function viaQueue(d: SyncDeps, pair: Pair): Promise<SyncResult> {
     if (booksQueued.size) {
       const at = Date.now();
       await d.update((x) => ({ ...x, book: (x.book ?? []).map((b) => (booksQueued.has(b.cmdId) ? { ...b, queuedAt: at } : b)) }));
+    }
+    const prefQueued = !!pref && (await queueCmd(vatDefaultCmd(pref.cmdId, pref.vat), send).catch(() => 'failed' as const)) === 'ok';
+    if (prefQueued) {
+      const at = Date.now();
+      await d.update((x) => ({ ...x, vatPref: x.vatPref?.cmdId === pref.cmdId ? { ...x.vatPref, queuedAt: at } : x.vatPref }));
     }
     const cmdsQueued: string[] = [];
     for (const c of cmds) if ((await queueCmd(cmdBody(c), send).catch(() => 'failed' as const)) === 'ok') cmdsQueued.push(c.cmdId);
@@ -385,7 +393,7 @@ async function viaQueue(d: SyncDeps, pair: Pair): Promise<SyncResult> {
         recent: x.recent.map((r) => (done.has(r.msgId) && r.state === 'pending' ? { ...r, state: 'queued' as const } : r)),
       }));
     }
-    return { status: booksQueued.size || cmdsQueued.length || queued.queued.length || !queued.waiting.length ? 'queued' : 'offline', queued };
+    return { status: prefQueued || booksQueued.size || cmdsQueued.length || queued.queued.length || !queued.waiting.length ? 'queued' : 'offline', queued };
   } catch (e) {
     return { status: 'offline', why: whyCode('queue', causeOf(e)) };
   } finally {
