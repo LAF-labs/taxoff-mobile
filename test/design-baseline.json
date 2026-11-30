@@ -15,7 +15,6 @@
     "src/screens/BizRegScreen.tsx": 1,
     "src/screens/CaptureScreen.tsx": 1,
     "src/screens/HomeScreen.tsx": 4,
-    "src/screens/LockScreen.tsx": 1,
     "src/screens/MoneyScreen.tsx": 1,
     "src/screens/OnboardingScreen.tsx": 4,
     "src/screens/PairScreen.tsx": 3

@@ -506,7 +506,7 @@ const SAFE: Array<{ title: string; sub: string }> = [
   { title: '홈택스 비밀번호와 인증서는 내 PC에만', sub: '폰이나 저희 서버로 보내지 않아요' },
   { title: '폰과 PC 사이는 잠가서 주고받아요', sub: '중간에서 전달하는 서버도 내용을 열어 볼 수 없어요' },
   { title: '발급 승인은 매번 얼굴이나 지문으로', sub: '승인 전에 PC가 홈택스에서 다시 읽은 값을 보여 줘요' },
-  { title: '이 폰의 열쇠는 폰 밖으로 나가지 않아요', sub: '백업되지 않고, 폰을 잃어버리면 PC에서 끊을 수 있어요' },
+  { title: '폰을 잃어버려도 걱정 없어요', sub: '연결 정보는 백업되지 않고, PC에서 바로 끊을 수 있어요' },
 ];
 
 function SafeArt({ p, active, reduce, at }: ArtProps) {

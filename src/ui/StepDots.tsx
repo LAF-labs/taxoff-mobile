@@ -1,9 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import { space, usePalette } from '../theme';
 
-export const FIRST_RUN_STEPS = 5;
-export const STEP_KEY = 3;
-export const STEP_PAIR = 4;
+export const FIRST_RUN_STEPS = 4;
+export const STEP_PAIR = 3;
 
 export function StepDots({ index, total = FIRST_RUN_STEPS, testID }: { index: number; total?: number; testID?: string }) {
   const p = usePalette();

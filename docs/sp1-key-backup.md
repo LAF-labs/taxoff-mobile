@@ -30,11 +30,11 @@
 
 준비: 실기기 2대(A: 시험 폰, B: 복원 대상), 같은 Apple ID, PC 더미(`pnpm dummy-pc`) 또는 실제 PC.
 
-1. A에 앱 설치 → 첫 실행 키 만들기 → PC와 연결 → 영수증 1장을 찍고 PC를 끈 상태로 둔다(보관함에 1건).
-2. A의 [PC 연결] → [이 폰 보호 상태 보기]: "열쇠·파일 보호 정상", 열쇠 `WHEN_PASSCODE_SET_THIS_DEVICE_ONLY · 생체 필요`, 모든 파일 `백업 제외 · NSFileProtectionComplete`인지 본다. 화면을 찍어 `poc/reports/raw/mobile/sp1-A.png`로 둔다.
+1. A에 개발 빌드 설치 → 첫 실행(키는 저절로 만든다) → PC와 연결 → 영수증 1장을 찍고 PC를 끈 상태로 둔다(보관함에 1건).
+2. A의 [PC 연결] → [보호 상태](개발 빌드에만 있다): "열쇠·파일 보호 정상", 열쇠 `WHEN_PASSCODE_SET_THIS_DEVICE_ONLY · 생체 필요`, 모든 파일 `백업 제외 · NSFileProtectionComplete`인지 본다. 화면을 찍어 `poc/reports/raw/mobile/sp1-A.png`로 둔다.
 3. A를 iCloud로 백업한다(설정 > Apple ID > iCloud > iCloud 백업 > 지금 백업). Finder 암호화 백업도 한 번 만든다.
 4. B를 초기화하고 그 백업으로 복원한다.
-5. B에서 앱을 연다. 기대: 첫 실행 화면("이 폰에만 있는 열쇠를 만들어요")이 뜨고, PC 연결 상태가 "연결 전"이며 보관함 0건이다. 앱이 보이지 않으면(백업에서 빠짐) 그것도 통과다.
+5. B에서 앱을 연다. 기대: 첫 실행 소개 화면이 뜨고, PC 연결 상태가 "연결 전"이며 보관함 0건이다. 앱이 보이지 않으면(백업에서 빠짐) 그것도 통과다.
 6. (선택) Finder 백업을 iMazing 등으로 열어 `com.lafco.tex` 앱 데이터에 `sax/`·`sax-install.json`이 없는지, 키체인 백업에 `com.lafco.tex.keys`가 없는지 본다.
 7. Android: A에서 `adb shell bmgr backupnow com.lafco.tex` → "Backup is not allowed" 또는 데이터 0. 기기 이전(Smart Switch·Google 기기 간 이전) 뒤 B에서 첫 실행 화면이면 통과.
 8. 결과를 `poc/reports/raw/mobile/sp1-result.md`에 날짜·기기·OS 버전·통과/실패로 적는다(값·토큰은 적지 않는다).

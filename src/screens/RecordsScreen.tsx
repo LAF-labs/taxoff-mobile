@@ -133,7 +133,7 @@ export function RecordsScreen({ go, onHome, onDocs, phone }: { go: (to: HomeRout
         testID="records-empty"
         title="아직 발급한 게 없어요"
         sub={paired ? '폰이나 PC에서 발급한 세금계산서가 여기에 모여요.' : '먼저 이 폰을 PC와 연결해 주세요.'}
-        action={paired ? <Button label="세금계산서 발급" onPress={() => go('issue')} testID="records-issue" /> : <Button label="PC 연결하기" onPress={() => go('pair')} />}
+        action={paired ? <Button label="세금계산서 발급" onPress={() => go('issue')} testID="records-issue" /> : <Button label="PC와 연결" onPress={() => go('pair')} />}
       />
     </Screen>
   );

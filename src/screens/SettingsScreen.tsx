@@ -83,7 +83,7 @@ export function SettingsScreen({
             accessory={ask ? <Button small label="열기" onPress={() => unlockDesk.hide(ask.unlockId, false)} testID="settings-pc-unlock" /> : undefined}
           />
         ) : (
-          <Row testID="settings-pair" label="PC와 연결하기" sub="아직 연결한 PC가 없어요" onPress={onPair} />
+          <Row testID="settings-pair" label="PC와 연결" sub="아직 연결한 PC가 없어요" onPress={onPair} />
         )}
         {pair?.accountEmail && <Row testID="settings-account" label="계정" value={pair.accountEmail} />}
         <Row testID="settings-devices" label="연결된 기기" onPress={onDevices} />

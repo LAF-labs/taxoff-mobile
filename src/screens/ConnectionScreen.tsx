@@ -43,7 +43,7 @@ export function ConnectionScreen({ onDone, onReset, onRepair }: { onDone: () => 
       <Group>
         <Row label={pair ? '다시 연결' : 'PC와 연결'} onPress={onRepair} testID="re-pair" />
         {pair && !!s.data.pcLog?.length && <Row label="연결 기록" onPress={() => setShowLog((v) => !v)} testID="pc-log" />}
-        <Row label="보호 상태" onPress={async () => setSp1(await sp1Report())} testID="sp1" />
+        {__DEV__ && <Row label="보호 상태" onPress={async () => setSp1(await sp1Report())} testID="sp1" />}
         {pair && (
           <Pressable testID="unpair" accessibilityRole="button" onPress={() => confirmLeaveThisPhone({ pair, keys: s.keys, onReset })} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: space.s4 }}>
             <T v="body" c="attention">
@@ -53,7 +53,7 @@ export function ConnectionScreen({ onDone, onReset, onRepair }: { onDone: () => 
         )}
       </Group>
 
-      {sp1 && (
+      {__DEV__ && sp1 && (
         <Group title="보호 상태" testID="sp1-result">
           <Row label={sp1.ok ? '열쇠와 파일 보호 정상' : '보호가 약한 항목이 있어요'} valueInk={sp1.ok ? 'ink2' : 'attention'} value={sp1.ok ? '정상' : '확인'} />
           <Row label="열쇠" value={sp1.keychain.accessible} sub={sp1.keychain.auth === 'none' ? '인증 없음(시뮬레이터 개발)' : sp1.keychain.auth === 'missing' ? '열쇠 보호 방식을 확인하지 못했어요' : '열 때 얼굴이나 지문, 안 되면 폰 암호'} />
@@ -65,7 +65,7 @@ export function ConnectionScreen({ onDone, onReset, onRepair }: { onDone: () => 
       {showLog && s.data.pcLog && (
         <Group title="연결 기록" testID="pc-log-list">
           {[...s.data.pcLog].reverse().map((w) => (
-            <Row key={`${w.at}:${w.code}`} label={pcWhyText(w.code) ?? '이유를 알 수 없어요'} sub={`${new Date(w.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}, ${w.code}`} />
+            <Row key={`${w.at}:${w.code}`} label={pcWhyText(w.code) ?? '이유를 알 수 없어요'} sub={new Date(w.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} />
           ))}
         </Group>
       )}
