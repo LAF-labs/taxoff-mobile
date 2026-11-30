@@ -103,7 +103,7 @@ export function IssueSheet({ onClose, onPick, onCapture, counterparties: given, 
   };
   const back = () => (step === 'bizNo' ? go('name', true) : step === 'name' ? go('cp', true) : onClose());
 
-  const underline = (key: 'name' | 'bizNo', value: string, set: (v: string) => void, opts: { placeholder: string; pad?: boolean; max: number; onDone: () => void }) => (
+  const underline = (key: 'name' | 'bizNo', value: string, set: (v: string) => void, opts: { placeholder: string; pad?: boolean; max?: number; onDone: () => void }) => (
     <BigInput ref={input} testID={`issue-sheet-${key}`} label={ASK[key]} value={value} onChange={set} placeholder={opts.placeholder} pad={opts.pad} maxLength={opts.max} returnKey={opts.pad ? undefined : 'next'} onSubmit={opts.onDone} />
   );
 
@@ -140,7 +140,7 @@ export function IssueSheet({ onClose, onPick, onCapture, counterparties: given, 
     primary = { label: '다음', on, go: () => go('bizNo') };
   } else {
     const on = bizNo.replace(/\D/g, '').length === 10;
-    body = underline('bizNo', bizNo, (v) => setBizNo(masked('bizNo', v)), { placeholder: '000-00-00000', pad: true, max: 12, onDone: () => on && done() });
+    body = underline('bizNo', bizNo, (v) => setBizNo(masked('bizNo', v)), { placeholder: '000-00-00000', pad: true, onDone: () => on && done() });
     primary = { label: '확인', on, go: done };
   }
 

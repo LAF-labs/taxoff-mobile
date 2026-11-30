@@ -54,10 +54,13 @@ const FRAME_MAX = 12;
 const CHIP_CP_MAX = 8;
 const RESULTS_MAX = 40;
 const PHONE_LOG_MAX = 600;
+const PHONE_ARCHIVE_PAGE = 200;
 const NAME_MAX = 40;
 
 export const PHONE_FALLBACK_TEXT = '제가 잘 못 알아들었어요. 조금만 다르게 말씀해 주실래요?';
 export const PHONE_NUMBER_TEXT = '찾아서 아래에 정리해 뒀어요.';
+export const PHONE_BLOCKED_TEXT = '그건 제가 정확히 알려 드리기 어려워요.';
+export const PHONE_UNCHECKED_TEXT = '제가 장부에서 확인하지 못했어요.';
 /**
  * 폰이 직접 되묻는 고정 문장(되묻기 칸별). 모델이 되묻는 문장에 숫자를 섞었거나 틀린 슬롯을 썼을 때 쓴다(PC의 CHAT_AGENT_ASK_TEXT와 같은 쓰임).
  * 화면은 이 문장 아래 그 칸의 선택지를 붙인다.
@@ -158,6 +161,7 @@ export interface PhoneDraft {
 export interface PhoneChatPorts {
   model: PhoneModel;
   store: { load(): Promise<string | null>; save(data: string): Promise<void> };
+  archive: { load(page: number): Promise<string | null>; save(page: number, data: string): Promise<void> };
   copy(): PhoneCopy | null;
   now(): number;
   newId(): string;
@@ -199,6 +203,7 @@ interface State {
   v: 1;
   seq: number;
   phone: ChatMessage[];
+  archived: number;
   fold: { summary: MaskedText | null; upto: string } | null;
   drafts: PhoneDraft[];
 }
@@ -248,6 +253,7 @@ interface Turn {
   /** 사장님이 쓴 말 그대로(가리기 전). 깎아 줌, 반품 같은 말을 읽는 데만 쓴다. */
   text: string;
   frameRefs: Set<string>;
+  facts: boolean;
   unknownName?: string;
   intent: IssueIntent;
   screens: PhoneScreen[];
@@ -277,7 +283,7 @@ function messageOf(v: unknown): ChatMessage | null {
   return { id: m.id, at: m.at, from: m.from, text: m.text, ...(m.ctx ? { ctx: m.ctx } : {}), ...(m.kind ? { kind: m.kind } : {}), ...(m.from === 'user' && isReaction(m.reaction) ? { reaction: m.reaction } : {}), ...(m.from === 'user' && typeof m.replyTo === 'string' ? { replyTo: m.replyTo } : {}), ...(m.hidden === true ? { hidden: true as const } : {}) };
 }
 
-const emptyState = (): State => ({ v: 1, seq: 0, phone: [], fold: null, drafts: [] });
+const emptyState = (): State => ({ v: 1, seq: 0, phone: [], archived: 0, fold: null, drafts: [] });
 
 /** 사본 → 가림 사전 레코드(PC 엔진 register와 같은 범위: 거래처 상호·대표자·이메일·사업자번호, 내 사업장 상호·대표자·사업자번호) */
 export function copyRecords(copy: PhoneCopy | null): ChatRecord[] {
@@ -313,6 +319,16 @@ export class PhoneChat {
 
   messages(): Promise<ChatMessage[]> {
     return this.queue(async () => (await this.load()).phone.map((m) => ({ ...m })));
+  }
+
+  archivedPages(): Promise<number> {
+    return this.queue(async () => (await this.load()).archived);
+  }
+
+  async archivedPage(page: number): Promise<ChatMessage[]> {
+    const raw = await this.ports.archive.load(page);
+    const v: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(v) ? v.map(messageOf).filter((m): m is ChatMessage => m !== null) : [];
   }
 
   subscribe(f: () => void): () => void {
@@ -361,7 +377,7 @@ export class PhoneChat {
     try {
       const raw = await this.ports.store.load();
       const v = raw ? (JSON.parse(raw) as Partial<State>) : null;
-      if (v && v.v === 1 && Number.isSafeInteger(v.seq) && Array.isArray(v.phone) && Array.isArray(v.drafts)) st = { v: 1, seq: v.seq!, phone: v.phone.map(messageOf).filter((m): m is ChatMessage => m !== null), fold: v.fold ?? null, drafts: v.drafts };
+      if (v && v.v === 1 && Number.isSafeInteger(v.seq) && Array.isArray(v.phone) && Array.isArray(v.drafts)) st = { v: 1, seq: v.seq!, phone: v.phone.map(messageOf).filter((m): m is ChatMessage => m !== null), archived: Number.isSafeInteger(v.archived) ? v.archived! : 0, fold: v.fold ?? null, drafts: v.drafts };
     } catch {
       // 읽지 못하면 빈 상태로 시작한다(봉인이 풀리지 않는 기기 등)
     }
@@ -370,7 +386,11 @@ export class PhoneChat {
   }
 
   private async save(st: State): Promise<void> {
-    if (st.phone.length > PHONE_LOG_MAX) st.phone.splice(0, st.phone.length - PHONE_LOG_MAX);
+    while (st.phone.length > PHONE_LOG_MAX) {
+      await this.ports.archive.save(st.archived, JSON.stringify(st.phone.slice(0, PHONE_ARCHIVE_PAGE)));
+      st.phone.splice(0, PHONE_ARCHIVE_PAGE);
+      st.archived++;
+    }
     if (st.drafts.length > 200) st.drafts = st.drafts.filter((d) => d.state !== 'discarded').slice(-200);
     await this.ports.store.save(JSON.stringify(st));
     for (const f of this.listeners) {
@@ -502,8 +522,9 @@ export class PhoneChat {
       }
     } else rec.emit({ type: 'route', act: null, domain: null, mode: 'answer', band: 'lt80', unsure: true, failed: true });
     rec.emit({ type: 'path', path: 'tools', tools: [] });
-    const turn: Turn = { user, replay: [], done: new Map(), made: [], created: [], amends: [], certs: [], text, frameRefs: new Set(cards.map((c) => c.ref)), intent: issueIntent(user), screens: [], reaction, ackReply: !!ack?.capped, replied };
+    const turn: Turn = { user, replay: [], done: new Map(), made: [], created: [], amends: [], certs: [], text, frameRefs: new Set(cards.map((c) => c.ref)), facts: false, intent: issueIntent(user), screens: [], reaction, ackReply: !!ack?.capped, replied };
     const facts = this.facts(st, s, copy, now, user);
+    turn.facts = facts.length > 0;
     const message = this.compose(st, s, copy, now, turn, facts, cards);
     s.turns++;
     let reply = await this.advance(st, s, copy, now, turn, message);
@@ -898,6 +919,9 @@ export class PhoneChat {
         canShow: (ref) => this.results.has(ref) || turn.frameRefs.has(ref) || st.drafts.some((d) => d.ref === ref && d.state !== 'discarded'),
         fallbackText: PHONE_FALLBACK_TEXT,
         numberText: PHONE_NUMBER_TEXT,
+        blockedText: PHONE_BLOCKED_TEXT,
+        ledger: turn.done.size > 0 || turn.frameRefs.size > 0 || turn.facts || this.results.size > 0,
+        uncheckedText: PHONE_UNCHECKED_TEXT,
         userText: turn.user,
         askText: (a) => PHONE_ASK_TEXT[a],
         badSlot: (k, a, refs) => {
