@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Linking, Platform, Switch, View } from 'react-native';
 import SaxNative from '../../modules/sax-native/src/SaxNativeModule';
-import { APP_VERSION, PUBLIC_ORIGIN } from '../config';
+import { PUBLIC_ORIGIN } from '../config';
 import { useSession } from '../session';
 import { useBioInfo, type BioInfo } from '../biometry';
 import { chatCopyOf } from '../net/pcCopy';
@@ -11,8 +11,9 @@ import { DEFAULT_PREFS, wakeOn } from '../notify/events';
 import { permission, type Permission } from '../notify/local';
 import { space, usePalette, type TextSize } from '../theme';
 import { deviceUnlockKey, unlockDesk } from '../unlock';
-import { Button, Group, Row, Screen, Seg, T, tap } from '../ui/kit';
+import { Button, Group, Row, Screen, Seg, T, Toast, success, tap } from '../ui/kit';
 import { pcLine } from './HomeScreen';
+import { FeedbackSheet } from './FeedbackSheet';
 import { NotifyScreen } from './NotifyScreen';
 import { useUnlockAsk } from './UnlockHost';
 
@@ -38,8 +39,15 @@ export function SettingsScreen({
   const p = usePalette();
   const bio = useBioInfo(bioPreview);
   const ux = useMemo(() => deviceUnlockKey(SaxNative), []);
+  const version = useMemo(() => {
+    const v = SaxNative?.appVersion?.();
+    return v?.version ? `택스오프 ${v.version}${v.build ? ` (${v.build})` : ''}` : null;
+  }, []);
   const ask = useUnlockAsk();
   const [sub, setSub] = useState<'notify' | null>(initialSub);
+  const [feedback, setFeedback] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const hideToast = useCallback(() => setToast(null), []);
   const [perm, setPerm] = useState<Permission | null>(permPreview ?? null);
   const [usage, setUsage] = useState<{ percent: number; resetAt: number } | null>(usagePreview ?? null);
   const pairNow = s.data.pair;
@@ -66,88 +74,108 @@ export function SettingsScreen({
   const lockValue = bio && bio.enrolled && bio.kind !== 'none' ? bioName(bio.kind) : '폰 암호';
 
   return (
-    <Screen title="설정" onBack={onDone} shell={!onDone} testID="settings">
-      <Group title="연결">
-        {pair ? (
-          <Row
-            testID="settings-pc"
-            label={pair.desktopName ?? '내 PC'}
-            value={ask ? '잠겨 있어요' : line.label}
-            valueInk={!ask && line.tone === 'attention' ? 'attention' : 'ink2'}
-            onPress={onConnection}
-            chevron={!ask}
-            accessory={ask ? <Button small label="열기" onPress={() => unlockDesk.hide(ask.unlockId, false)} testID="settings-pc-unlock" /> : undefined}
-          />
-        ) : (
-          <Row testID="settings-pair" label="PC와 연결하기" sub="아직 연결한 PC가 없어요" onPress={onPair} />
-        )}
-        {pair?.accountEmail && <Row testID="settings-account" label="계정" value={pair.accountEmail} />}
-        <Row testID="settings-devices" label="연결된 기기" onPress={onDevices} />
-      </Group>
-
-      {usage && (
-        <Group title="대화">
-          <Row testID="settings-usage" label="이번 주 대화" value={`${usage.percent}%`} />
-          <Row testID="settings-usage-reset" label="다시 채워지는 날" value={resetDay(usage.resetAt)} />
+    <View style={{ flex: 1 }}>
+      <Screen title="설정" onBack={onDone} shell={!onDone} testID="settings">
+        <Group title="연결">
+          {pair ? (
+            <Row
+              testID="settings-pc"
+              label={pair.desktopName ?? '내 PC'}
+              value={ask ? '잠겨 있어요' : line.label}
+              valueInk={!ask && line.tone === 'attention' ? 'attention' : 'ink2'}
+              onPress={onConnection}
+              chevron={!ask}
+              accessory={ask ? <Button small label="열기" onPress={() => unlockDesk.hide(ask.unlockId, false)} testID="settings-pc-unlock" /> : undefined}
+            />
+          ) : (
+            <Row testID="settings-pair" label="PC와 연결하기" sub="아직 연결한 PC가 없어요" onPress={onPair} />
+          )}
+          {pair?.accountEmail && <Row testID="settings-account" label="계정" value={pair.accountEmail} />}
+          <Row testID="settings-devices" label="연결된 기기" onPress={onDevices} />
         </Group>
-      )}
 
-      <Group title="알림">
-        <Row testID="settings-notify" label="알림" value={perm === null ? '' : notifyValue} valueInk={perm === 'denied' ? 'attention' : 'ink2'} onPress={() => setSub('notify')} />
-      </Group>
-
-      <View style={{ gap: space.s2 }} testID="settings-text-size">
-        <T v="label" c="ink3" style={{ paddingHorizontal: space.s1 }}>
-          글자 크기
-        </T>
-        <Seg<TextSize>
-          testID="text-size"
-          options={[
-            { key: 'small', label: '작게' },
-            { key: 'medium', label: '중간' },
-            { key: 'large', label: '크게' },
-          ]}
-          value={s.data.textSize ?? 'medium'}
-          onChange={(k) => void s.update((d) => ({ ...d, textSize: k }))}
-        />
-      </View>
-
-      <Group title="보안">
-        <Row label="앱 잠금" value={lockValue} testID="settings-lock" />
-        {pair && ux && (
-          <Row
-            label="이 폰으로 PC 열기"
-            testID="settings-pc-opener"
-            accessory={
-              <Switch
-                testID="settings-pc-opener-switch"
-                value={!s.data.uxOff}
-                onValueChange={(on) => {
-                  tap();
-                  if (on) void s.update((d) => ({ ...d, uxOff: false })).then(() => s.sync());
-                  else void ux.remove().then(() => s.update((d) => ({ ...d, uxOff: true, ux: undefined })));
-                }}
-                trackColor={{ true: p.ink, false: p.sunken }}
-                thumbColor={p.canvas}
-                {...(Platform.OS === 'web' ? { activeThumbColor: p.canvas } : {})}
-                ios_backgroundColor={p.sunken}
-                accessibilityLabel="이 폰으로 PC 열기"
-              />
-            }
-          />
+        {usage && (
+          <Group title="대화">
+            <Row testID="settings-usage" label="이번 주 남은 대화" value={`${100 - usage.percent}%`} />
+            <Row testID="settings-usage-reset" label="다시 채워지는 날" value={resetDay(usage.resetAt)} />
+          </Group>
         )}
-      </Group>
 
-      <Group title="도움말">
-        <Row testID="settings-guide" label="사용 안내" onPress={open(HELP.guide)} />
-        <Row testID="settings-mail" label="문의하기" sub="contact@laf-co.com" onPress={open(HELP.mail)} />
-      </Group>
+        <Group title="알림">
+          <Row testID="settings-notify" label="알림" value={perm === null ? '' : notifyValue} valueInk={perm === 'denied' ? 'attention' : 'ink2'} onPress={() => setSub('notify')} />
+        </Group>
 
-      <Group title="앱 정보">
-        <Row label="버전" value={APP_VERSION} />
-        <Row testID="settings-privacy" label="개인정보 처리방침" onPress={open(HELP.privacy)} />
-        <Row testID="settings-terms" label="이용약관" onPress={open(HELP.terms)} />
-      </Group>
-    </Screen>
+        <View style={{ gap: space.s2 }} testID="settings-text-size">
+          <T v="label" c="ink3" style={{ paddingHorizontal: space.s1 }}>
+            글자 크기
+          </T>
+          <Seg<TextSize>
+            testID="text-size"
+            options={[
+              { key: 'small', label: '작게' },
+              { key: 'medium', label: '중간' },
+              { key: 'large', label: '크게' },
+            ]}
+            value={s.data.textSize ?? 'medium'}
+            onChange={(k) => void s.update((d) => ({ ...d, textSize: k }))}
+          />
+        </View>
+
+        <Group title="보안">
+          <Row label="앱 잠금" value={lockValue} testID="settings-lock" />
+          {pair && ux && (
+            <Row
+              label="이 폰으로 PC 열기"
+              testID="settings-pc-opener"
+              accessory={
+                <Switch
+                  testID="settings-pc-opener-switch"
+                  value={!s.data.uxOff}
+                  onValueChange={(on) => {
+                    tap();
+                    if (on) void s.update((d) => ({ ...d, uxOff: false })).then(() => s.sync());
+                    else void ux.remove().then(() => s.update((d) => ({ ...d, uxOff: true, ux: undefined })));
+                  }}
+                  trackColor={{ true: p.ink, false: p.sunken }}
+                  thumbColor={p.canvas}
+                  {...(Platform.OS === 'web' ? { activeThumbColor: p.canvas } : {})}
+                  ios_backgroundColor={p.sunken}
+                  accessibilityLabel="이 폰으로 PC 열기"
+                />
+              }
+            />
+          )}
+        </Group>
+
+        <Group title="도움말">
+          <Row testID="settings-guide" label="사용 안내" onPress={open(HELP.guide)} />
+          <Row testID="settings-mail" label="문의하기" sub="contact@laf-co.com" onPress={open(HELP.mail)} />
+        </Group>
+
+        <Group title="일반">
+          <Row testID="settings-privacy" label="개인정보 처리방침" onPress={open(HELP.privacy)} />
+          <Row testID="settings-terms" label="이용약관" onPress={open(HELP.terms)} />
+          <Row testID="settings-feedback" label="의견 보내기" onPress={() => setFeedback(true)} />
+        </Group>
+        {version ? (
+          <View style={{ paddingHorizontal: space.s1, paddingTop: space.s2 }}>
+            <T v="meta" c="ink3" testID="settings-version">
+              {version}
+            </T>
+          </View>
+        ) : null}
+      </Screen>
+      {feedback && (
+        <FeedbackSheet
+          onClose={() => setFeedback(false)}
+          onSent={(text) => {
+            success();
+            setFeedback(false);
+            setToast(text);
+          }}
+        />
+      )}
+      {toast && <Toast text={toast} onDone={hideToast} testID="settings-toast" />}
+    </View>
   );
 }

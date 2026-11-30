@@ -49,6 +49,19 @@ public class SaxNativeModule: Module {
       return try inspect(url)
     }
 
+    Function("appVersion") { () -> [String: String] in
+      let info = Bundle.main.infoDictionary ?? [:]
+      return ["version": info["CFBundleShortVersionString"] as? String ?? "", "build": info["CFBundleVersion"] as? String ?? ""]
+    }
+
+    AsyncFunction("snapshot") { () -> String? in
+      guard let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return nil }
+      let format = UIGraphicsImageRendererFormat()
+      format.scale = 2
+      let img = UIGraphicsImageRenderer(bounds: w.bounds, format: format).image { _ in _ = w.drawHierarchy(in: w.bounds, afterScreenUpdates: false) }
+      return img.jpegData(compressionQuality: 0.7)?.base64EncodedString()
+    }.runOnQueue(.main)
+
     Function("ocrAvailable") { () -> Bool in
       if #available(iOS 16.0, *) {
         let req = VNRecognizeTextRequest()

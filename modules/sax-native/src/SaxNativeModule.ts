@@ -9,6 +9,9 @@ declare class SaxNativeModule extends NativeModule<Record<string, never>> {
   protectPath(uri: string): Promise<PathProtection>;
   inspectPath(uri: string): Promise<PathProtection>;
   ocrAvailable(): boolean;
+  appVersion?(): { version: string; build: string };
+  /** 의견 보내기: 지금 앱 창을 JPEG(base64)로 찍는다(iOS만). */
+  snapshot?(): Promise<string | null>;
   recognizeText(uri: string): Promise<string[]>;
   vaultSet?(service: string, account: string, value: string): Promise<void>;
   vaultGet?(service: string, account: string, prompt: string, passcode: boolean): Promise<string | null>;
