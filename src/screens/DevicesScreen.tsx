@@ -76,7 +76,7 @@ export function DevicesScreen({ onDone, onReset, onPair, preview }: { onDone: ()
 
   let body;
   if (!pair) {
-    body = <Empty testID="devices-unpaired" title="PC와 연결하면 보여요" sub="계정에 연결한 PC와 폰을 여기서 볼 수 있어요." action={<Button label="PC와 연결하기" onPress={onPair} />} />;
+    body = <Empty testID="devices-unpaired" title="PC와 연결하면 보여요" sub="계정에 연결한 PC와 폰을 여기서 볼 수 있어요." action={<Button label="PC와 연결" onPress={onPair} />} />;
   } else if (load.kind === 'loading') {
     body = <StatusDot busy label="불러오는 중" testID="devices-loading" />;
   } else if (load.kind === 'error' && isStopped(load.code)) {

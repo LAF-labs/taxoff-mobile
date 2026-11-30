@@ -222,25 +222,6 @@ export function SafeArt({ active }: { active: boolean }) {
   );
 }
 
-export function KeyArt({ active, bio = 'Face ID', note }: { active: boolean; bio?: string; note?: ReactNode }) {
-  const p = usePalette();
-  const reduce = useReducedMotion();
-  const ring = useCycle(active, reduce, 2600, 0.5);
-  const sweep = useSwing(active, reduce, 2600);
-  const chip = useOnce(active, reduce, 550, 600);
-  return (
-    <View style={st.stackKey} accessible accessibilityLabel={`${bio}로 확인하는 열쇠. 이 폰 밖으로 나가지 않아요`}>
-      <View style={[st.scan, { backgroundColor: p.canvas, borderColor: p.line }]}>
-        <Animated.View style={[st.scanRing, { borderColor: p.accent, opacity: at(ring, [0, 1], [0.9, 0]), transform: [{ scale: at(ring, [0, 1], [0.92, 1.08]) }] }]} />
-        <OnbIcon kind="faceid" color={p.ink} size={92} width={1.3} />
-        <Animated.View style={[st.sweep, { backgroundColor: p.accent, shadowColor: p.accent, transform: [{ translateY: at(sweep, [0, 1], [-52, 50]) }] }]} />
-      </View>
-      <OnbChip style={rise(chip)} icon="key" label="이 폰 밖으로 나가지 않아요" />
-      {note}
-    </View>
-  );
-}
-
 const QR = 'M0 0h7v7H0zM2 2v3h3V2zM14 0h7v7h-7zm2 2v3h3V2zM0 14h7v7H0zm2 2v3h3v-3zM9 0h2v2H9zm0 3h3v2H9zm1 3h2v3h-2zM8 9h2v2H8zm4 0h3v2h-3zm4 0h2v3h-2zm-7 3h2v2H9zm4 1h2v2h-2zm3 2h3v2h-3zm-6 2h3v2h-3zm9 1h2v3h-2zM0 9h2v2H0zm3 0h3v2H3zM14 18h2v3h-2z';
 
 export function PairArt({ active, camera, note }: { active: boolean; camera?: ReactNode; note?: ReactNode }) {
@@ -263,17 +244,19 @@ export function PairArt({ active, camera, note }: { active: boolean; camera?: Re
           <Animated.View key={c} pointerEvents="none" style={[st.corner, st[c], { borderColor: camera ? p.onCamera : p.onInk }, corner]} />
         ))}
       </View>
-      {note ?? <OnbChip style={rise(chip)} icon="pc" label="PC 설정, 기기 연결에서도 열려요" />}
+      {note ?? <OnbChip style={rise(chip)} icon="pc" label="PC 왼쪽 아래 폰 연결에서도 열려요" />}
     </View>
   );
 }
 
-export function LinkedArt({ active, pcName }: { active: boolean; pcName: string }) {
+export function LinkedArt({ active, pcName, account }: { active: boolean; pcName: string; account?: string }) {
   const p = usePalette();
   const reduce = useReducedMotion();
   const flow = useCycle(active, reduce, 1600, 0.5);
   const ok = useOnce(active, reduce, 600, 500);
+  const acct = useOnce(active, reduce, 550, 800);
   return (
+    <View style={st.stackLink}>
     <View style={st.link} accessible accessibilityLabel={`${pcName}와 이 폰이 연결됐어요`}>
       <Device kind="pc" name={pcName} sub="PC" p={p} />
       <View style={[st.wire, { backgroundColor: p.line }]}>
@@ -285,6 +268,19 @@ export function LinkedArt({ active, pcName }: { active: boolean; pcName: string 
           <Path d="M6.5 12.5l3.6 3.6L17.5 8.7" fill="none" stroke={p.canvas} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       </Animated.View>
+    </View>
+    {account && (
+      <Animated.View style={rise(acct)}>
+        <OnbSurface style={st.acct} testID="pair-account">
+          <T v="label" c="ink3" style={st.regular}>
+            계정
+          </T>
+          <T v="subStrong" lines={1} style={st.grow}>
+            {account}
+          </T>
+        </OnbSurface>
+      </Animated.View>
+    )}
     </View>
   );
 }
@@ -316,7 +312,6 @@ const st = StyleSheet.create({
   stack: { gap: space.s3 },
   stackTight: { gap: space.s2 + 2 },
   stackWide: { gap: space.s4 + 2 },
-  stackKey: { gap: space.s6, alignItems: 'center' },
   stackPair: { gap: space.s5, alignItems: 'center' },
   bubbleWrap: { alignSelf: 'flex-end' },
   bubble: { paddingHorizontal: space.s4, paddingVertical: space.s2 + 2, borderRadius: radius.xl },
@@ -339,9 +334,6 @@ const st = StyleSheet.create({
   li: { flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingVertical: space.s3 - 2, paddingHorizontal: space.s2, borderRadius: radius.md, overflow: 'hidden' },
   liGlow: { borderRadius: radius.md },
   lock: { alignSelf: 'center', width: 72, height: 72, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center' },
-  scan: { width: 180, height: 180, borderRadius: radius.xl * 2, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
-  scanRing: { position: 'absolute', top: -10, left: -10, right: -10, bottom: -10, borderRadius: radius.xl * 2 + 8, borderWidth: 2 },
-  sweep: { position: 'absolute', left: 34, right: 34, height: 2, borderRadius: radius.full, shadowOpacity: 1, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
   finder: { width: 230, height: 230, borderRadius: radius.xl + 6, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   qr: { width: 120, height: 120, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   corner: { position: 'absolute', width: CORNER, height: CORNER },
@@ -349,6 +341,8 @@ const st = StyleSheet.create({
   tr: { top: 24, right: 24, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: radius.md },
   bl: { bottom: 24, left: 24, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: radius.md },
   br: { bottom: 24, right: 24, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: radius.md },
+  stackLink: { gap: space.s6 },
+  acct: { flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingVertical: space.s3, paddingHorizontal: space.s4 },
   link: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   dev: { width: 112, alignItems: 'center', gap: space.s2 + 2 },
   devBox: { width: 88, height: 88, borderRadius: radius.xl + 4, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },

@@ -128,7 +128,7 @@ export default function App() {
         }}
       />
     );
-  else if (!unlocked) body = <LockScreen firstRun={!boot.hasDevice} onUnlocked={(k, created) => void onUnlocked(k, created)} onReset={() => setBoot({ hasDevice: false, onboarded: true })} onBack={!boot.hasDevice ? () => setReview(true) : undefined} />;
+  else if (!unlocked) body = <LockScreen firstRun={!boot.hasDevice} onUnlocked={(k, created) => void onUnlocked(k, created)} onReset={() => setBoot({ hasDevice: false, onboarded: true })} />;
   else {
     const route = stack[stack.length - 1] ?? 'tabs';
     const go = (r: MainRoute) => {
@@ -152,6 +152,11 @@ export default function App() {
             onDone={() => {
               setFirstPair(false);
               home();
+            }}
+            onReset={() => {
+              setFirstPair(false);
+              lock();
+              setBoot({ hasDevice: false, onboarded: true });
             }}
             onboarding={
               firstPair

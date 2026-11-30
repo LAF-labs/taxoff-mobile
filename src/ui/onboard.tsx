@@ -7,7 +7,7 @@ import { BRAND } from '../config';
 import { motion, radius, space, usePalette, useReducedMotion, type Palette } from '../theme';
 import { Chevron, T } from './kit';
 
-export type OnbIconKind = 'doc' | 'done' | 'faceid' | 'pc' | 'phone' | 'lock' | 'key' | 'card' | 'camera' | 'mark';
+export type OnbIconKind = 'doc' | 'done' | 'faceid' | 'pc' | 'phone' | 'lock' | 'card' | 'camera' | 'mark';
 
 export function OnbIcon({ kind, color, size = 18, width = 1.7 }: { kind: OnbIconKind; color: string; size?: number; width?: number }) {
   const s = { stroke: color, strokeWidth: width, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
@@ -42,12 +42,6 @@ export function OnbIcon({ kind, color, size = 18, width = 1.7 }: { kind: OnbIcon
         <>
           <Rect x={5} y={10} width={14} height={10} rx={2} {...s} />
           <Path d="M8 10V7a4 4 0 0 1 8 0v3" {...s} />
-        </>
-      )}
-      {kind === 'key' && (
-        <>
-          <Circle cx={8} cy={15} r={4} {...s} />
-          <Path d="M11 12l8-8M16 7l2 2" {...s} />
         </>
       )}
       {kind === 'card' && <Path d="M3 7h18v11H3zM3 11h18" {...s} />}
@@ -302,9 +296,8 @@ export function OnbFoot({ index, total, children, bottom }: { index?: number; to
   );
 }
 
-export const FIRST_RUN_STEPS = 6;
-export const STEP_KEY = 4;
-export const STEP_PAIR = 5;
+export const FIRST_RUN_STEPS = 5;
+export const STEP_PAIR = 4;
 const ART_HEIGHT = 380;
 
 const st = StyleSheet.create({

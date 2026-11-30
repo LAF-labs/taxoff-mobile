@@ -120,7 +120,7 @@ export function CustomersScreen({ go, onIssue, preview }: { go: (to: HomeRoute) 
   if (!customers.paired && customers.list.length === 0) {
     return (
       <Screen title="거래처" shell scroll={false} testID="customers">
-        <Empty testID="customers-unpaired" title="먼저 이 폰을 PC와 연결해 주세요" action={<Button label="PC 연결하기" onPress={() => go('pair')} testID="customers-pair" />} />
+        <Empty testID="customers-unpaired" title="먼저 이 폰을 PC와 연결해 주세요" action={<Button label="PC와 연결" onPress={() => go('pair')} testID="customers-pair" />} />
       </Screen>
     );
   }

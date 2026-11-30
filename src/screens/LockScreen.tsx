@@ -1,25 +1,22 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, AppState, Easing, Linking, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBioInfo, type BioInfo } from '../biometry';
-import { bioName, unlockLabel } from '../biometryLabel';
-import { KeyringError, createDevice, resetDevice, unlock, type DeviceKeys, type KeyringErrorCode } from '../keyring';
+import { unlockLabel } from '../biometryLabel';
 import { BRAND } from '../config';
+import { KeyringError, createDevice, resetDevice, unlock, type DeviceKeys, type KeyringErrorCode } from '../keyring';
 import { space, usePalette, useReducedMotion } from '../theme';
 import { Button, T } from '../ui/kit';
-import { OnbFoot, OnbMark, STEP_KEY, rise, useOnce } from '../ui/onboard';
-import { KeyArt } from '../ui/onboardArt';
-import { OnboardingStep } from './OnboardingScreen';
+import { OnbFoot, OnbMark, rise, useOnce } from '../ui/onboard';
 
 const PASSCODE = '폰 암호로 열기';
 
-
 const MESSAGES: Record<KeyringErrorCode, { line: string; sub?: string }> = {
   cancelled: { line: '확인하지 못했어요', sub: '다시 하거나 폰 암호로 열어 주세요' },
-  passcode_required: { line: '이 폰에 화면 잠금(암호)을 켜야 열 수 있어요', sub: '이 앱의 열쇠는 폰 암호가 켜져 있을 때만 보관돼요. 설정에서 켠 뒤 다시 열어 주세요.' },
+  passcode_required: { line: '폰 화면 잠금을 켜면 열려요' },
   biometry_required: { line: '확인하지 못했어요', sub: '다시 하거나 폰 암호로 열어 주세요' },
-  corrupt: { line: '이 폰의 열쇠를 찾을 수 없어요', sub: '초기화한 뒤 PC와 다시 연결해 주세요.' },
-  unavailable: { line: '열쇠 저장소를 열 수 없어요', sub: '잠시 뒤 다시 시도해 주세요.' },
+  corrupt: { line: '이 폰의 연결 정보가 지워졌어요', sub: '처음부터 다시 PC와 연결해 주세요.' },
+  unavailable: { line: '지금은 열 수 없어요', sub: '잠시 뒤 다시 해 주세요.' },
 };
 
 interface LockPreview {
@@ -27,7 +24,7 @@ interface LockPreview {
   err?: KeyringErrorCode | null;
 }
 
-export function LockScreen({ firstRun, onUnlocked, onReset, preview, onBack }: { firstRun: boolean; onUnlocked: (k: DeviceKeys, created: boolean) => void; onReset: () => void; preview?: LockPreview; onBack?: () => void }) {
+export function LockScreen({ firstRun, onUnlocked, onReset, preview }: { firstRun: boolean; onUnlocked: (k: DeviceKeys, created: boolean) => void; onReset: () => void; preview?: LockPreview }) {
   const p = usePalette();
   const inset = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -40,6 +37,7 @@ export function LockScreen({ firstRun, onUnlocked, onReset, preview, onBack }: {
   // biometry_required는 이제 막는 이유가 아니다(폰 암호로 열 수 있다): 화면에서는 실패로만 다룬다
   const shown: KeyringErrorCode | null = err === 'biometry_required' ? 'cancelled' : err;
 
+  /** 처음 실행은 묻지 않고 키를 만든다. 만들 때는 생체 확인이 뜨지 않는다(vaultSet). */
   const open = async (passcode = false) => {
     if (preview) return;
     setBusy(true);
@@ -56,17 +54,40 @@ export function LockScreen({ firstRun, onUnlocked, onReset, preview, onBack }: {
   };
 
   useEffect(() => {
-    if (!firstRun && !preview) void open();
+    if (!preview) void open();
   }, []);
 
-  const retry = shown === 'cancelled' || shown === 'unavailable';
-  const label = retry ? '다시 시도' : noBio ? PASSCODE : unlockLabel(bio?.kind ?? 'none');
-  const showPasscode = !firstRun && shown === 'cancelled' && !noBio;
+  /** 설정에서 화면 잠금을 켜고 돌아오면 다시 연다 */
+  useEffect(() => {
+    if (preview || shown !== 'passcode_required') return;
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && void open());
+    return () => sub.remove();
+  }, [shown]);
+
+  const reset = async () => {
+    try {
+      await resetDevice();
+    } catch {
+      setErr('unavailable');
+      return;
+    }
+    setErr(null);
+    setDetail(null);
+    onReset();
+  };
+
   const m = shown ? MESSAGES[shown] : null;
-
-  const errBlock = m && <ErrBlock line={m.line} sub={m.sub} detail={detail} code={shown!} />;
-
-  if (firstRun) return <FirstRun bio={bio} noBio={noBio} err={errBlock} busy={busy} onStart={() => open(noBio)} onBack={onBack} />;
+  const action =
+    shown === 'passcode_required' ? (
+      <Button testID="lock-settings" label="설정 열기" onPress={() => void Linking.openSettings()} />
+    ) : shown === 'corrupt' ? (
+      <Button testID="lock-reset" label="다시 시작" onPress={() => void reset()} />
+    ) : shown === 'cancelled' || shown === 'unavailable' ? (
+      <Button testID="unlock" label="다시 시도" onPress={() => open(noBio)} busy={busy} />
+    ) : firstRun ? null : (
+      <Button testID="unlock" label={noBio ? PASSCODE : unlockLabel(bio?.kind ?? 'none')} onPress={() => open(noBio)} busy={busy} />
+    );
+  const showPasscode = !firstRun && shown === 'cancelled' && !noBio;
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[st.fill, { backgroundColor: p.canvas }]} testID="lock-screen">
@@ -75,30 +96,12 @@ export function LockScreen({ firstRun, onUnlocked, onReset, preview, onBack }: {
         <Animated.View style={rise(name)}>
           <T v="hero">{BRAND}</T>
         </Animated.View>
-        {errBlock}
+        {m && <ErrBlock line={m.line} sub={m.sub} detail={detail} code={shown!} />}
       </View>
       <OnbFoot total={0} bottom={inset.bottom}>
         <View style={st.actions}>
-          {shown !== 'passcode_required' && <Button testID="unlock" label={label} onPress={() => open(noBio)} busy={busy} />}
+          {action}
           {showPasscode && <Button testID="unlock-passcode" kind="quiet" label={PASSCODE} onPress={() => open(true)} disabled={busy} />}
-          {shown === 'passcode_required' && <Button testID="unlock" kind="secondary" label="다시 확인" onPress={() => open()} busy={busy} />}
-          {shown === 'corrupt' && (
-            <Button
-              kind="quiet"
-              label="이 폰 초기화"
-              onPress={async () => {
-                try {
-                  await resetDevice();
-                } catch {
-                  setErr('unavailable');
-                  return;
-                }
-                setErr(null);
-                setDetail(null);
-                onReset();
-              }}
-            />
-          )}
         </View>
       </OnbFoot>
     </SafeAreaView>
@@ -129,21 +132,6 @@ function ErrBlock({ line, sub, detail, code }: { line: string; sub?: string; det
         </T>
       )}
     </Animated.View>
-  );
-}
-
-function FirstRun({ bio, noBio, err, busy, onStart, onBack }: { bio: BioInfo | null; noBio: boolean; err: ReactNode; busy: boolean; onStart: () => void; onBack?: () => void }) {
-  const how = !bio || noBio ? '폰 암호' : bioName(bio.kind);
-  return (
-    <OnboardingStep
-      testID="lock-screen"
-      step={STEP_KEY}
-      onBack={onBack}
-      title={'이 폰에만 있는\n열쇠를 만들어요'}
-      body={`앱을 열 때 ${how}로 확인해요`}
-      action={<Button testID="unlock" label="열쇠 만들기" onPress={onStart} busy={busy} />}
-      art={<KeyArt active bio={how} note={err} />}
-    />
   );
 }
 

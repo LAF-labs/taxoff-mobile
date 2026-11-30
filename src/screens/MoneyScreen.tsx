@@ -27,7 +27,7 @@ export function MoneyScreen({ go }: { go: (to: HomeRoute) => void }) {
   if (!paired) {
     return (
       <Screen title="돈" shell scroll={false} testID="money">
-        <Empty testID="money-unpaired" title="PC와 연결하면 돈 흐름이 보여요" sub="먼저 이 폰을 PC와 연결해 주세요." action={<Button label="PC 연결하기" onPress={() => go('pair')} />} />
+        <Empty testID="money-unpaired" title="PC와 연결하면 돈 흐름이 보여요" sub="먼저 이 폰을 PC와 연결해 주세요." action={<Button label="PC와 연결" onPress={() => go('pair')} />} />
       </Screen>
     );
   }
