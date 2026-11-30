@@ -1,5 +1,5 @@
 repo: LAF-labs/tex
-commit: d6fafd12712aa3dc6616bfe23eb6c8b66384917a
+commit: 64ff58997fdbadcb7aaac8bcd50e665815898c85
 paths: poc/packages/chat-core/src
 
 이 폴더는 tex 정본의 사본이다. 여기서 고치지 말고 tex에서 고친 뒤 pnpm sync:remote <tex 경로> chat-core로 다시 맞춘다.
