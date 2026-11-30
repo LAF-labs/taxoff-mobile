@@ -44,7 +44,7 @@ export function MoneyScreen({ go }: { go: (to: HomeRoute) => void }) {
     );
   }
   const cm = s.data.pcCopy?.money;
-  if (!m.snap && cm) return <CopyMoney money={cm} />;
+  if (!m.snap && cm) return <CopyMoney money={cm} copy={s.data.pcCopy!} />;
   if (!m.snap) {
     const wait: MoneyWait = s.pc !== 'online' ? 'off' : s.data.pcCopy ? 'not_made' : 'loading';
     return (
@@ -134,7 +134,27 @@ export function MoneyScreen({ go }: { go: (to: HomeRoute) => void }) {
   );
 }
 
-function CopyMoney({ money }: { money: NonNullable<PhoneCopyBody['money']> }) {
+/**
+ * 세금계산서가 한 장도 없으면 0원 대신 아직 모른다고 한다(PC 받을 돈 빈 화면과 같은 글).
+ * 홈택스 자료를 한 번도 받지 않았으면 모른다, 받았으면 없다. 사본에 그 줄이 없는 PC면 null(그대로 보인다)
+ */
+function nothingYet(copy: PhoneCopyBody, side: 'recv' | 'pay'): { title: string; sub: string } | null {
+  const s = side === 'recv' ? copy.money?.receivable : copy.money?.payable;
+  const r = copy.report;
+  if (!s || !r || s.unpaidCount || s.reviewCount) return null;
+  const any = side === 'recv' ? copy.issued?.length : r.months.some((m) => !!m.purchase.inv.a);
+  if (any === undefined || any) return null;
+  if (r.hometaxTo === null || r.hometaxTo === undefined) {
+    return side === 'recv'
+      ? { title: '아직 받을 돈을 몰라요', sub: '홈택스에서 발급한 세금계산서를 가져오면 받을 돈이 여기에 모여요.' }
+      : { title: '아직 낼 돈을 몰라요', sub: '홈택스에서 매입 세금계산서를 가져오면 낼 돈이 여기에 모여요.' };
+  }
+  return side === 'recv'
+    ? { title: '발급한 세금계산서가 없어요', sub: '세금계산서를 발급하면 받을 날과 입금을 여기서 챙겨요.' }
+    : { title: '매입 세금계산서가 없어요', sub: '세금계산서를 받으면 낼 날과 출금을 여기서 챙겨요.' };
+}
+
+function CopyMoney({ money, copy }: { money: NonNullable<PhoneCopyBody['money']>; copy: PhoneCopyBody }) {
   const p = usePalette();
   const cf = money.cashflow;
   const noAcct = money.accounts === 0;
@@ -176,8 +196,8 @@ function CopyMoney({ money }: { money: NonNullable<PhoneCopyBody['money']> }) {
         </T>
       </View>
 
-      <SideCard testID="money-recv" title="받을 돈" s={money.receivable} unpaidWord="안 받음" />
-      <SideCard testID="money-pay" title="낼 돈" s={money.payable} unpaidWord="안 냄" />
+      <SideCard testID="money-recv" title="받을 돈" s={money.receivable} unpaidWord="안 받음" none={nothingYet(copy, 'recv')} />
+      <SideCard testID="money-pay" title="낼 돈" s={money.payable} unpaidWord="안 냄" none={nothingYet(copy, 'pay')} />
       <T v="meta" c="ink3" style={{ paddingHorizontal: space.s1 }} testID="money-list-on-pc">
         건별 목록은 아직 폰에서 볼 수 없어요
       </T>
@@ -223,8 +243,21 @@ function MonthLine({ label, n, strong }: { label: string; n: number | null; stro
   );
 }
 
-function SideCard({ title, s, unpaidWord, onPress, testID }: { title: string; s: PayableSummary; unpaidWord: string; onPress?: () => void; testID?: string }) {
+function SideCard({ title, s, unpaidWord, onPress, none, testID }: { title: string; s: PayableSummary; unpaidWord: string; onPress?: () => void; none?: { title: string; sub: string } | null; testID?: string }) {
   const p = usePalette();
+  if (none) {
+    return (
+      <View style={[st.card, { backgroundColor: p.tint }]} accessibilityRole="summary" testID={testID && `${testID}-none`}>
+        <T v="subStrong">{title}</T>
+        <View style={{ gap: space.s0 }}>
+          <T v="strong">{none.title}</T>
+          <T v="sub" c="ink2">
+            {none.sub}
+          </T>
+        </View>
+      </View>
+    );
+  }
   return (
     <Pressable
       onPress={onPress}

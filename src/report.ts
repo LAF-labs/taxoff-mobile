@@ -116,7 +116,8 @@ export interface ReportView {
   gone: number;
   /** 마지막 달만(사본에 있다) */
   recv: { got: number; left: number; lateN: number; lateA: number } | null;
-  vat: NonNullable<CopyReport['vat']> | null;
+  /** waiting = 이 과세기간에서 세금계산서를 다 받지 못한 달(PC 엔진 ReportVat.waiting과 같다) */
+  vat: (NonNullable<CopyReport['vat']> & { waiting: string[] }) | null;
   /** 앞 기간보다 매출이 많이 바뀐 거래처와 품목(마지막 달만, report.v3) */
   why: Array<{ kind: 'partner' | 'item'; name: string | null; delta: number }>;
 }
@@ -256,9 +257,19 @@ export function reportView(copy: CopyReport, month: string, months: Months): Rep
     days: daysIn(gone, copy.today),
     gone: Math.max(1, gone.length),
     recv: w?.recv ?? null,
-    vat: latest ? (copy.vat ?? null) : null,
+    vat: latest && copy.vat ? { ...copy.vat, waiting: vatWaiting(copy.vat, at) } : null,
     why: (w?.why ?? []).map((x) => ({ kind: x.k === 'i' ? ('item' as const) : ('partner' as const), name: x.name, delta: x.d })),
   };
+}
+
+/** 과세기간 첫 달부터 마지막 달까지, 매출이나 매입 세금계산서를 다 받지 못한 달. 한 달 줄은 받지 못했으면 값이 없거나 일부만이다 */
+function vatWaiting(v: NonNullable<CopyReport['vat']>, at: Map<string, CopyReportMonth>): string[] {
+  const out: string[] = [];
+  for (let m = v.from.slice(0, 7); m <= v.to.slice(0, 7); m = shiftMonth(m, 1)) {
+    const x = at.get(m);
+    if (!x || [x.sales.inv, x.purchase.inv].some((l) => l.a === null || l.p)) out.push(m);
+  }
+  return out;
 }
 
 /**
@@ -405,7 +416,7 @@ export function reportDocOf(copy: CopyReport, v: ReportView, nowMs: number): Rep
     purchaseTrend: trendText(p.total, v.prev?.purchase, v.months, v.prev?.comparable.purchase),
     salesRows: summaryRows(s.total, v.prev?.sales, v.prev?.comparable.sales, v),
     purchaseRows: summaryRows(p.total, v.prev?.purchase, v.prev?.comparable.purchase, v),
-    vat: v.vat ? { title: `부가세 ${v.vat.h}기`, deadline: `${md(v.vat.dl)}${ddayText(copy.today, v.vat.dl)}`, sale: v.vat.s, purchase: v.vat.p } : null,
+    vat: v.vat ? { title: `부가세 ${v.vat.h}기`, deadline: `${md(v.vat.dl)}${ddayText(copy.today, v.vat.dl)}`, sale: v.vat.s, purchase: v.vat.p, waiting: v.vat.waiting } : null,
     headline: headlineText(v, false),
     why: whyOf(v),
     receivable: v.recv ? { received: v.recv.got, waiting: v.recv.left - v.recv.lateA, late: v.recv.lateA, lateCount: v.recv.lateN } : null,

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { shortWon, type CopyReport } from '@sax/remote';
+import { shortWon, vatWaitingLine, type CopyReport } from '@sax/remote';
 import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
 import { Kv, KvRow, Section } from '../ui/card';
@@ -161,12 +161,23 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
           }
         >
           {vatInfo && <T v="sub" c="ink2" testID="report-vat-period">{`${v.vat.h === 1 ? '1월부터 6월' : '7월부터 12월'} 매출과 매입, ${monthNo(v.vat.dl)}월 ${Number(v.vat.dl.slice(8, 10))}일 신고`}</T>}
-          <T v="strong">{vatDue !== null ? `${won(vatDue)} 낼 것 같아요` : v.vat.s !== null ? `매출 부가세 ${won(v.vat.s)}` : '확인 못 함'}</T>
-          {vatDue !== null && v.vat.s ? <Stack parts={[{ share: Math.max(0, vatDue) / v.vat.s, color: p.dataSale }, { share: 1 - Math.max(0, vatDue) / v.vat.s, color: p.sunken }]} /> : null}
-          <Kv>
-            <KvRow label="매출 부가세" value={v.vat.s === null ? '확인 못 함' : won(v.vat.s)} warn={v.vat.s === null} />
-            <KvRow label="매입 부가세" value={v.vat.p === null ? '확인 못 함' : won(v.vat.p)} warn={v.vat.p === null} />
-          </Kv>
+          {v.vat.s === null ? (
+            <View style={{ gap: space.s0 }} testID="report-vat-waiting">
+              <T v="strong">아직 계산하지 못했어요</T>
+              <T v="sub" c="ink2">{vatWaitingLine(v.vat.waiting)}</T>
+            </View>
+          ) : (
+            <>
+              <T v="strong">{vatDue === null ? `매출 부가세 ${won(v.vat.s)}` : vatDue >= 0 ? `${won(vatDue)} 낼 것 같아요` : `${won(-vatDue)} 돌려받을 것 같아요`}</T>
+              {vatDue !== null && v.vat.s ? <Stack parts={[{ share: Math.max(0, vatDue) / v.vat.s, color: p.dataSale }, { share: 1 - Math.max(0, vatDue) / v.vat.s, color: p.sunken }]} /> : null}
+            </>
+          )}
+          {(v.vat.s !== null || v.vat.p !== null) && (
+            <Kv>
+              {v.vat.s !== null && <KvRow label="매출 부가세" value={won(v.vat.s)} />}
+              {v.vat.p !== null && <KvRow label="매입 부가세" value={won(v.vat.p)} />}
+            </Kv>
+          )}
         </Section>
       )}
       <Section title={chartPurchase ? '달마다' : '달마다 매출'} testID="report-monthly">
