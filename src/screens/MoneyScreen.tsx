@@ -26,14 +26,14 @@ export function MoneyScreen({ go }: { go: (to: HomeRoute) => void }) {
 
   if (!paired) {
     return (
-      <Screen title="돈" shell scroll={false} testID="money">
+      <Screen title="받을 돈" shell scroll={false} testID="money">
         <Empty testID="money-unpaired" title="PC와 연결하면 돈 흐름이 보여요" sub="먼저 이 폰을 PC와 연결해 주세요." action={<Button label="PC 연결하기" onPress={() => go('pair')} />} />
       </Screen>
     );
   }
   if (m.status === 'loading') {
     return (
-      <Screen title="돈" shell scroll={false} testID="money">
+      <Screen title="받을 돈" shell scroll={false} testID="money">
         <View style={st.center} testID="money-loading">
           <ActivityIndicator color={p.ink3} />
           <T v="sub" c="ink2">
@@ -48,7 +48,7 @@ export function MoneyScreen({ go }: { go: (to: HomeRoute) => void }) {
   if (!m.snap) {
     const wait: MoneyWait = s.pc !== 'online' ? 'off' : s.data.pcCopy ? 'not_made' : 'loading';
     return (
-      <Screen title="돈" shell scroll={false} testID="money">
+      <Screen title="받을 돈" shell scroll={false} testID="money">
         <Empty
           testID={`money-none-${wait}`}
           title={WAIT_TEXT[wait]}
@@ -69,7 +69,7 @@ export function MoneyScreen({ go }: { go: (to: HomeRoute) => void }) {
   const monthNo = Number(month.month.slice(5, 7));
 
   return (
-    <Screen title="돈" shell testID="money">
+    <Screen title="받을 돈" shell testID="money">
       {alert && <Notice testID={`money-alert-${alert.kind}`}>{alertLine(alert)}</Notice>}
 
       <View style={{ gap: space.s2 }}>
@@ -145,7 +145,7 @@ function CopyMoney({ money }: { money: NonNullable<PhoneCopyBody['money']> }) {
   const monthNo = cf ? Number(cf.month.slice(5, 7)) : null;
   const n30 = cf && (cf.in30 != null || cf.out30 != null);
   return (
-    <Screen title="돈" shell testID="money">
+    <Screen title="받을 돈" shell testID="money">
       {alert && <Notice testID={`money-alert-${alert.kind}`}>{alert.text}</Notice>}
 
       <View style={{ gap: space.s2 }}>
