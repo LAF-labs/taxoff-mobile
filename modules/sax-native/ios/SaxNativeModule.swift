@@ -49,6 +49,11 @@ public class SaxNativeModule: Module {
       return try inspect(url)
     }
 
+    Function("appVersion") { () -> [String: String] in
+      let info = Bundle.main.infoDictionary ?? [:]
+      return ["version": info["CFBundleShortVersionString"] as? String ?? "", "build": info["CFBundleVersion"] as? String ?? ""]
+    }
+
     Function("ocrAvailable") { () -> Bool in
       if #available(iOS 16.0, *) {
         let req = VNRecognizeTextRequest()
