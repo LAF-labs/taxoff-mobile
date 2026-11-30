@@ -11,7 +11,7 @@ import { useSession } from '../session';
 import { space, usePalette } from '../theme';
 import { BigInput, FormField, SearchField } from '../ui/form';
 import { Glyph } from '../ui/glyph';
-import { Button, Empty, Group, Notice, Row, Screen, T, TextButton, success, won } from '../ui/kit';
+import { Button, Empty, Group, Notice, Row, Screen, T, TextButton, success, bigWon } from '../ui/kit';
 import { masked } from '../ui/mask';
 import { PickRows, Sheet } from '../ui/sheet';
 import type { HomeRoute } from './HomeScreen';
@@ -286,7 +286,7 @@ function DetailView({
           </View>
           <Group testID="customer-issued">
             {shown.map((r, i) => (
-              <Row key={`${r.day}-${i}`} label={dayLabel(r.day)} value={r.total === null ? undefined : won(r.total)} valueInk="ink" />
+              <Row key={`${r.day}-${i}`} label={dayLabel(r.day)} value={r.total === null ? undefined : bigWon(r.total)} valueInk="ink" />
             ))}
             {!more && issued.length > RECENT ? <Row label="모두 보기" value={`${issued.length}장`} onPress={() => setMore(true)} testID="customer-issued-all" /> : null}
           </Group>
