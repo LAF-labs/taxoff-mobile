@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, View, useColorScheme } from 'react-native';
+import { AppState, Image, Linking, StyleSheet, View, useColorScheme } from 'react-native';
 import { useBioInfo, type BioInfo } from '../biometry';
 import { unlockLabel } from '../biometryLabel';
-import { BRAND } from '../config';
 import { KeyringError, createDevice, resetDevice, unlock, type DeviceKeys, type KeyringErrorCode } from '../keyring';
 import markDark from '../../assets/splash-icon-dark.png';
 import markLight from '../../assets/splash-icon.png';
@@ -16,7 +15,7 @@ const MARK_SIZE = 72;
 
 const MESSAGES: Record<KeyringErrorCode, { line: string; sub?: string }> = {
   cancelled: { line: '확인하지 못했어요', sub: '다시 시도하거나 폰 암호로 열어 주세요.' },
-  passcode_required: { line: '폰 설정에서 암호를 켜 주세요', sub: `${BRAND}는 폰 암호가 켜진 폰에서만 열려요.` },
+  passcode_required: { line: '폰 화면 잠금을 켜면 열려요' },
   biometry_required: { line: '확인하지 못했어요', sub: '다시 시도하거나 폰 암호로 열어 주세요.' },
   corrupt: { line: '이 폰의 연결 정보가 지워졌어요', sub: '처음부터 다시 PC와 연결해 주세요.' },
   unavailable: { line: '지금은 열 수 없어요', sub: '잠시 뒤 다시 해 주세요.' },
@@ -57,6 +56,13 @@ export function LockScreen({ firstRun, onUnlocked, onReset, preview }: { firstRu
     if (!preview) void open();
   }, []);
 
+  /** 설정에서 화면 잠금을 켜고 돌아오면 다시 연다 */
+  useEffect(() => {
+    if (preview || shown !== 'passcode_required') return;
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && void open());
+    return () => sub.remove();
+  }, [shown]);
+
   const reset = async () => {
     try {
       await resetDevice();
@@ -72,7 +78,7 @@ export function LockScreen({ firstRun, onUnlocked, onReset, preview }: { firstRu
   const m = shown ? MESSAGES[shown] : null;
   const action =
     shown === 'passcode_required' ? (
-      <Button testID="unlock" kind="secondary" label="다시 확인" onPress={() => open()} busy={busy} style={st.btn} />
+      <Button testID="lock-settings" label="설정 열기" onPress={() => void Linking.openSettings()} style={st.btn} />
     ) : shown === 'corrupt' ? (
       <Button testID="lock-reset" label="다시 시작" onPress={() => void reset()} style={st.btn} />
     ) : shown === 'cancelled' || shown === 'unavailable' ? (
