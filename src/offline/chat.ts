@@ -7,6 +7,7 @@ interface OfflinePorts {
   fetch: PhoneGatewayOptions['fetch'];
   authHeaders: PhoneGatewayOptions['authHeaders'];
   store: PhoneChatPorts['store'];
+  archive: PhoneChatPorts['archive'];
   shownStore?: PhoneChatPorts['store'];
   reactStore?: PhoneChatPorts['store'];
   copy(): PhoneCopy | null;
@@ -73,7 +74,7 @@ export class OfflineChat {
   constructor(ports: OfflinePorts) {
     this.ports = ports;
     this.gateway = new PhoneGateway({ origin: ports.origin, fetch: ports.fetch, authHeaders: ports.authHeaders });
-    this.core = new PhoneChat({ model: this.gateway, store: ports.store, copy: ports.copy, now: ports.now, newId: ports.newId, randomHex: ports.randomHex, pcOnline: () => ports.pcOnline?.() ?? false, onReaction: (r) => this.reactionSink?.(r) });
+    this.core = new PhoneChat({ model: this.gateway, store: ports.store, archive: ports.archive, copy: ports.copy, now: ports.now, newId: ports.newId, randomHex: ports.randomHex, pcOnline: () => ports.pcOnline?.() ?? false, onReaction: (r) => this.reactionSink?.(r) });
   }
 
   ready(): Promise<SelfCheck> {
@@ -89,9 +90,12 @@ export class OfflineChat {
     return r;
   }
 
-  async items(): Promise<ChatItem[]> {
+  async items(olderPages = 0): Promise<ChatItem[]> {
     const shown = await this.loadShown();
-    const all = await this.core.messages();
+    const total = await this.core.archivedPages();
+    const from = Math.max(0, total - olderPages);
+    const older = await Promise.all(Array.from({ length: total - from }, (_, i) => this.core.archivedPage(from + i)));
+    const all = [...older.flat(), ...(await this.core.messages())];
     const byId = new Map(all.map((m) => [m.id, m]));
     const mine = await this.loadReacts();
     const msgs = all.filter((m) => !m.hidden).map((m) => itemOf(m, byId)).filter(isShown).map((x) => (x.kind === 'msg' && mine[x.id] ? { ...x, myReaction: mine[x.id] } : x));

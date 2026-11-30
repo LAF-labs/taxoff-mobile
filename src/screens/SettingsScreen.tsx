@@ -96,7 +96,7 @@ export function SettingsScreen({
 
         {usage && (
           <Group title="대화">
-            <Row testID="settings-usage" label="이번 주 대화" value={`${usage.percent}%`} />
+            <Row testID="settings-usage" label="이번 주 남은 대화" value={`${100 - usage.percent}%`} />
             <Row testID="settings-usage-reset" label="다시 채워지는 날" value={resetDay(usage.resetAt)} />
           </Group>
         )}
