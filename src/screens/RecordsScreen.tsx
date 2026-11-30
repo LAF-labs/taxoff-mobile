@@ -12,7 +12,7 @@ import { usePalette } from '../theme';
 import { Actions, Kv, KvRow } from '../ui/card';
 import { Sheet } from '../ui/sheet';
 import { Glyph } from '../ui/glyph';
-import { Button, Empty, Group, Row, Screen, T, won } from '../ui/kit';
+import { Button, Empty, Group, Row, Screen, T, bigWon } from '../ui/kit';
 import type { HomeRoute } from './HomeScreen';
 
 
@@ -73,7 +73,7 @@ export function RecordsScreen({ go, onHome, onDocs, phone }: { go: (to: HomeRout
               sub={fullDay(r.day)}
               value={
                 <View style={{ alignItems: 'flex-end', gap: 2, flexShrink: 0 }}>
-                  <T v="value">{r.total === null ? '금액 없음' : won(r.total)}</T>
+                  <T v="value">{r.total === null ? '금액 없음' : bigWon(r.total)}</T>
                   {r.state && (
                     <T v="meta" c="ink3" testID={`record-state-${r.key}`}>
                       {r.state}
@@ -110,10 +110,10 @@ export function RecordsScreen({ go, onHome, onDocs, phone }: { go: (to: HomeRout
           >
             <Kv>
               <KvRow label="작성일" value={mdText(src?.issueDate ?? open.day)} />
-              {src && <KvRow label="공급가액" value={won(src.supply)} />}
-              {src && <KvRow label="부가세" value={won(src.tax)} />}
+              {src && <KvRow label="공급가액" value={bigWon(src.supply)} />}
+              {src && <KvRow label="부가세" value={bigWon(src.tax)} />}
               {src?.item && <KvRow label="품목" value={src.item} />}
-              <KvRow label="합계" value={open.total === null ? '금액 없음' : won(open.total)} total />
+              <KvRow label="합계" value={open.total === null ? '금액 없음' : bigWon(open.total)} total />
               {open.state && <KvRow label="상태" value={open.state} />}
             </Kv>
             {amendable && (

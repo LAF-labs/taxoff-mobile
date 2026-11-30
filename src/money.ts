@@ -1,3 +1,4 @@
+import { bigWon } from '@sax/remote';
 
 export type ReceivableStatus = 'unpaid' | 'unknown' | 'partial' | 'waiting' | 'received' | 'excluded';
 export type AllocMethod = 'account' | 'cash' | 'other_account' | 'offset' | 'other' | 'fee';
@@ -141,7 +142,7 @@ export function shortWon(n: number): string {
   return `${sign}${comma(eok)}억${man ? `${NB}${comma(man)}만원` : '원'}`;
 }
 
-export const exactWon = (n: number) => `${n < 0 ? '−' : ''}${comma(Math.abs(n))}원`;
+export const exactWon = bigWon;
 
 export function dueSoon(list: ReceivableView[]): { count: number; total: number } {
   const xs = list.filter((v) => isOpen(v) && !v.overdue && v.dueIn !== null && v.dueIn >= 0 && v.dueIn <= 7);
