@@ -4,6 +4,7 @@ import type { ChatItem } from '../chat';
 import { findByBizNo, orderedCounterparties, searchCounterparties, type Counterparty } from '../issue';
 import { useCustomers } from '../customers';
 import type { IssuePrefill } from '../queueStore';
+import type { VatDefault } from '@sax/remote';
 import { space } from '../theme';
 import { Actions } from '../ui/card';
 import { BigInput, SearchField } from '../ui/form';
@@ -24,7 +25,7 @@ export interface IssueSheetPreview {
 
 export type IssuePick = { cp: Counterparty } | { cp: null; name: string; bizNo: string };
 
-export function issueCard(pick: IssuePick, pre: IssuePrefill | null = null, now = Date.now()): ChatItem {
+export function issueCard(pick: IssuePick, pre: IssuePrefill | null = null, vat: VatDefault = 'separate', now = Date.now()): ChatItem {
   const name = pick.cp ? pick.cp.name : pick.name;
   const bizNo = pick.cp ? pick.cp.bizNo ?? '' : pick.bizNo;
   const id = `issue-${now}`;
@@ -34,7 +35,7 @@ export function issueCard(pick: IssuePick, pre: IssuePrefill | null = null, now 
     card: {
       title: `${name} 세금계산서`, rows: [],
       draft: {
-        id, counterpartyId: pick.cp?.id ?? '', amount: pre?.amount ?? 0, vat: pre?.vat ?? 'separate', item: pre ? pre.item : pick.cp?.lastItem ?? null,
+        id, counterpartyId: pick.cp?.id ?? '', amount: pre?.amount ?? 0, vat: pre?.vat ?? vat, item: pre ? pre.item : pick.cp?.lastItem ?? null,
         phone: { name, bizNo, draftId: pre?.draftId, ...last },
       },
     },

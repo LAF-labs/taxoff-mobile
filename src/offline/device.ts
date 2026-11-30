@@ -1,5 +1,5 @@
 import { File } from 'expo-file-system';
-import { fromUtf8, ulid, utf8, xOpen, xSeal } from '@sax/remote';
+import { fromUtf8, ulid, utf8, xOpen, xSeal, type VatDefault } from '@sax/remote';
 import { accountOrigin } from '../net/account';
 import { deviceAuthFor } from '../net/devauth';
 import { currentEpoch, inflight, liveKey, sameEpoch } from '../inflight';
@@ -57,6 +57,11 @@ export function setPcOnline(f: () => boolean): void {
   pcOnline = f;
 }
 
+let vatDefault: () => VatDefault = () => 'separate';
+export function setVatDefault(f: () => VatDefault): void {
+  vatDefault = f;
+}
+
 export function offlineChat(pair: PairState, keys: DeviceKeys, copy: () => PhoneCopy | null): OfflineChat | null {
   if (open?.pairId === pair.pairId) return open.chat;
   const auth = deviceAuthFor(pair.pairId, pair.cert, keys.vm);
@@ -80,6 +85,7 @@ export function offlineChat(pair: PairState, keys: DeviceKeys, copy: () => Phone
       newId: () => ulid(),
       randomHex,
       pcOnline: () => pcOnline(),
+      vatDefault: () => vatDefault(),
     });
     open = { pairId: pair.pairId, chat };
     return chat;
