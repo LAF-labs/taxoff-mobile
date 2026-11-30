@@ -158,7 +158,7 @@ export function applyEvent(c: PhoneCmd, e: RunEventBody): PhoneCmd {
   return next;
 }
 
-const PC_CODE_REASON: Readonly<Record<string, NeedPcReason>> = { pc_first: 'firstCounterparty', pc_limit: 'dailyLimit', pc_key: 'notApprover', pc_only: 'notApprover' };
+const PC_CODE_REASON: Readonly<Record<string, NeedPcReason>> = { pc_key: 'notApprover', pc_only: 'notApprover' };
 
 export function applyGate(c: PhoneCmd, g: GateRequestBody): PhoneCmd {
   if (!c.runId || g.runId !== c.runId) return c;

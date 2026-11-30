@@ -210,7 +210,7 @@ describe('승인 요청 모델', () => {
     assert.equal(j.state, 'approval');
     assert.equal(j.gate!.reqId, gateReq().reqId);
     assert.deepEqual(runViewOf(c), { kind: 'running', step: 'approve', startedAt: T0, pcApproval: false });
-    const st = sheetState(j.gate!, { now: T0 + ARM_DELAY_MS, openedAt: T0, attest: 'ios_se', iosAllowed: true, usedToday: 0, acked: new Set() });
+    const st = sheetState(j.gate!, { now: T0 + ARM_DELAY_MS, openedAt: T0, attest: 'ios_se', iosAllowed: true, acked: new Set() });
     assert.equal(st.kind, 'open');
   });
   it('다른 실행·시작 게이트·Ed25519 요청은 받지 않는다', () => {
@@ -264,10 +264,8 @@ describe('승인 요청 모델', () => {
   });
   it('PC가 폰으로 보내지 않은 이유를 일에 싣는다(승인은 PC에서)', () => {
     const of = (code: string) => jobOf(cmd({ code }));
-    assert.equal(of('pc_first').reason, 'firstCounterparty');
-    assert.equal(of('pc_limit').reason, 'dailyLimit');
     assert.equal(of('pc_key').reason, 'notApprover');
-    assert.equal(of('pc_first').state, 'running');
+    assert.equal(of('pc_key').state, 'running');
     assert.equal(jobOf(cmd()).reason, undefined);
   });
   it('폰에서 거절해 보낸 명령은 끝난 것으로 본다', () => {

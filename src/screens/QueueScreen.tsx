@@ -44,8 +44,6 @@ const RUNNING: Record<Step, string> = {
 };
 
 const NEED_PC: Record<NeedPcReason, string> = {
-  firstCounterparty: '처음 거래하는 곳은 폰으로 승인할 수 없어요',
-  dailyLimit: '오늘 폰 승인을 다 썼어요. 내일 0시에 다시 생겨요',
   notApprover: '이 폰은 아직 승인 기기가 아니에요',
 };
 

@@ -41,21 +41,20 @@ describe('승인 해시(D03 §3) — PC 엔진 벡터와 같아야 한다', () =
 
 describe('승인 시트 상태', () => {
   const v = PC.vectors[0]!;
-  const ctx = (o: Partial<SheetContext> = {}): SheetContext => ({ now: 10_000, openedAt: 0, attest: 'hw', iosAllowed: true, usedToday: 0, acked: new Set(), ...o });
+  const ctx = (o: Partial<SheetContext> = {}): SheetContext => ({ now: 10_000, openedAt: 0, attest: 'hw', iosAllowed: true, acked: new Set(), ...o });
   it('열림: 무장 지연 0.8초, 마지막 20초 강조, 만료', () => {
     const g = gateOf(v, 130_000);
     assert.deepEqual(sheetState(g, ctx({ now: ARM_DELAY_MS - 1 })), { kind: 'open', armed: false, leftMs: 130_000 - ARM_DELAY_MS + 1, urgent: false, needsAck: false });
     assert.equal((sheetState(g, ctx({ now: 115_000 })) as { urgent: boolean }).urgent, true);
     assert.deepEqual(sheetState(g, ctx({ now: 130_000 })), { kind: 'expired' });
   });
-  it('멈춤 우선순위: 해시 > 모르는 항목 > 키 > iPhone(정책으로 막은 경우) > 처음 거래처 > 한도', () => {
+  it('멈춤 우선순위: 해시 > 모르는 항목 > 키 > iPhone(정책으로 막은 경우)', () => {
     const g = gateOf(v);
     assert.deepEqual(sheetState({ ...g, actionHash: '0'.repeat(64) }, ctx()), { kind: 'stopped', stop: 'mismatch' });
     assert.deepEqual(sheetState(g, ctx({ attest: 'none' })), { kind: 'stopped', stop: 'noKey' });
     assert.deepEqual(sheetState(g, ctx({ attest: 'ios_app_attest', iosAllowed: false })), { kind: 'stopped', stop: 'iosDenied' });
     assert.equal(sheetState(g, ctx({ attest: 'ios_app_attest', iosAllowed: true })).kind, 'open');
-    assert.deepEqual(sheetState(g, ctx({ usedToday: 5 })), { kind: 'stopped', stop: 'limit' });
-    assert.deepEqual(sheetState(gateOf(PC.vectors[2]!), ctx()), { kind: 'stopped', stop: 'first' });
+    assert.equal(sheetState(gateOf(PC.vectors[2]!), ctx()).kind, 'open');
     assert.deepEqual(sheetState(g, ctx({ inDoubt: true })), { kind: 'inDoubt' });
   });
   it('모르는 항목은 해시가 맞아도 멈춘다', () => {
