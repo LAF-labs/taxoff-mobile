@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
-  APPROVE_CTX, AMOUNT_KEYS, DAILY_LIMIT, FIELD_LABELS, SHEET_GROUPS, approveMessage, mmss, readGate, sheetState, showValue,
+  APPROVE_CTX, AMOUNT_KEYS, FIELD_LABELS, SHEET_GROUPS, approveMessage, mmss, readGate, sheetState, showValue,
   type PhoneGate, type SheetStop,
 } from '../approval';
 import type { ApprovalKey } from '../approvalKey';
@@ -17,18 +17,14 @@ const STOP_LINE: Record<SheetStop, string> = {
   unknown: '이 앱이 아직 모르는 내용이 있어요',
   noKey: '이 폰은 승인 기기로 쓸 수 없어요',
   iosDenied: '이 iPhone은 승인에 쓰지 않도록 정해져 있어요',
-  first: '처음 거래하는 곳은 폰으로 승인할 수 없어요',
-  limit: `오늘 폰 승인 ${DAILY_LIMIT}건을 다 썼어요`,
 };
 const STOP_SUB: Record<SheetStop, string> = {
   mismatch: '발급되지 않았어요',
   unknown: '발급되지 않았어요. 앱을 업데이트하면 승인할 수 있어요',
   noKey: '작성과 요청은 폰에서 할 수 있어요. 승인은 PC가 맡아요',
   iosDenied: '작성과 요청은 이 iPhone에서 할 수 있어요. 승인은 PC가 맡아요',
-  first: 'PC를 켜면 밀린 일에서 바로 승인할 수 있어요',
-  limit: '내일 0시에 다시 5건이 생겨요',
 };
-const STOP_REASON: Partial<Record<SheetStop, NeedPcReason>> = { first: 'firstCounterparty', limit: 'dailyLimit', noKey: 'notApprover', iosDenied: 'notApprover', unknown: 'notApprover' };
+const STOP_REASON: Partial<Record<SheetStop, NeedPcReason>> = { noKey: 'notApprover', iosDenied: 'notApprover', unknown: 'notApprover' };
 
 interface ApprovalAnswer {
   reqId: string;
@@ -66,7 +62,7 @@ export function ApprovalSheet({
     return () => clearInterval(t);
   }, [preview]);
 
-  const state = sheetState(gate, { now, openedAt, attest: settings.attest, iosAllowed: settings.iosAllowed, usedToday: settings.usedToday, acked, inDoubt });
+  const state = sheetState(gate, { now, openedAt, attest: settings.attest, iosAllowed: settings.iosAllowed, acked, inDoubt });
   const r = readGate(gate);
   useEffect(() => {
     if (state.kind === 'stopped' && !warned.current) {

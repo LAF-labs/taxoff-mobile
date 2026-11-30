@@ -4,7 +4,7 @@ import type { SimpleId } from './storage/state';
 import { SessionContext } from './session';
 import { jobTimers } from './jobTimers';
 import { josa } from './ui/josa';
-import { DAILY_LIMIT, type AttestState } from './approval';
+import type { AttestState } from './approval';
 import type { ChatItem } from './chat';
 import { actionsFor, applyAction, startAll as startAllJobs, stateAt, type DoneJob, type Job, type JobAction, type NeedPcReason } from './queue';
 import type { RunAction, RunView } from './run';
@@ -13,7 +13,6 @@ import type { Counterparty, VatMode } from './issue';
 export interface ApprovalSettings {
   attest: AttestState;
   iosAllowed: boolean;
-  usedToday: number;
 }
 
 interface QueueStore {
@@ -80,16 +79,13 @@ export function QueueProvider({
   const cmds = sess?.data.cmds;
   const jobs = useMemo(() => [...localJobs, ...(cmds ?? []).filter((c) => !deniedByPhone(c)).map(jobOf)], [localJobs, cmds]);
   const pxOk = sess?.data.px?.state === 'enrolled';
-  const left = sess?.data.pcCopy?.todayApprovalsLeft;
   const approval = useMemo<ApprovalSettings>(
-    () => approvalProp ?? { attest: pxOk ? 'ios_se' : 'none', iosAllowed: true, usedToday: left === undefined ? 0 : Math.max(0, DAILY_LIMIT - left) },
-    [approvalProp, pxOk, left],
+    () => approvalProp ?? { attest: pxOk ? 'ios_se' : 'none', iosAllowed: true },
+    [approvalProp, pxOk],
   );
   const [notes, setNotes] = useState<ChatItem[]>(initialNotes);
   const [sheetId, setSheetId] = useState<string | null>(sheet);
   const [simpleId, setSimpleId] = useState<string | null>(null);
-  const [usedLocal, setUsed] = useState(0);
-  const used = approval.usedToday + usedLocal;
   const [focusId, setFocusId] = useState<string | null>(initialFocus);
   const [cps, setCps] = useState<Counterparty[]>(initialCps);
   const [pickId, setPickId] = useState<string | null>(pick);
@@ -109,7 +105,7 @@ export function QueueProvider({
       markSent: (itemId) => setNotes((n) => n.map((x) => (x.id === itemId && x.kind === 'msg' && x.card ? { ...x, card: { ...x.card, sent: true } } : x))),
       draftEdits,
       editDraft: (itemId, edit) => setDraftEdits((m) => new Map(m).set(itemId, edit)),
-      approval: { ...approval, usedToday: used },
+      approval,
       sheetJob: jobs.find((j) => j.id === sheetId && j.gate) ?? null,
       simpleJob: jobs.find((j) => j.id === simpleId) ?? null,
       closeSimple: () => setSimpleId(null),
@@ -165,7 +161,6 @@ export function QueueProvider({
           return;
         }
         if (decision === 'approve') {
-          setUsed((u) => u + 1);
           const startedAt = j?.run?.startedAt ?? Date.now();
           setRun(id, () => ({ kind: 'running', step: 'issue', startedAt }), { state: 'running', gate: undefined });
           if (!j?.run) note(id, `${josa(j?.title ?? '세금계산서', '을', '를')} 승인했어요. PC가 홈택스에서 발급하고 있어요`);
@@ -242,7 +237,7 @@ export function QueueProvider({
         setSheetId(null);
       },
     }),
-    [jobs, last, notes, draftEdits, sheetId, simpleId, used, focusId, cps, pickId, prefill, approval, sess],
+    [jobs, last, notes, draftEdits, sheetId, simpleId, focusId, cps, pickId, prefill, approval, sess],
   );
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }

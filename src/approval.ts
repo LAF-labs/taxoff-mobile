@@ -25,7 +25,6 @@ export interface PhoneGate {
 export const GATE_TTL_MS = 120_000;
 export const ARM_DELAY_MS = 800;
 const URGENT_MS = 20_000;
-export const DAILY_LIMIT = 5;
 
 const sha256hex = (b: Uint8Array) => toHex(sha256Hash(b));
 const hashBytes = (h: string) => {
@@ -109,7 +108,6 @@ export function dupDetail(v: string): string | undefined {
 interface GateReading {
   unknown: string[];
   values: Record<string, string>;
-  first: boolean;
   dups: Array<{ key: string; line: string; detail?: string }>;
   /** 수정세금계산서(ADR-058) 승인이면 사장님이 고른 사유의 말과 원래 계산서 승인번호 */
   amend: { what: AmendWhat; label: string; original: string } | null;
@@ -129,7 +127,7 @@ export function readGate(g: Pick<PhoneGate, 'fields'>): GateReading {
   const what = values['$amend.what'];
   if (what !== undefined && !isAmendWhat(what)) unknown.push('$amend.what');
   const amend = what !== undefined && isAmendWhat(what) ? { what, label: AMEND_LABEL[what], original: values['$amend.original'] ?? '' } : null;
-  return { unknown, values, first: isTrue(values['$first.bizNo']) || isTrue(values['$first.email']), dups, amend };
+  return { unknown, values, dups, amend };
 }
 
 export function showValue(key: string, v: string): string {
@@ -144,9 +142,7 @@ export type SheetStop =
   | 'mismatch'
   | 'unknown'
   | 'noKey'
-  | 'iosDenied'
-  | 'first'
-  | 'limit';
+  | 'iosDenied';
 
 type SheetState =
   | { kind: 'stopped'; stop: SheetStop }
@@ -159,8 +155,6 @@ export interface SheetContext {
   openedAt: number;
   attest: AttestState;
   iosAllowed: boolean;
-  usedToday: number;
-  dailyLimit?: number;
   acked: ReadonlySet<string>;
   inDoubt?: boolean;
 }
@@ -172,8 +166,6 @@ export function sheetState(g: PhoneGate, c: SheetContext): SheetState {
   if (r.unknown.length > 0) return { kind: 'stopped', stop: 'unknown' };
   if (c.attest === 'none') return { kind: 'stopped', stop: 'noKey' };
   if ((c.attest === 'ios_app_attest' || c.attest === 'ios_se') && !c.iosAllowed) return { kind: 'stopped', stop: 'iosDenied' };
-  if (r.first) return { kind: 'stopped', stop: 'first' };
-  if (c.usedToday >= (c.dailyLimit ?? DAILY_LIMIT)) return { kind: 'stopped', stop: 'limit' };
   const leftMs = g.exp - c.now;
   if (leftMs <= 0) return { kind: 'expired' };
   return {
