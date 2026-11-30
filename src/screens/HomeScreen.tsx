@@ -279,6 +279,8 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
             onScroll={onScroll}
+            onEndReached={offline.loadOlder}
+            onEndReachedThreshold={0.5}
             scrollEventThrottle={16}
             initialNumToRender={10}
             maxToRenderPerBatch={5}

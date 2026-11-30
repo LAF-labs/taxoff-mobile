@@ -24,6 +24,7 @@ export interface OfflineChatView {
   retry(noteId: string): Promise<void>;
   /** 보인 항목을 바꾸거나 더해 남긴다(수정 카드에서 고친 값, 맡긴 표시, 기록 화면에서 연 수정 카드). */
   update?(item: ChatItem): Promise<void>;
+  loadOlder?(): void;
 }
 
 const SEND_FAILED_TEXT = '연결이 잠깐 끊겨서 보내지 못했어요. 다시 보내 주세요.';
@@ -38,6 +39,8 @@ export function useOfflineChat(): OfflineChatView {
   useEffect(() => setPcOnline(() => pcRef.current === 'online'), []);
   const chat = useMemo(() => (pair ? offlineChat(pair, s.keys, () => chatCopyOf(copyRef.current)) : null), [pair, s.keys]);
   const [log, setLog] = useState<ChatItem[]>([]);
+  const [older, setOlder] = useState(0);
+  const [archived, setArchived] = useState(0);
   const [openDrafts, setOpenDrafts] = useState<ReadonlySet<string>>(new Set());
   const [extra, setExtra] = useState<ChatItem[]>([]);
   const [chips, setChips] = useState<OfflineReply['chips']>([]);
@@ -56,7 +59,8 @@ export function useOfflineChat(): OfflineChatView {
     if (!chat) return;
     let live = true;
     const read = () => {
-      void chat.items().then((x) => live && setLog(x), () => undefined);
+      void chat.items(older).then((x) => live && setLog(x), () => undefined);
+      void chat.core.archivedPages().then((n) => live && setArchived(n), () => undefined);
       void chat.core.drafts().then((ds) => live && setOpenDrafts(new Set(ds.filter((d) => d.state === 'open').map((d) => d.id))), () => undefined);
     };
     read();
@@ -65,7 +69,7 @@ export function useOfflineChat(): OfflineChatView {
       live = false;
       off();
     };
-  }, [chat]);
+  }, [chat, older]);
 
   const send = useCallback(
     async (text: string, reply: ReplyTo | null = null) => {
@@ -141,6 +145,8 @@ export function useOfflineChat(): OfflineChatView {
     [chat],
   );
 
+  const loadOlder = useCallback(() => setOlder((n) => (n < archived ? n + 1 : n)), [archived]);
+
   const shownIds = new Set(log.map((x) => x.id));
-  return { available: !!chat, items: [...log, ...extra.filter((x) => !shownIds.has(x.id)), ...(pending ? [pending] : [])], busy, chips, openDrafts, screens, send, retry, react, update };
+  return { available: !!chat, items: [...log, ...extra.filter((x) => !shownIds.has(x.id)), ...(pending ? [pending] : [])], busy, chips, openDrafts, screens, send, retry, react, update, loadOlder };
 }
