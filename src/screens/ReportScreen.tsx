@@ -50,7 +50,7 @@ export function ReportScreen({ go, onMoney, onAsk, preview }: { go: (to: HomeRou
   if (!s.data.pair) {
     return (
       <Screen title="리포트" shell scroll={false} testID="report">
-        <Empty testID="report-unpaired" title="PC와 연결하면 리포트가 보여요" action={<Button label="PC 연결하기" onPress={() => go('pair')} />} />
+        <Empty testID="report-unpaired" title="PC와 연결하면 리포트가 보여요" action={<Button label="PC와 연결" onPress={() => go('pair')} />} />
       </Screen>
     );
   }
