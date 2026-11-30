@@ -84,7 +84,7 @@ export function SimpleAuthSheet({ remembered, failed, onSend, onClose, start }: 
       onChange={(t) => setDraft({ ...draft, [key]: key === 'name' ? t : masked(key === 'birth' ? 'day' : 'phone', t) })}
       placeholder={key === 'name' ? '홍길동' : key === 'birth' ? '1990-01-01' : '010-1234-5678'}
       keyboardType={key === 'name' ? 'default' : key === 'birth' ? 'number-pad' : 'phone-pad'}
-      maxLength={key === 'name' ? 20 : key === 'birth' ? 10 : 13}
+      maxLength={key === 'name' ? 20 : undefined}
       autoComplete={key === 'name' ? 'name' : key === 'birth' ? 'birthdate-full' : 'tel'}
       returnKey="next"
       onSubmit={() => stepOk(step, draft) && next()}

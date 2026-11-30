@@ -136,12 +136,12 @@ describe('로그 금지(규칙 ⑤)', () => {
 });
 
 describe('앱 표시 이름', () => {
-  it('홈 화면 이름은 BRAND(택스오프), 프로젝트 이름·번들 ID는 그대로(tex · com.lafco.tex)', () => {
+  it('홈 화면 이름은 TaxOff(앱 안 문구의 BRAND는 택스오프), 프로젝트 이름·번들 ID는 그대로(tex · com.lafco.tex)', () => {
     assert.equal(app.name, 'tex');
     assert.equal(app.ios.bundleIdentifier, 'com.lafco.tex');
     assert.equal(app.android.package, 'com.lafco.tex');
-    const brand = /export const BRAND = '([^']+)'/.exec(src('src/config.ts'))?.[1];
-    assert.deepEqual(plugin('./plugins/with-display-name.cjs'), ['./plugins/with-display-name.cjs', { name: brand }]);
+    assert.deepEqual(plugin('./plugins/with-display-name.cjs'), ['./plugins/with-display-name.cjs', { name: 'TaxOff' }]);
+    assert.match(src('src/config.ts'), /export const BRAND = '택스오프'/);
   });
   it('스플래시는 앱 바탕색(theme canvas) 위 표시, 라이트·다크', () => {
     const s = plugin('expo-splash-screen')[1];

@@ -388,7 +388,6 @@ function AddSheet({
           onChange={(v) => setBizNo(masked('bizNo', v))}
           placeholder="000-00-00000"
           pad
-          maxLength={12}
           bad={bad}
           onSubmit={() => full && !wrong && !same && setStep('name')}
           testID="customer-add-bizNo"
