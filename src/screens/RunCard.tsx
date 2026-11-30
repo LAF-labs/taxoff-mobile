@@ -209,10 +209,7 @@ function StateLines({ r }: { r: RunView }) {
       return (
         <View style={{ gap: space.s1 }} testID="run-in-doubt">
           <T v="sub" c="attention">
-            발급목록을 {r.tries}번째 조회하고 있어요
-          </T>
-          <T v="meta" c="ink2">
-            발급됐는지 확인되기 전에는 다시 발급하지 않아요
+            발급됐는지 확인하고 있어요
           </T>
         </View>
       );
@@ -220,10 +217,7 @@ function StateLines({ r }: { r: RunView }) {
       return (
         <View style={{ gap: space.s1 }} testID="run-verify">
           <T v="sub" c="attention">
-            홈택스에서 직접 확인해 주세요
-          </T>
-          <T v="meta" c="ink2">
-            발급목록 조회로 확인하지 못했어요. 확인되기 전에는 다시 발급하지 않아요
+            홈택스 발급목록에서 직접 확인해 주세요
           </T>
         </View>
       );

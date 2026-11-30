@@ -55,9 +55,6 @@ export function MarkReceivedScreen({ onDone }: { onDone: () => void }) {
           받은 방법
         </T>
         <Replies testID="money-method" options={METHODS.map((k) => ({ key: k, label: METHOD_LABEL[k], sub: SUB[k] }))} chosen={method} onChoose={setMethod} />
-        <T v="meta" c="ink3" style={{ paddingHorizontal: space.s1 }}>
-          연결한 계좌로 들어온 돈은 PC가 거래내역으로 맞춰요
-        </T>
       </View>
       <Group>
         <Field label="금액" mask="won" unit="원" value={amount} onChange={setAmount} error={badAmount} testID="money-mark-amount" />
