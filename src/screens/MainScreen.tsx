@@ -29,10 +29,10 @@ export type MainRoute = HomeRoute;
 
 const NAV: Array<{ key: Tab; label: string; icon: GlyphKind }> = [
   { key: 'home', label: '대화', icon: 'chat' },
-  { key: 'money', label: '돈', icon: 'money' },
-  // 월 리포트(tex ADR-068 결정 1): 돈 아래. 받을 돈과 낼 돈은 할 일, 리포트는 보는 것
+  { key: 'money', label: '받을 돈', icon: 'money' },
+  // 월 리포트(tex ADR-068 결정 1): 받을 돈 아래. 받을 돈과 낼 돈은 할 일, 리포트는 보는 것
   { key: 'report', label: '리포트', icon: 'chart' },
-  { key: 'records', label: '발급 기록', icon: 'doc' },
+  { key: 'records', label: '발급한 세금계산서', icon: 'doc' },
   { key: 'customers', label: '거래처', icon: 'building' },
   { key: 'docs', label: '문서함', icon: 'folder' },
 ];
