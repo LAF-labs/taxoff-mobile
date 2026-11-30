@@ -1,21 +1,23 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { MobilePairing, b64, fromB64, softNoiseStatic, type MobilePairFailure, type MobilePairResult } from '@sax/remote';
 import { BRAND, DEV_LOCAL, accountKeys, relayAllowlist } from '../config';
 import { deviceModel } from '../deviceModel';
 import { inflight } from '../inflight';
 import { devFetchQr } from '../net/account';
 import { identityLines } from '../pairing/identity';
+import { confirmLeaveThisPhone } from './leavePhone';
 import { leavePc, relayFor } from '../net/pc';
 import { useSession } from '../session';
-import { radius, space, usePalette, useReducedMotion } from '../theme';
-import { Button, Group, Notice, Screen, StatusDot, T, success } from '../ui/kit';
-import { STEP_PAIR } from '../ui/StepDots';
+import { radius, space, usePalette } from '../theme';
+import { Button, Notice, Screen, StatusDot, T, success } from '../ui/kit';
+import { STEP_PAIR } from '../ui/onboard';
+import { LinkedArt, PairArt } from '../ui/onboardArt';
 import { Sheet } from '../ui/sheet';
 import { OnboardingStep, StepHint } from './OnboardingScreen';
 
-type Phase = 'scan' | 'warn' | 'confirm' | 'switch' | 'working' | 'sas' | 'done' | 'failed';
+type Phase = 'scan' | 'warn' | 'switch' | 'working' | 'sas' | 'done' | 'failed';
 
 const FAIL: Record<MobilePairFailure | 'relay' | 'save', string> = {
   qr_invalid: `${BRAND}의 연결 QR이 아니에요. PC 화면의 QR을 다시 찍어 주세요.`,
@@ -36,7 +38,7 @@ interface PairOnboarding {
   onBack: () => void;
 }
 
-export function PairScreen({ onDone, onboarding, previewPhase }: { onDone: () => void; onboarding?: PairOnboarding; previewPhase?: 'scan' | 'done' }) {
+export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDone: () => void; onReset: () => void; onboarding?: PairOnboarding; previewPhase?: 'scan' | 'done' }) {
   const s = useSession();
   const p = usePalette();
   const [perm, requestPerm] = useCameraPermissions();
@@ -122,10 +124,9 @@ export function PairScreen({ onDone, onboarding, previewPhase }: { onDone: () =>
     setPhase(mp.newDesktopWarning ? 'warn' : afterCheck(r));
   }
 
-  /** 다시 연결이면 계정은 이미 확인했다(AIK가 같아야 여기까지 온다). 다른 PC면 바꿀지만 묻는다. */
+  /** 계정은 완료 화면에 보여 주고 [내 계정이 아니에요]로 바로 끊는다(D08 4.2 7단계). 다른 PC로 다시 연결이면 바꿀지만 묻는다. */
   function afterCheck(r: MobilePairResult): Phase {
-    if (!relink || !prev) return 'confirm';
-    if (r.desktopDeviceId !== prev.desktopDeviceId) return 'switch';
+    if (relink && prev && r.desktopDeviceId !== prev.desktopDeviceId) return 'switch';
     void save(r);
     return 'working';
   }
@@ -159,19 +160,13 @@ export function PairScreen({ onDone, onboarding, previewPhase }: { onDone: () =>
       return failWith('save');
     }
     setPhase('done');
-    void s.sync();
   }
 
-  const camera = perm?.granted ? (
-    <View style={[st.scanner, { backgroundColor: p.camera }]}>
-      <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={(e) => void onQr(e.data)} />
-      <View pointerEvents="none" style={st.reticle}>
-        {(['tl', 'tr', 'bl', 'br'] as const).map((c) => (
-          <View key={c} style={[st.corner, st[c], { borderColor: p.onCamera }]} />
-        ))}
-      </View>
-    </View>
-  ) : null;
+  /** 완료 화면을 본 뒤에야 보낸다. 내 계정이 아니면 아무것도 보내지 않고 끊는다. */
+  const finish = () => {
+    void s.sync();
+    onDone();
+  };
 
   if (phase === 'scan' && onboarding) {
     return (
@@ -179,8 +174,8 @@ export function PairScreen({ onDone, onboarding, previewPhase }: { onDone: () =>
         testID="pair-scan"
         step={STEP_PAIR}
         onBack={onboarding.onBack}
-        title="마지막으로, PC와 연결해요"
-        body={`PC의 ${BRAND} 앱에서 설정 → 기기 연결 → [폰 연결]을 누르면 QR이 떠요. 그 QR을 여기에 비춰 주세요.`}
+        title={'마지막으로\nPC와 연결해요'}
+        body={`PC ${BRAND}에 뜬 QR을 비춰 주세요`}
         action={
           perm?.granted ? (
             DEV_LOCAL ? (
@@ -192,20 +187,7 @@ export function PairScreen({ onDone, onboarding, previewPhase }: { onDone: () =>
             <Button testID="pair-camera" label="카메라 켜기" onPress={() => void requestPerm()} />
           )
         }
-        art={
-          camera ?? (
-            <View style={[st.scanner, st.center, { backgroundColor: p.canvas, borderColor: p.line, borderWidth: StyleSheet.hairlineWidth, gap: space.s3, padding: space.s6 }]}>
-              <View style={st.reticleIdle}>
-                {(['tl', 'tr', 'bl', 'br'] as const).map((c) => (
-                  <View key={c} style={[st.corner, st[c], { borderColor: p.ink3 }]} />
-                ))}
-              </View>
-              <T v="sub" c="ink2" center>
-                QR을 찍으려면 카메라가 필요해요.{'\n'}찍은 화면은 저장하지 않아요.
-              </T>
-            </View>
-          )
-        }
+        art={<PairArt active camera={perm?.granted ? <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={(e) => void onQr(e.data)} /> : undefined} />}
       />
     );
   }
@@ -214,11 +196,11 @@ export function PairScreen({ onDone, onboarding, previewPhase }: { onDone: () =>
     return (
       <Frame sheet={relink} step={1} title={relink ? '다시 연결' : 'PC와 연결'} onBack={onDone} backLabel="취소" scroll={false} testID="pair-scan">
         {relink ? (
-          <T v="body">PC 앱의 [폰 연결] QR을 찍어 주세요.</T>
+          <T v="body">PC의 [폰 연결]을 누르고 뜬 QR을 찍어 주세요.</T>
         ) : (
           <View style={{ gap: space.s2 }}>
             <T v="strong">PC 화면의 QR을 찍어 주세요</T>
-            <T v="sub" c="ink2">PC의 {BRAND} → 설정 → 기기 연결 → [폰 연결]을 누르면 QR이 떠요.</T>
+            <T v="sub" c="ink2">QR이 안 보이면 PC의 {BRAND} 왼쪽 아래 [폰 연결]을 눌러 주세요.</T>
           </View>
         )}
         {perm?.granted ? (
@@ -267,46 +249,13 @@ export function PairScreen({ onDone, onboarding, previewPhase }: { onDone: () =>
     );
   }
 
-  if (phase === 'confirm' && pendingRef.current) {
-    const id = pendingRef.current.identity;
-    const lines = identityLines({ accountEmail: id.account.email, desktopName: id.desktopName });
-    return (
-      <Screen
-        title="PC와 연결"
-        testID="pair-confirm"
-        footer={
-          <>
-            <Button testID="confirm-mine" label="내 계정이 맞아요" onPress={() => pendingRef.current && void save(pendingRef.current)} />
-            <Button testID="confirm-stop" kind="quiet" label="아니에요, 중단" onPress={stop} />
-          </>
-        }
-      >
-        <T v="strong">내 계정과 내 PC가 맞나요?</T>
-        <Group>
-          <View style={st.kv}>
-            <T v="label" c="ink3">계정</T>
-            <T v="strong" testID="confirm-account">
-              {lines.account}
-            </T>
-          </View>
-          <View style={st.kv}>
-            <T v="label" c="ink3">PC 이름</T>
-            <T v="body" testID="confirm-pc">
-              {lines.pc}
-            </T>
-          </View>
-        </Group>
-      </Screen>
-    );
-  }
-
   if (phase === 'sas' && sas) {
     return (
       <Frame sheet step={2} title={relink ? '다시 연결' : 'PC와 연결'} testID="pair-sas" onBack={onboarding?.onBack ?? onDone}>
         <View style={{ gap: space.s2 }}>
-          <T v="strong">PC 화면에 이 숫자를 입력하세요</T>
+          <T v="strong">PC 화면에 이 숫자를 넣어 주세요</T>
           <T v="sub" c="ink2">
-            입력하면 이 화면이 저절로 넘어가요. 세 번 틀리면 처음부터 다시 해요.
+            넣으면 이 화면이 저절로 넘어가요.
           </T>
         </View>
         <View style={[st.sasBox, { backgroundColor: p.tint }]} accessible accessibilityLabel={`확인 숫자 ${sas.split('').join(' ')}`}>
@@ -314,12 +263,11 @@ export function PairScreen({ onDone, onboarding, previewPhase }: { onDone: () =>
             {sas.slice(0, 3)} {sas.slice(3)}
           </T>
         </View>
-        <Notice>이 숫자는 PC 화면에만 입력하세요. 전화, 문자, 메신저로 묻는 사람에게는 알려 주지 마세요.</Notice>
+        <Notice>이 숫자는 PC 화면에만 넣어 주세요. 전화나 문자로 묻는 사람에게는 알려 주지 마세요.</Notice>
       </Frame>
     );
   }
 
-  if (phase === 'done' && onboarding) return <PairedScene onStart={onDone} pcName={s.data.pair?.desktopName ?? null} />;
 
   if (phase === 'switch' && pendingRef.current) {
     const next = pendingRef.current.identity.desktopName ?? 'PC';
@@ -345,20 +293,12 @@ export function PairScreen({ onDone, onboarding, previewPhase }: { onDone: () =>
     );
   }
 
-  if (phase === 'done' && relink) return <RelinkDone onDone={onDone} />;
+  if (phase === 'done' && relink) return <RelinkDone onDone={finish} />;
 
   if (phase === 'done') {
-    return (
-      <Screen title="PC와 연결" testID="pair-done" footer={<Button label="확인" onPress={onDone} />}>
-        <View style={{ gap: space.s3 }}>
-          <StatusDot tone="accent" label="연결됐어요" />
-          <T v="body">이제 종이 증빙과 현금 매출을 이 PC로 보낼 수 있어요.</T>
-          <T v="sub" c="ink2">
-            보내는 내용은 이 폰과 PC만 열 수 있어요. 중간의 연결 서버도 볼 수 없어요.
-          </T>
-        </View>
-      </Screen>
-    );
+    const pair = s.data.pair;
+    const notMine = pair ? () => confirmLeaveThisPhone({ pair, keys: s.keys, onReset }) : undefined;
+    return <PairedScene onStart={finish} onNotMine={notMine} account={pair?.accountEmail ?? null} pcName={pair?.desktopName ?? null} />;
   }
 
   if (phase === 'failed') {
@@ -437,42 +377,22 @@ function RelinkDone({ onDone }: { onDone: () => void }) {
 }
 
 
-function PairedScene({ onStart, pcName }: { onStart: () => void; pcName: string | null }) {
-  const p = usePalette();
-  const reduce = useReducedMotion();
-  const pop = useRef(new Animated.Value(reduce ? 1 : 0)).current;
-  const ring = useRef(new Animated.Value(reduce ? 1 : 0)).current;
-  const text = useRef(new Animated.Value(reduce ? 1 : 0)).current;
-  useEffect(() => {
-    if (reduce) return;
-    success();
-    const a = Animated.parallel([
-      Animated.spring(pop, { toValue: 1, damping: 11, stiffness: 160, useNativeDriver: true }),
-      Animated.timing(ring, { toValue: 1, duration: 900, delay: 120, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-      Animated.timing(text, { toValue: 1, duration: 420, delay: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-    ]);
-    a.start();
-    return () => a.stop();
-  }, [pop, ring, text, reduce]);
+function PairedScene({ onStart, onNotMine, account, pcName }: { onStart: () => void; onNotMine?: () => void; account: string | null; pcName: string | null }) {
+  const lines = identityLines({ accountEmail: account, desktopName: pcName });
+  useEffect(() => success(), []);
   return (
-    <Screen scroll={false} testID="pair-done" footer={<Button testID="pair-start" label="시작하기" onPress={onStart} />}>
-      <View style={st.doneWrap}>
-        <View style={st.doneMark}>
-          <Animated.View style={[st.doneRing, { borderColor: p.accent, opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.9] }) }] }]} />
-          <Animated.View style={[st.doneDisc, { backgroundColor: p.accentSoft, opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }, { rotate: pop.interpolate({ inputRange: [0, 1], outputRange: ['-45deg', '0deg'] }) }] }]}>
-            <View style={[st.doneCheck, { borderColor: p.accent }]} />
-          </Animated.View>
+    <OnboardingStep
+      testID="pair-done"
+      title="연결됐어요"
+      body="이제 폰에서 PC에 일을 시키고, 발급을 승인하고, 영수증과 현금 매출을 보낼 수 있어요."
+      action={
+        <View style={st.doneActions}>
+          <Button testID="pair-start" label="시작하기" onPress={onStart} />
+          {onNotMine && <Button testID="pair-not-mine" kind="quiet" label="내 계정이 아니에요" onPress={onNotMine} />}
         </View>
-        <Animated.View style={{ gap: space.s2, alignItems: 'center', opacity: text, transform: [{ translateY: text.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
-          <T v="title" role="header" center>
-            연결됐어요
-          </T>
-          <T v="sub" c="ink2" center>
-            {pcName ? `${pcName}와 이 폰이 이어졌어요. ` : ''}이제 폰에서 세금계산서를 확인하고 승인하고, 증빙을 찍어 보낼 수 있어요.
-          </T>
-        </Animated.View>
-      </View>
-    </Screen>
+      }
+      art={<LinkedArt active pcName={lines.pc} account={lines.account} />}
+    />
   );
 }
 
@@ -481,18 +401,12 @@ const st = StyleSheet.create({
   scanner: { width: '100%', aspectRatio: 1, borderRadius: radius.xl, overflow: 'hidden' },
   scannerFill: { flex: 1, aspectRatio: undefined, borderRadius: radius.lg },
   center: { alignItems: 'center', justifyContent: 'center' },
-  reticleIdle: { width: 96, height: 96, marginBottom: space.s2 },
   reticle: { position: 'absolute', top: '18%', left: '18%', right: '18%', bottom: '18%' },
   corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: '#fff' },
   tl: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 10 },
   tr: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 10 },
   bl: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 10 },
   br: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 10 },
+  doneActions: { gap: space.s1 },
   sasBox: { alignItems: 'center', paddingVertical: space.s7, borderRadius: radius.lg },
-  kv: { paddingHorizontal: space.s4, paddingVertical: space.s3, gap: 2 },
-  doneWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.s6, paddingHorizontal: space.s3, paddingBottom: space.s7 },
-  doneMark: { width: 96, height: 96, alignItems: 'center', justifyContent: 'center' },
-  doneRing: { position: 'absolute', width: 96, height: 96, borderRadius: 48, borderWidth: 2 },
-  doneDisc: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
-  doneCheck: { width: 34, height: 18, borderLeftWidth: 5, borderBottomWidth: 5, transform: [{ rotate: '-45deg' }], marginTop: -8 },
 });

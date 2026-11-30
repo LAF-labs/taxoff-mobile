@@ -563,10 +563,10 @@ function Intro({ onPair }: { onPair: () => void }) {
   return (
     <ShownCard title="먼저 PC와 연결해 주세요" testID="unpaired">
       <T v="sub" c="ink2">
-        PC의 {BRAND} → 설정 → 기기{'\u00A0'}연결에서 [폰{'\u00A0'}연결]을 누르면 뜨는 QR을 이 폰으로 찍으면 돼요. 한 번만 하면 돼요.
+        PC의 {BRAND} 왼쪽 아래 [폰{'\u00A0'}연결]을 누르면 QR이 떠요. 이 폰으로 찍으면 끝나요.
       </T>
       <T v="sub" c="ink2">
-        연결하면 여기서 PC에 일을 시키고, 종이 증빙을 찍고, 현금 매출을 적을 수 있어요.
+        연결하면 PC에 일을 시키고, 발급을 승인하고, 영수증과 현금 매출을 보낼 수 있어요.
       </T>
       <Actions>
         <Button testID="go-pair" label="PC와 연결" onPress={onPair} />

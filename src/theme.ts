@@ -105,6 +105,7 @@ export const type = {
   buttonSm: { fontSize: 15, lineHeight: 22, fontWeight: '600' as const },
   /** 자세히 화면 맨 위 이름(거래처 이름 등). 큰 글씨는 이것과 리포트의 달, 시트의 묻는 말, 페어링 6자리뿐이다. */
   heading: { fontSize: 24, lineHeight: 32, fontWeight: '700' as const },
+  hero: { fontSize: 26, lineHeight: 36, fontWeight: '700' as const, letterSpacing: -0.5 },
   /** 리포트 맨 위 달(‹ 11월 ›, 기준판 .ph .rp-month > .t). */
   month: { fontSize: 20, lineHeight: 28, fontWeight: '700' as const, fontVariant: tnum },
   /** 시트에서 한 단계씩 묻는 말과 그 답(밑줄 칸). */
