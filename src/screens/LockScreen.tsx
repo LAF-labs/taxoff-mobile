@@ -55,7 +55,7 @@ export function LockScreen({ firstRun, onUnlocked, onReset, preview }: { firstRu
 
   useEffect(() => {
     if (!preview) void open();
-  }, []);
+  }, [firstRun]);
 
   /** 설정에서 화면 잠금을 켜고 돌아오면 다시 연다 */
   useEffect(() => {
