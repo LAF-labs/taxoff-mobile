@@ -27,15 +27,15 @@ export type IssuePick = { cp: Counterparty } | { cp: null; name: string; bizNo: 
 export function issueCard(pick: IssuePick, pre: IssuePrefill | null = null, now = Date.now()): ChatItem {
   const name = pick.cp ? pick.cp.name : pick.name;
   const bizNo = pick.cp ? pick.cp.bizNo ?? '' : pick.bizNo;
-  const amount = pre?.amount ?? pick.cp?.lastSupply ?? 0;
   const id = `issue-${now}`;
+  const last = !pre && pick.cp?.lastSupply ? { last: pick.cp.lastSupply } : {};
   return {
     kind: 'msg', id, from: 'pc', via: 'phone', at: now,
     card: {
       title: `${name} 세금계산서`, rows: [],
       draft: {
-        id, counterpartyId: pick.cp?.id ?? '', amount, vat: pre?.vat ?? 'separate', item: pre ? pre.item : pick.cp?.lastItem ?? null,
-        phone: { name, bizNo, edit: amount <= 0, draftId: pre?.draftId },
+        id, counterpartyId: pick.cp?.id ?? '', amount: pre?.amount ?? 0, vat: pre?.vat ?? 'separate', item: pre ? pre.item : pick.cp?.lastItem ?? null,
+        phone: { name, bizNo, draftId: pre?.draftId, ...last },
       },
     },
   };

@@ -64,7 +64,7 @@ export function RecordsScreen({ go, onHome, onDocs, phone }: { go: (to: HomeRout
     const src = open?.row && copy ? amendSourcesOf(copy, [open.row])[0] : undefined;
     const amendable = !!src && !src.cancelled && !src.replaced && !!chat.update;
     return (
-      <Screen title="발급 기록" shell testID="records">
+      <Screen title="발급한 세금계산서" shell testID="records">
         <Group title="발급한 세금계산서" testID="records-list">
           {recs.map((r) => (
             <Row
@@ -128,7 +128,7 @@ export function RecordsScreen({ go, onHome, onDocs, phone }: { go: (to: HomeRout
     );
   }
   return (
-    <Screen title="발급 기록" shell scroll={false} testID="records">
+    <Screen title="발급한 세금계산서" shell scroll={false} testID="records">
       <Empty
         testID="records-empty"
         title="아직 발급한 게 없어요"

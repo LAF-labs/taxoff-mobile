@@ -4,6 +4,7 @@ import { RELAY_ALLOWLIST, resolveDevConfig } from './devhost';
 
 export { RELAY_ALLOWLIST };
 export const APP_VERSION = '0.1.0';
+export const BETA_BUILD = true;
 
 const DEV = resolveDevConfig({ isDev: __DEV__, isDevice: Device.isDevice, envHost: process.env.EXPO_PUBLIC_TEX_DEV_HOST });
 allowDevLanHosts(DEV.allowLan);

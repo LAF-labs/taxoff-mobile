@@ -1,8 +1,8 @@
-import { forwardRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions, type TextInputProps } from 'react-native';
+import { forwardRef, useRef, useState, type ComponentRef } from 'react';
+import { Image, Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions, type TextInputProps } from 'react-native';
 import { MAX_FONT_SCALE, radius, space, type, usePalette } from '../theme';
 import { Glyph } from './glyph';
-import { T } from './kit';
+import { Check, T } from './kit';
 
 /**
  * 거래처 화면에서 더한 입력 부품(2026-11-24 대표 승인 캔버스). 누른 칸은 어디서나 같다:
@@ -151,7 +151,55 @@ export const BigInput = forwardRef<
   );
 });
 
+/** 여러 줄로 쓰는 칸(의견 보내기): 라벨 없이 자리 글만, 테두리 없는 채움 칸. 누르면 다른 칸과 같은 눌린 면. */
+export function NoteField({ value, onChange, placeholder, label, maxLength, testID }: { value: string; onChange: (v: string) => void; placeholder: string; label: string; maxLength?: number; testID?: string }) {
+  const p = usePalette();
+  const focusFace = useFocusFace();
+  const [focus, setFocus] = useState(false);
+  const ref = useRef<Input>(null);
+  return (
+    <Pressable onPress={() => ref.current?.focus()} accessibilityRole="none" style={[st.note, { backgroundColor: p.tint, borderColor: 'transparent' }, focus && focusFace]}>
+      <TextInput
+        ref={ref}
+        testID={testID}
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={p.ink3}
+        accessibilityLabel={label}
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+        maxLength={maxLength}
+        multiline
+        textAlignVertical="top"
+        onFocus={() => setFocus(true)}
+        onBlur={() => setFocus(false)}
+        selectionColor={p.accent}
+        style={[type.body, st.noteText, { color: p.ink }, noOutline]}
+      />
+    </Pressable>
+  );
+}
+
+/** 켜고 끄는 줄: 앞 체크 상자, 글, 뒤에 작은 화면 미리보기(꺼지면 흐리게). 줄 어디를 눌러도 바뀐다. */
+export function CheckRow({ label, on, onChange, thumb, testID }: { label: string; on: boolean; onChange: (v: boolean) => void; thumb?: string; testID?: string }) {
+  const p = usePalette();
+  return (
+    <Pressable testID={testID} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={() => onChange(!on)} style={st.check}>
+      <View style={[st.box20, on ? { backgroundColor: p.ink } : { borderWidth: 1.5, borderColor: p.ink4 }]}>{on && <Check color={p.onInk} />}</View>
+      <T v="body" style={{ flex: 1 }}>
+        {label}
+      </T>
+      {thumb && <Image source={{ uri: thumb }} style={[st.thumb, { borderColor: p.line, opacity: on ? 1 : 0.4 }]} accessibilityIgnoresInvertColors />}
+    </Pressable>
+  );
+}
+
 const st = StyleSheet.create({
+  note: { minHeight: 160, paddingHorizontal: space.s4, paddingVertical: space.s3 + 2, borderRadius: radius.md, borderWidth: 1 },
+  noteText: { minHeight: 130, padding: 0, paddingTop: 0 },
+  check: { flexDirection: 'row', alignItems: 'center', gap: space.s3, minHeight: 64 },
+  thumb: { width: 40, height: 64, borderRadius: radius.sm, borderWidth: 1 },
+  box20: { width: 20, height: 20, borderRadius: radius.xs + 2, alignItems: 'center', justifyContent: 'center' },
   search: { flexDirection: 'row', alignItems: 'center', gap: space.s2, height: 44, paddingHorizontal: space.s3 + 2, borderRadius: radius.md, borderWidth: 1 },
   searchText: { flex: 1, minWidth: 0, paddingVertical: 0, height: 42 },
   clear: { width: 22, height: 22, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
