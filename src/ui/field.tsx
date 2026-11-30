@@ -8,7 +8,7 @@ import { masked, type Mask } from './mask.ts';
 
 const KB: Record<Mask, KeyboardTypeOptions> = { won: 'number-pad', bizNo: 'number-pad', day: 'number-pad', text: 'default', email: 'email-address', phone: 'phone-pad' };
 const KEEP_ALL = { wordBreak: 'keep-all', overflowWrap: 'anywhere' };
-const MAXLEN: Record<Mask, number> = { won: 16, bizNo: 12, day: 10, text: 80, email: 120, phone: 13 };
+const MAXLEN: Partial<Record<Mask, number>> = { text: 80, email: 120 };
 
 export function Field({
   label, value, onChange, mask = 'text', placeholder, unsure, error, testID, unit, maxLength, fix, tag, multiline, format,
