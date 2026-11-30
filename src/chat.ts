@@ -11,7 +11,7 @@ export interface ChatCard {
   note?: string;
   draft?: {
     id: string; counterpartyId: string; amount: number; vat: 'separate' | 'included' | null; item: string | null;
-    phone?: { name: string; bizNo: string; edit?: boolean; draftId?: string };
+    phone?: { name: string; bizNo: string; draftId?: string; last?: number };
   };
   /** 수정세금계산서 카드(ADR-058). 사장님이 고친 상태를 그대로 담아 대화 기록에 남긴다. */
   amend?: { id: string; card: AmendCard };
