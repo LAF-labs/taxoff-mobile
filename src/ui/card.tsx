@@ -2,7 +2,7 @@ import { Children, forwardRef, isValidElement, useContext, useState, type Compon
 import { InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from 'react-native';
 import { MAX_FONT_SCALE, radius, size, space, type, usePalette } from '../theme';
 import { useFocusFace } from './form';
-import { Chevron, OnCard, T } from './kit';
+import { Chevron, OnCard, T, tap } from './kit';
 import { shown } from './text';
 import type { Ink } from '../theme';
 
@@ -312,6 +312,39 @@ export function CardChoice({ children, onPress, a11y, testID }: { children: Reac
   );
 }
 
+/** 합계 둘 중 하나 고르기(부가세 별도와 포함): 나란히 놓고, 고른 쪽은 accent 면과 테두리. */
+export function TotalPick<K extends string>({ options, value, onChange, testID }: { options: Array<{ key: K; label: string; total: string }>; value: K; onChange: (k: K) => void; testID: string }) {
+  const p = usePalette();
+  return (
+    <View style={st.row} accessibilityRole="radiogroup" testID={testID}>
+      {options.map((o) => {
+        const on = o.key === value;
+        return (
+          <Pressable
+            key={o.key}
+            testID={`${testID}-${o.key}`}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={`${o.label}, 합계 ${o.total}`}
+            onPress={() => {
+              tap();
+              onChange(o.key);
+            }}
+            style={({ pressed }) => [st.total, { backgroundColor: on ? p.accentSoft : pressed ? p.sunken : p.canvas, borderColor: on ? p.accent : 'transparent' }]}
+          >
+            <T v="meta" c="ink2" lines={1}>
+              {o.label}
+            </T>
+            <T v="figure" c={on ? 'ink' : 'ink2'} lines={1}>
+              {o.total}
+            </T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 /** 숫자 자판 위 [완료] 줄(iOS 숫자 자판에는 완료 키가 없다). 숫자 CardInput은 저절로 붙는다. 입력 칸이 열린 카드 안에 한 번 둔다. */
 export const KEYBOARD_DONE_ID = 'keyboard-done';
 export function KeyboardDone() {
@@ -358,6 +391,7 @@ const st = StyleSheet.create({
   itemLine: { flexDirection: 'row', alignItems: 'center', gap: space.s3 },
   doneBar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space.s4, minHeight: 44, alignItems: 'center' },
   doneBtn: { paddingHorizontal: space.s2, minHeight: 44, justifyContent: 'center' },
+  total: { flex: 1, minWidth: 0, minHeight: 72, justifyContent: 'center', gap: 2, paddingHorizontal: space.s3, borderRadius: radius.md, borderWidth: 2 },
   choice: { minHeight: size.row, borderRadius: radius.md, paddingHorizontal: space.s4, flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   choiceBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.s3 },
 });

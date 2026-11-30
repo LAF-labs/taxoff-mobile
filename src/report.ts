@@ -1,4 +1,4 @@
-import { bigWon, type CopyBankCats, type CopyLine, type CopyRank, type CopyReport, type CopyReportMonth, type ReportDoc, type ReportDocPartners, type ReportDocRank } from '@sax/remote';
+import { bigWon, shortWon, type CopyBankCats, type CopyLine, type CopyRank, type CopyReport, type CopyReportMonth, type ReportDoc, type ReportDocPartners, type ReportDocRank } from '@sax/remote';
 import type { PcStatus } from './net/pc';
 import type { CachedPhoneCopy } from './net/pcCopy';
 
@@ -329,14 +329,6 @@ export function trendText(cur: Line, prev: Line | undefined, months: Months, com
   const sign = diff > 0 ? '+' : '−';
   return `${prevLabel(months)} ${sign}${bigWon(Math.abs(diff))} (${sign}${Math.abs(pct)}%)`;
 }
-
-/** PC shortWon: 887억원, 1.2조원, 4,031만원 */
-export const shortWon = (v: number) => {
-  const a = Math.abs(v);
-  const [u, name] = a >= 1e12 ? [1e12, '조'] : a >= 1e8 ? [1e8, '억'] : [1e4, '만'];
-  const n = v / u;
-  return `${(Math.abs(n) >= 100 || name === '만' ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString('ko-KR')}${name}원`;
-};
 
 /** PC headline: "11월 매출은 563만원, 지난달보다 10% 많아요" (compare = 작년과 비교) */
 export function headlineText(v: ReportView, compare: boolean): string | null {

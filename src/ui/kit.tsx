@@ -530,7 +530,28 @@ export const bigWon = (n: number | null | undefined) => {
   if (rest || !parts.length) parts.push(rest.toLocaleString('ko-KR'));
   return `${n < 0 ? '−' : ''}${parts.join(' ')}원`;
 };
+/** 잠깐 뜨는 한 줄(기준판 fb-toast): 위 가운데 진한 알약, 2.4초 뒤 사라진다. */
+export function Toast({ text, onDone, testID }: { text: string; onDone: () => void; testID?: string }) {
+  const p = usePalette();
+  const inset = useSafeAreaInsets();
+  useEffect(() => {
+    const t = setTimeout(onDone, 2400);
+    return () => clearTimeout(t);
+  }, [text, onDone]);
+  return (
+    <View pointerEvents="none" style={[st.toastWrap, { top: inset.top + TOP_SPACE }]}>
+      <View testID={testID} accessibilityRole="alert" style={[st.toast, { backgroundColor: p.ink }]}>
+        <T v="sub" style={{ color: p.onInk }}>
+          {text}
+        </T>
+      </View>
+    </View>
+  );
+}
+
 export const st = StyleSheet.create({
+  toastWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  toast: { paddingHorizontal: space.s4 + 2, paddingVertical: 10, borderRadius: radius.full },
   header: { height: size.header, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.s2 },
   headerSide: { width: 72, justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center' },

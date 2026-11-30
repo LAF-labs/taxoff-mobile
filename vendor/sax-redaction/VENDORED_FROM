@@ -1,5 +1,5 @@
 repo: LAF-labs/tex
-commit: ca3aafb0386a4a0ec9929ad4a1fea598dcf4020a
+commit: b3a428f8b2ad6e8f818734cfe21e1ed40381cba4
 paths: poc/packages/redaction/src
 
 이 폴더는 tex 정본의 사본이다. 여기서 고치지 말고 tex에서 고친 뒤 pnpm sync:remote <tex 경로> redaction로 다시 맞춘다.

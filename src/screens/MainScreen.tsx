@@ -11,6 +11,7 @@ import { CustomersScreen, type CustomersPreview } from './CustomersScreen';
 import { DocsScreen, type DocsPreview } from './DocsScreen';
 import { InboxScreen } from './InboxScreen';
 import { SettingsScreen } from './SettingsScreen';
+import { captureScreen } from '../feedback';
 import { IssueSheet, issueCard, type IssueSheetPreview } from './IssueSheet';
 import { useQueue } from '../queueStore';
 import { useSession } from '../session';
@@ -28,10 +29,10 @@ export type MainRoute = HomeRoute;
 
 const NAV: Array<{ key: Tab; label: string; icon: GlyphKind }> = [
   { key: 'home', label: '대화', icon: 'chat' },
-  { key: 'money', label: '돈', icon: 'money' },
-  // 월 리포트(tex ADR-068 결정 1): 돈 아래. 받을 돈과 낼 돈은 할 일, 리포트는 보는 것
+  { key: 'money', label: '받을 돈', icon: 'money' },
+  // 월 리포트(tex ADR-068 결정 1): 받을 돈 아래. 받을 돈과 낼 돈은 할 일, 리포트는 보는 것
   { key: 'report', label: '리포트', icon: 'chart' },
-  { key: 'records', label: '발급 기록', icon: 'doc' },
+  { key: 'records', label: '발급한 세금계산서', icon: 'doc' },
   { key: 'customers', label: '거래처', icon: 'building' },
   { key: 'docs', label: '문서함', icon: 'folder' },
 ];
@@ -76,7 +77,7 @@ export function MainScreen({
     if (t !== tab) onTab(t);
   };
   const right = s.data.pair ? <PcPill pc={s.pc} lastSeen={s.data.lastSeenPc} onPress={() => go('connection')} /> : null;
-  const shell = useMemo<ShellValue>(() => ({ onMenu: () => setDrawer(true), badge: unread > 0, right }), [unread, s.pc, s.data.lastSeenPc, !!s.data.pair]);
+  const shell = useMemo<ShellValue>(() => ({ onMenu: () => void captureScreen().finally(() => setDrawer(true)), badge: unread > 0, right }), [unread, s.pc, s.data.lastSeenPc, !!s.data.pair]);
 
   const scene =
     tab === 'home' ? (

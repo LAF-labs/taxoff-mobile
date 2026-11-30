@@ -11,7 +11,7 @@ import type { PhoneScreen, ReactionId } from '@sax/chat-core';
 import { BRAND } from '../config';
 import { useQueue, type DraftEdit } from '../queueStore';
 import { RunCard } from './RunCard';
-import { Actions, AmountEdit, Card as ShownCard, CardInput, Kv, KvRow } from '../ui/card';
+import { Actions, AmountEdit, Card as ShownCard, CardInput, KeyboardDone, Kv, KvRow, TotalPick } from '../ui/card';
 import { useCustomers } from '../customers';
 import { useIssueSubmit, type IssueSubmit } from '../issueSubmit';
 import { useEntrustAmend, useEntrustCert } from '../entrust';
@@ -19,14 +19,16 @@ import { AmendCard, type AmendIssue } from './AmendCard';
 import { CertCard } from './CertCard';
 import type { AmendCard as AmendState, PhoneCertDraft } from '@sax/chat-core';
 import { onShowCard, shownCard } from '../cardFocus';
-import { splitAmount, type Counterparty, type VatMode } from '../issue';
+import { recentCounterparties, splitAmount, type Counterparty } from '../issue';
 import { masked } from '../ui/field';
 import { PhotoSlot } from '../ui/PhotoSlot';
 import { jpegUri } from '../capture/thumb';
 import { useSession } from '../session';
+import { dayLabel } from '../net/pcCopy';
+import { kstDay } from '../phoneCmd';
 import type { PcStatus } from '../net/pc';
 import { MAX_FONT_SCALE, TextSizeContext, radius, size, space, textScale, type, usePalette, useReducedMotion } from '../theme';
-import { Button, Check, Chevron, Pill, Seg, T, ago, success, tap, won, type Tone } from '../ui/kit';
+import { Button, Check, Chevron, Pill, T, ago, success, tap, won, type Tone } from '../ui/kit';
 import { CAPSULE_SIDE, Capsule, DOWN_GAP, DownButton, FloatPill, ShellTop, TOP_SPACE, useKeyboardShown } from '../ui/float';
 
 export type HomeRoute = 'pair' | 'capture' | 'cash' | 'connection' | 'settings' | 'devices' | 'issue' | 'queue' | 'inbox' | 'run' | 'bizreg' | 'recv' | 'pay' | 'mark';
@@ -235,12 +237,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
     const b = setTimeout(() => input.current?.blur(), focusAfter + 3000);
     return () => (clearTimeout(a), clearTimeout(b));
   }, [focusAfter]);
-  const pick = (v: string) => {
-    setText(v);
-    input.current?.focus();
-  };
-  const send = () => {
-    const v = text.trim();
+  const send = (v = text.trim()) => {
     if (!v || offline.busy) return;
     setText('');
     setInputKey((k) => k + 1);
@@ -264,7 +261,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
         <View style={st.fill}>
         {!paired || items.length === 0 ? (
           <ScrollView style={st.fill} contentContainerStyle={[st.chat, { paddingTop: topPad }, !paired ? { justifyContent: 'center' } : { paddingBottom: space.s4 + barH }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" testID="chat">
-            {!paired ? <Intro onPair={() => go('pair')} /> : relink ? <RelinkCard onRelink={() => go('pair')} /> : <Starter phoneAnswers={phoneAnswers} onPick={pick} />}
+            {!paired ? <Intro onPair={() => go('pair')} /> : relink ? <RelinkCard onRelink={() => go('pair')} /> : <Starter phoneAnswers={phoneAnswers} partner={recentCounterparties(customers.counterparties, 1)[0]?.name ?? customers.counterparties[0]?.name ?? null} onPick={send} />}
           </ScrollView>
         ) : (
           <FlatList
@@ -395,7 +392,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                 multiline
                 rows={Platform.OS === 'web' ? 1 : undefined}
-                onSubmitEditing={send}
+                onSubmitEditing={() => send()}
                 style={[
                   type.body,
                   textScale.web !== 1 && { fontSize: type.body.fontSize * textScale.web, lineHeight: type.body.lineHeight * textScale.web },
@@ -805,9 +802,9 @@ function Typing() {
   );
 }
 
-const EXAMPLES_PC = ['동네마트에 세금계산서 발급해 줘', '이번 달 매출이 얼마야?', '받을 돈 알려 줘'];
-const EXAMPLES_PHONE = ['지난주에 발급한 것 보여 줘', '받을 돈 알려 줘', '동네마트에 세금계산서 발급해 줘'];
-function Starter({ phoneAnswers, onPick }: { phoneAnswers: boolean; onPick: (text: string) => void }) {
+function Starter({ phoneAnswers, partner, onPick }: { phoneAnswers: boolean; partner: string | null; onPick: (text: string) => void }) {
+  const issue = partner ? `${partner}에 세금계산서 발급해 줘` : '세금계산서 발급해 줘';
+  const examples = phoneAnswers ? ['지난주에 발급한 것 보여 줘', '받을 돈 알려 줘', issue] : [issue, '이번 달 매출이 얼마야?', '받을 돈 알려 줘'];
   return (
     <View style={st.starter} testID="chat-starter">
       <View style={{ gap: space.s1 }}>
@@ -817,7 +814,7 @@ function Starter({ phoneAnswers, onPick }: { phoneAnswers: boolean; onPick: (tex
         </T>
       </View>
       <View style={st.examples}>
-        {(phoneAnswers ? EXAMPLES_PHONE : EXAMPLES_PC).map((x) => (
+        {examples.map((x) => (
           <Chip key={x} label={x} onPress={() => onPick(x)} testID="chat-example" />
         ))}
       </View>
@@ -859,73 +856,90 @@ function CardPhoto({ photo, label }: { photo: NonNullable<ChatCard['photo']>; la
   return <PhotoSlot thumb={photo.thumb} load={load} label={label} />;
 }
 
-const VAT_OPTIONS = [
-  { key: 'excl' as const, label: '별도' },
-  { key: 'incl' as const, label: '포함' },
+const VAT_TOTALS = [
+  { key: 'excl' as const, label: '부가세 별도' },
+  { key: 'incl' as const, label: '부가세 포함' },
 ];
+const digitsOf = (v: string) => Number(v.replace(/\D/g, ''));
 
 function DraftCard({ card, draft, onIssue, cp, stale, edited, onEdit }: { card: ChatCard; draft: Draft; onIssue?: OnCardIssue; cp: Counterparty | null; stale: boolean; edited?: DraftEdit; onEdit: (e: DraftEdit) => void }) {
   const val: DraftEdit = edited ?? { amount: draft.amount, vat: draft.vat === 'included' ? 'incl' : 'excl', item: draft.item ?? '' };
-  const openEdit = !!onIssue && !!draft.phone?.edit && !edited;
-  const [edit, setEdit] = useState<null | { amount: string; vat: VatMode; item: string }>(openEdit ? { amount: draft.amount > 0 ? masked('won', String(draft.amount)) : '', vat: val.vat, item: val.item } : null);
+  const customers = useCustomers();
   const closed = cp?.status?.kind === 'closed' ? cp.status : null;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<Exclude<IssueSubmit, 'sent'> | null>(null);
-  const shown = edit ? { amount: Number(edit.amount.replace(/\D/g, '')), vat: edit.vat, item: edit.item } : val;
-  const a = splitAmount(shown.amount, shown.vat);
-  const startEdit = () => setEdit({ amount: masked('won', String(val.amount)), vat: val.vat, item: val.item });
-  const done = () => {
-    if (!edit) return;
-    onEdit({ amount: Number(edit.amount.replace(/\D/g, '')), vat: edit.vat, item: edit.item.trim() });
-    setEdit(null);
-  };
+  const [typed, setTyped] = useState(val.amount > 0 ? masked('won', String(val.amount)) : '');
+  const [typing, setTyping] = useState(false);
+  const a = splitAmount(val.amount, val.vat);
+  const set = (e: Partial<DraftEdit>) => onEdit({ ...val, ...e });
   const issue = async () => {
     if (!onIssue || busy) return;
     setBusy(true);
     setFailed(null);
-    const sent = await onIssue({ ...draft, amount: val.amount, vat: val.vat === 'incl' ? 'included' : 'separate', item: val.item || null });
+    const sent = await onIssue({ ...draft, amount: val.amount, vat: val.vat === 'incl' ? 'included' : 'separate', item: val.item.trim() || null });
     setBusy(false);
     if (sent !== 'sent') setFailed(sent);
   };
-  return (
-    <ShownCard kind="doc" title={card.title} testID="chat-card">
-      {edit ? (
-        <>
-          <AmountEdit label={edit.vat === 'incl' ? '합계 금액' : '공급가액'}>
-            <CardInput
-              testID="card-amount"
-              label="금액"
-              value={edit.amount}
-              suffix="원"
-              onChange={(v) => setEdit({ ...edit, amount: masked('won', v) })}
-              keyboardType="number-pad"
-              autoFocus={openEdit}
-              placeholder="0"
-            />
-          </AmountEdit>
-          <Kv>
-            <KvRow label="부가세">
-              <Seg testID="card-vat" options={VAT_OPTIONS} value={edit.vat} onChange={(v) => setEdit({ ...edit, vat: v })} />
-            </KvRow>
-          </Kv>
-          <AmountEdit label="품목">
-            <CardInput testID="card-item" label="품목" plain value={edit.item} onChange={(v) => setEdit({ ...edit, item: v })} placeholder="없음" />
-          </AmountEdit>
-          <Kv>
-            <KvRow label="공급가액" value={won(a.supply)} />
-            <KvRow label="부가세" value={won(a.tax)} />
-            <KvRow label="합계" value={won(a.total)} total />
-          </Kv>
-        </>
-      ) : (
+  if (!onIssue) {
+    return (
+      <ShownCard kind="doc" title={card.title} testID="chat-card">
         <Kv>
           <KvRow label="공급가액" value={won(a.supply)} />
           <KvRow label="부가세" value={won(a.tax)} />
-          <KvRow label="품목" value={shown.item || '없음'} quiet={!shown.item} />
+          <KvRow label="품목" value={val.item || '없음'} quiet={!val.item} />
           <KvRow label="합계" value={won(a.total)} total />
         </Kv>
+      </ShownCard>
+    );
+  }
+  const last = draft.phone?.last;
+  const email = cp ? customers.list.find((c) => c.id === cp.id)?.emailHint : undefined;
+  return (
+    <ShownCard kind="doc" title={card.title} testID="chat-card">
+      <AmountEdit label={val.amount <= 0 ? '금액' : val.vat === 'incl' ? '합계 금액' : '공급가액'}>
+        <CardInput
+          testID="card-amount"
+          label="금액"
+          value={typed}
+          suffix="원"
+          onChange={(v) => {
+            setTyped(masked('won', v));
+            set({ amount: digitsOf(v) });
+          }}
+          keyboardType="number-pad"
+          autoFocus={!!draft.phone && draft.amount <= 0 && !edited}
+          placeholder="0원"
+          onFocus={() => setTyping(true)}
+          onDone={() => setTyping(false)}
+        />
+      </AmountEdit>
+      {last !== undefined && val.amount <= 0 && (
+        <Pill
+          label={`지난번 ${won(last)} + 부가세`}
+          onPress={() => {
+            tap();
+            setTyped(masked('won', String(last)));
+            set({ amount: last, vat: 'excl' });
+          }}
+          testID="card-last"
+        />
       )}
-      {onIssue && !edit && (closed || stale) && (
+      {val.amount > 0 && (
+        <>
+          <TotalPick testID="card-vat" options={VAT_TOTALS.map((o) => ({ ...o, total: won(splitAmount(val.amount, o.key).total) }))} value={val.vat} onChange={(vat) => set({ vat })} />
+          <T v="sub" c="ink3" testID="card-split">
+            공급가액 {won(a.supply)} + 부가세 {won(a.tax)}
+          </T>
+        </>
+      )}
+      <AmountEdit label="품목">
+        <CardInput testID="card-item" label="품목" plain value={val.item} onChange={(item) => set({ item })} placeholder="없음" />
+      </AmountEdit>
+      <Kv>
+        <KvRow label="작성일" value={dayLabel(kstDay())} testID="card-day" />
+        <KvRow label="받는 이메일" value={email ?? '없음'} quiet={!email} testID="card-email" />
+      </Kv>
+      {(closed || stale) && (
         <T v="sub" c="attention" testID={closed ? 'card-closed' : 'card-stale'}>
           {closed ? `${closed.on}에 ${closed.what}한 곳으로 조회돼요` : 'PC를 켜면 맡길 수 있어요'}
         </T>
@@ -935,18 +949,10 @@ function DraftCard({ card, draft, onIssue, cp, stale, edited, onEdit }: { card: 
           {ISSUE_FAILED[failed]}
         </T>
       )}
-      {onIssue &&
-        (edit ? (
-          <Actions>
-            <Button testID="card-done" label="완료" onPress={done} disabled={splitAmount(Number(edit.amount.replace(/\D/g, '')), edit.vat).supply <= 0} />
-            <Button testID="card-cancel" kind="secondary" label="취소" onPress={() => setEdit(null)} />
-          </Actions>
-        ) : (
-          <Actions>
-            <Button testID="card-issue" label={closed ? '그래도 발급' : '발급하기'} onPress={() => void issue()} busy={busy} disabled={busy || stale || a.supply <= 0} />
-            <Button testID="card-edit" kind="secondary" label="수정" onPress={startEdit} disabled={busy} />
-          </Actions>
-        ))}
+      <Actions>
+        <Button testID="card-issue" label={a.supply <= 0 ? '발급하기' : closed ? `그래도 ${won(a.total)} 발급` : `${won(a.total)} 발급하기`} onPress={() => void issue()} busy={busy} disabled={busy || stale || a.supply <= 0} />
+      </Actions>
+      {typing && <KeyboardDone />}
     </ShownCard>
   );
 }
