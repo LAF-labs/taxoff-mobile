@@ -11,6 +11,7 @@ import { CustomersScreen, type CustomersPreview } from './CustomersScreen';
 import { DocsScreen, type DocsPreview } from './DocsScreen';
 import { InboxScreen } from './InboxScreen';
 import { SettingsScreen } from './SettingsScreen';
+import { captureScreen } from '../feedback';
 import { IssueSheet, issueCard, type IssueSheetPreview } from './IssueSheet';
 import { useQueue } from '../queueStore';
 import { useSession } from '../session';
@@ -76,7 +77,7 @@ export function MainScreen({
     if (t !== tab) onTab(t);
   };
   const right = s.data.pair ? <PcPill pc={s.pc} lastSeen={s.data.lastSeenPc} onPress={() => go('connection')} /> : null;
-  const shell = useMemo<ShellValue>(() => ({ onMenu: () => setDrawer(true), badge: unread > 0, right }), [unread, s.pc, s.data.lastSeenPc, !!s.data.pair]);
+  const shell = useMemo<ShellValue>(() => ({ onMenu: () => void captureScreen().finally(() => setDrawer(true)), badge: unread > 0, right }), [unread, s.pc, s.data.lastSeenPc, !!s.data.pair]);
 
   const scene =
     tab === 'home' ? (
