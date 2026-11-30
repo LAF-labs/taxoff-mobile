@@ -14,6 +14,7 @@ const AD = utf8('SAX-mobile-chat-v1');
 const FILE = new File(ROOT, 'chat.bin');
 const SHOWN = new File(ROOT, 'chat-shown.bin');
 const REACTS = new File(ROOT, 'chat-react.bin');
+const archiveFile = (page: number) => new File(ROOT, `chat-archive-${page}.bin`);
 
 function sealedStore(fileKey: Uint8Array, pair: PairState, file: File) {
   let writing: Promise<void> = Promise.resolve();
@@ -68,6 +69,10 @@ export function offlineChat(pair: PairState, keys: DeviceKeys, copy: () => Phone
       },
       authHeaders: (method, url) => auth(method, url),
       store: sealedStore(keys.fileKey, pair, FILE),
+      archive: {
+        load: (page) => sealedStore(keys.fileKey, pair, archiveFile(page)).load(),
+        save: (page, data) => sealedStore(keys.fileKey, pair, archiveFile(page)).save(data),
+      },
       shownStore: sealedStore(keys.fileKey, pair, SHOWN),
       reactStore: sealedStore(keys.fileKey, pair, REACTS),
       copy,

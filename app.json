@@ -116,7 +116,7 @@
       [
         "./plugins/with-display-name.cjs",
         {
-          "name": "택스오프"
+          "name": "TaxOff"
         }
       ]
     ],
