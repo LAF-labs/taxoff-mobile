@@ -80,7 +80,7 @@ export function MainScreen({
 
   const scene =
     tab === 'home' ? (
-      <HomeScreen go={goMain} chat={chat} draft={ask ?? draft} phone={phone} menu={menu} focusAfter={focusAfter} onIssue={() => setIssueOpen(true)} />
+      <HomeScreen go={goMain} chat={chat} draft={ask ?? draft} phone={phone} menu={menu} focusAfter={focusAfter} onIssue={() => setIssueOpen(true)} onDocs={() => onTab('docs')} />
     ) : tab === 'money' ? (
       <MoneyScreen go={goMain} />
     ) : tab === 'report' ? (

@@ -1,0 +1,137 @@
+export const INSTANT_CERTS = [
+  { code: 'H-30', id: 'hometax.cert.income_amount', docType: 'income_amount_cert', menuCode: '4315011000', name: '소득금액증명', label: '소득금액증명' },
+  { code: 'H-31', id: 'hometax.cert.tax_paid_history', docType: 'tax_paid_history_cert', menuCode: '4315010200', name: '납부내역증명(납세사실증명)', label: '납부내역증명' },
+  { code: 'H-32', id: 'hometax.cert.closure', docType: 'closure_fact_cert', menuCode: '4315011700', name: '폐업사실증명', label: '폐업사실증명' },
+  { code: 'H-33', id: 'hometax.cert.suspension', docType: 'suspension_fact_cert', menuCode: '4315011900', name: '휴업사실증명', label: '휴업사실증명' },
+  { code: 'H-34', id: 'hometax.cert.exempt_revenue', docType: 'exempt_revenue_cert', menuCode: '4315010600', name: '부가가치세 면세사업자 수입금액증명', label: '면세사업자 수입금액증명' },
+  { code: 'H-35', id: 'hometax.cert.model_taxpayer', docType: 'model_taxpayer_cert', menuCode: '4315010400', name: '모범납세자증명', label: '모범납세자증명' },
+  { code: 'H-36', id: 'hometax.cert.unit_branch', docType: 'unit_branch_cert', menuCode: '4315010700', name: '사업자단위과세 적용 종된사업장증명', label: '종된사업장증명' },
+  { code: 'H-37', id: 'hometax.cert.eitc_receipt', docType: 'eitc_receipt_cert', menuCode: '4315010100', name: '근로(자녀)장려금 수급사실 증명', label: '장려금 수급사실 증명' },
+  { code: 'H-38', id: 'hometax.cert.pension_deduction', docType: 'pension_deduction_cert', menuCode: '4315011600', name: '연금보험료등 소득·세액 공제확인서', label: '연금보험료 공제확인서' },
+  { code: 'H-39', id: 'hometax.cert.income_isa', docType: 'income_isa_cert', menuCode: '4315011100', name: '소득확인증명서(개인종합자산관리계좌가입)', label: '소득확인증명서(ISA)' },
+  { code: 'H-40', id: 'hometax.cert.income_coop', docType: 'income_coop_cert', menuCode: '4315012000', name: '소득확인증명서(조합 등 출자금·예탁금 과세특례 신청용)', label: '소득확인증명서(조합 출자금)' },
+  { code: 'H-41', id: 'hometax.cert.income_youth_leap', docType: 'income_youth_leap_cert', menuCode: '4315011200', name: '소득확인증명서(청년도약계좌 가입 및 과세특례 신청용)', label: '소득확인증명서(청년도약계좌)' },
+  { code: 'H-42', id: 'hometax.cert.income_youth_housing', docType: 'income_youth_housing_cert', menuCode: '4315011300', name: '소득확인증명서(청년우대형주택청약종합저축 가입 및 과세특례 신청용)', label: '소득확인증명서(청년주택청약)' },
+  { code: 'H-43', id: 'hometax.cert.income_youth_fund', docType: 'income_youth_fund_cert', menuCode: '4315011400', name: '소득확인증명서(청년형 장기집합투자증권저축 가입 및 과세특례 신청용)', label: '소득확인증명서(청년형 장기집합투자)' },
+  { code: 'H-44', id: 'hometax.cert.income_youth_hope', docType: 'income_youth_hope_cert', menuCode: '4315011500', name: '소득확인증명서(청년희망적금 가입 및 과세특례 신청용)', label: '소득확인증명서(청년희망적금)' },
+  { code: 'H-45', id: 'hometax.cert.income_youth_future', docType: 'income_youth_future_cert', menuCode: '4315012100', name: '소득확인증명서(청년미래적금 가입 및 과세특례 신청용)', label: '소득확인증명서(청년미래적금)' },
+] as const;
+export type InstantCertDocType = (typeof INSTANT_CERTS)[number]['docType'];
+
+export type CertCode = `H-${string}`;
+
+export interface CertDocDef {
+  code: CertCode;
+  playbookId: string;
+  name: string;
+  label: string;
+  docType: string;
+  match: RegExp;
+  purposes: readonly string[];
+  submitTo: readonly string[];
+  defaults: { purpose: string; submitTo: string };
+  extra?: (today: string) => Record<string, string>;
+  quick?: boolean;
+  noRrn?: true;
+}
+
+export const RRN_CHOICES = ['비공개', '공개'] as const;
+export const RRN_LABEL: Readonly<Record<(typeof RRN_CHOICES)[number], string>> = { 비공개: '뒷자리 가림', 공개: '모두 보임' };
+export const CERT_PICK_KEYS = ['purpose', 'submitTo', 'rrnDisclosure'] as const;
+export type CertPickKey = (typeof CERT_PICK_KEYS)[number];
+export const CERT_PICK_LABEL: Readonly<Record<CertPickKey, string>> = { purpose: '사용 용도', submitTo: '제출처', rrnDisclosure: '주민번호 공개' };
+
+const PURPOSES_COMMON = ['입찰, 계약용', '수금용', '관공서제출용', '대출용', '여권또는비자신청용', '건강보험·국민연금공단제출용', '금융기관제출용', '신용카드발급용', '기타'] as const;
+const SUBMIT_COMMON = ['금융기관', '관공서', '조합/협회', '거래처', '학교', '외교부/재외공관/재외동포청', '기타'] as const;
+
+const MATCH: Readonly<Record<(typeof INSTANT_CERTS)[number]['code'], RegExp>> = {
+  'H-30': /소득\s*금액\s*증명|소득\s*증명원?/,
+  'H-31': /납부\s*내역|납세\s*사실/,
+  'H-32': /폐업\s*(사실)?\s*증명/,
+  'H-33': /휴업\s*(사실)?\s*증명/,
+  'H-34': /수입\s*금액\s*증명/,
+  'H-35': /모범\s*납세/,
+  'H-36': /종된\s*사업장/,
+  'H-37': /장려금\s*(수급|받은)/,
+  'H-38': /연금\s*보험료.*공제|공제\s*확인서/,
+  'H-41': /도약\s*계좌/,
+  'H-42': /청약/,
+  'H-43': /집합\s*투자|펀드/,
+  'H-44': /희망\s*적금/,
+  'H-45': /미래\s*적금/,
+  'H-40': /출자금|예탁금/,
+  'H-39': /소득\s*확인\s*증명|ISA|개인\s*종합\s*자산/i,
+};
+
+
+const lastYear = (today: string) => String(Number(today.slice(0, 4)) - 1);
+
+export const CERT_DOCS: readonly CertDocDef[] = [
+  {
+    code: 'H-03', playbookId: 'hometax.cert.biz_registration', name: '사업자등록증명', label: '사업자등록증명', docType: 'biz_registration_cert',
+    match: /사업자\s*등록\s*증명/, quick: true, purposes: PURPOSES_COMMON, submitTo: SUBMIT_COMMON, defaults: { purpose: '금융기관제출용', submitTo: '금융기관' },
+  },
+  {
+    code: 'H-04', playbookId: 'hometax.cert.taxpayment', name: '납세증명서', label: '납세증명서', docType: 'national_tax_cert',
+    match: /^(?!.*지방세).*(납세\s*증명|국세\s*완납)/,
+    purposes: ['대금수령', '관공서 제출', '금융기관 제출', '입찰 참가', '해외이주', '기타'], submitTo: ['관공서', '금융기관', '공공기관', '기타'],
+    defaults: { purpose: '금융기관 제출', submitTo: '금융기관' },
+    noRrn: true,
+  },
+  {
+    code: 'H-08', playbookId: 'hometax.cert.vat_tax_base', name: '부가가치세 과세표준증명', label: '부가세 과세표준증명', docType: 'vat_tax_base_cert',
+    match: /과세\s*표준\s*증명|부가(가치)?세\s*(과표|증명)/, quick: true, purposes: PURPOSES_COMMON, submitTo: SUBMIT_COMMON, defaults: { purpose: '금융기관제출용', submitTo: '금융기관' },
+    extra: (today) => ({ periodStartYear: lastYear(today), periodStartHalf: '1기', periodEndYear: lastYear(today), periodEndHalf: '2기' }),
+  },
+  {
+    code: 'H-09', playbookId: 'hometax.cert.financial_statements', name: '표준재무제표증명', label: '표준재무제표증명', docType: 'financial_statements_cert',
+    match: /재무\s*제표\s*증명|표준\s*재무/, quick: true, purposes: PURPOSES_COMMON, submitTo: SUBMIT_COMMON, defaults: { purpose: '금융기관제출용', submitTo: '금융기관' },
+    extra: (today) => ({ fiscalYear: lastYear(today) }),
+  },
+  ...(Object.keys(MATCH) as Array<keyof typeof MATCH>).map((code) => {
+    const d = INSTANT_CERTS.find((x) => x.code === code)!;
+    return { code, playbookId: d.id, name: d.label, label: d.label, docType: d.docType, match: MATCH[code], purposes: PURPOSES_COMMON, submitTo: SUBMIT_COMMON, defaults: { purpose: '금융기관제출용', submitTo: '금융기관' } };
+  }),
+];
+
+const PURPOSE_WORDS: ReadonlyArray<[RegExp, readonly string[], readonly string[]]> = [
+  [/입찰|계약/, ['입찰, 계약용', '입찰 참가'], ['거래처', '관공서']],
+  [/대출/, ['대출용', '금융기관제출용', '금융기관 제출'], ['금융기관']],
+  [/은행|금융/, ['금융기관제출용', '금융기관 제출'], ['금융기관']],
+  [/관공서|구청|시청|주민센터|관청/, ['관공서제출용', '관공서 제출'], ['관공서']],
+  [/수금|대금|거래처/, ['수금용', '대금수령'], ['거래처', '기타']],
+  [/카드/, ['신용카드발급용'], ['금융기관']],
+  [/비자|여권/, ['여권또는비자신청용'], ['외교부/재외공관/재외동포청']],
+  [/건강보험|국민연금|공단/, ['건강보험·국민연금공단제출용'], ['관공서', '공공기관']],
+  [/해외\s*이주|이민/, ['해외이주'], ['기타']],
+];
+
+export const CERT_DOCS_SHOWN: readonly CertDocDef[] = CERT_DOCS.filter((d) => d.quick);
+
+export function certDocOf(text: string): CertDocDef | null {
+  return CERT_DOCS.find((d) => d.match.test(text)) ?? null;
+}
+
+export function certDocByCode(code: string): CertDocDef | null {
+  return CERT_DOCS.find((d) => d.code === code || d.playbookId === code) ?? null;
+}
+
+export function certInputsFor(doc: CertDocDef, text: string, today: string): Record<string, string> {
+  let purpose = doc.defaults.purpose;
+  let submitTo = doc.defaults.submitTo;
+  for (const [re, ps, ss] of PURPOSE_WORDS) {
+    if (!re.test(text)) continue;
+    const p = ps.find((x) => doc.purposes.includes(x));
+    const s = ss.find((x) => doc.submitTo.includes(x));
+    if (p) purpose = p;
+    if (s) submitTo = s;
+    break;
+  }
+  return { purpose, submitTo, ...(doc.noRrn ? {} : { rrnDisclosure: RRN_CHOICES[0] }), ...(doc.extra ? doc.extra(today) : {}) };
+}
+
+export function certChoices(doc: CertDocDef): Partial<Record<CertPickKey, readonly string[]>> {
+  return { purpose: doc.purposes, submitTo: doc.submitTo, ...(doc.noRrn ? {} : { rrnDisclosure: RRN_CHOICES }) };
+}
+
+export const certPickText = (key: CertPickKey, value: string): string => (key === 'rrnDisclosure' ? (RRN_LABEL[value as (typeof RRN_CHOICES)[number]] ?? value) : value);

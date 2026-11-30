@@ -14,9 +14,10 @@ import { RunCard } from './RunCard';
 import { Actions, AmountEdit, Card as ShownCard, CardInput, Kv, KvRow } from '../ui/card';
 import { useCustomers } from '../customers';
 import { useIssueSubmit, type IssueSubmit } from '../issueSubmit';
-import { useEntrustAmend } from '../entrust';
+import { useEntrustAmend, useEntrustCert } from '../entrust';
 import { AmendCard, type AmendIssue } from './AmendCard';
-import type { AmendCard as AmendState } from '@sax/chat-core';
+import { CertCard } from './CertCard';
+import type { AmendCard as AmendState, PhoneCertDraft } from '@sax/chat-core';
 import { onShowCard, shownCard } from '../cardFocus';
 import { splitAmount, type Counterparty, type VatMode } from '../issue';
 import { masked } from '../ui/field';
@@ -86,7 +87,7 @@ const FOLLOW_PX = 80;
 const KEEP_POSITION = { minIndexForVisible: 0, autoscrollToTopThreshold: FOLLOW_PX } as const;
 const SHOW_END_PX = 160;
 
-export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false, focusAfter, onIssue }: { go: (to: HomeRoute) => void; onIssue?: () => void; chat?: ChatItem[]; draft?: string; phone?: OfflineChatView; menu?: boolean; focusAfter?: number }) {
+export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false, focusAfter, onIssue, onDocs }: { go: (to: HomeRoute) => void; onIssue?: () => void; onDocs?: () => void; chat?: ChatItem[]; draft?: string; phone?: OfflineChatView; menu?: boolean; focusAfter?: number }) {
   const s = useSession();
   const p = usePalette();
   useContext(TextSizeContext);
@@ -134,6 +135,15 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
       if (!(await entrustAmend(c))) return 'save_failed';
       await offline.update?.({ ...it, card: { ...it.card!, amend: { id: it.card!.amend!.id, card: c }, sent: true } });
       return 'sent';
+    },
+  });
+  const entrustCert = useEntrustCert();
+  const certFrom = (it: Extract<ChatItem, { kind: 'msg' }>) => ({
+    change: (c: PhoneCertDraft) => void offline.update?.({ ...it, card: { ...it.card!, cert: c } }),
+    issue: async (c: PhoneCertDraft): Promise<boolean> => {
+      if (!(await entrustCert(c))) return false;
+      await offline.update?.({ ...it, card: { ...it.card!, cert: c, sent: true } });
+      return true;
     },
   });
   const list = useRef<FlatList<ChatItem>>(null);
@@ -302,9 +312,9 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
                 <View style={st.row}>
                   {stamp !== null && <Stamp text={stamp} first={i === 0} />}
                   {it.kind === 'run' ? (
-                    <RunItem jobId={it.jobId} go={go} />
+                    <RunItem jobId={it.jobId} go={go} onDocs={onDocs} />
                   ) : (
-                    <Item it={it} group={bubbleGroup(items, i)} onRetry={(id) => void offline.retry(id)} retryOff={offline.busy} openDrafts={offline.openDrafts} onIssue={issueFrom} onAmend={offline.update ? amendFrom : undefined} cpOf={cpOf} stale={s.pc === 'stale'} onHold={setHeld} onReply={canSend ? startReply : undefined} />
+                    <Item it={it} group={bubbleGroup(items, i)} onRetry={(id) => void offline.retry(id)} retryOff={offline.busy} openDrafts={offline.openDrafts} onIssue={issueFrom} onAmend={offline.update ? amendFrom : undefined} onCert={offline.update ? certFrom : undefined} cpOf={cpOf} stale={s.pc === 'stale'} onHold={setHeld} onReply={canSend ? startReply : undefined} />
                   )}
                 </View>
               );
@@ -566,7 +576,7 @@ function Intro({ onPair }: { onPair: () => void }) {
   );
 }
 
-function RunItem({ jobId, go }: { jobId: string; go: (to: HomeRoute) => void }) {
+function RunItem({ jobId, go, onDocs }: { jobId: string; go: (to: HomeRoute) => void; onDocs?: () => void }) {
   const q = useQueue();
   const job = q.jobs.find((j) => j.id === jobId);
   if (!job?.run) return null;
@@ -581,11 +591,12 @@ function RunItem({ jobId, go }: { jobId: string; go: (to: HomeRoute) => void }) 
       onOpen={() => open('run')}
       onAction={(a) => q.runAction(job.id, a)}
       onApprove={() => q.openSheet(job.id)}
+      onDocs={onDocs}
     />
   );
 }
 
-function Item({ it, group, onRetry, retryOff, openDrafts, onIssue, onAmend, cpOf, stale, onHold, onReply }: { it: Exclude<ChatItem, { kind: 'run' }>; group: { first: boolean; last: boolean }; onRetry: (noteId: string) => void; retryOff?: boolean; openDrafts?: ReadonlySet<string>; onIssue: OnIssue; onAmend?: OnAmend; cpOf: (id: string) => Counterparty | null; stale: boolean; onHold: (h: Held) => void; onReply?: (r: ReplyTo) => void }) {
+function Item({ it, group, onRetry, retryOff, openDrafts, onIssue, onAmend, onCert, cpOf, stale, onHold, onReply }: { it: Exclude<ChatItem, { kind: 'run' }>; group: { first: boolean; last: boolean }; onRetry: (noteId: string) => void; retryOff?: boolean; openDrafts?: ReadonlySet<string>; onIssue: OnIssue; onAmend?: OnAmend; onCert?: OnCert; cpOf: (id: string) => Counterparty | null; stale: boolean; onHold: (h: Held) => void; onReply?: (r: ReplyTo) => void }) {
   const p = usePalette();
   const q = useQueue();
   const bubble = useRef<ComponentRef<typeof Pressable>>(null);
@@ -666,6 +677,8 @@ function Item({ it, group, onRetry, retryOff, openDrafts, onIssue, onAmend, cpOf
         <View style={st.cardSlot}>
           {it.card.amend ? (
             <AmendCard card={it.card.amend.card} sent={it.card.sent} stale={stale} onChange={onAmend?.(it).change ?? (() => undefined)} onIssue={onAmend && !it.card.sent ? onAmend(it).issue : undefined} />
+          ) : it.card.cert ? (
+            <CertCard cert={it.card.cert} sent={it.card.sent} onChange={onCert?.(it).change ?? (() => undefined)} onIssue={onCert && !it.card.sent ? onCert(it).issue : undefined} />
           ) : (
             <Card
               card={it.card}
@@ -818,6 +831,7 @@ const ISSUE_FAILED: Record<Exclude<IssueSubmit, 'sent'>, string> = {
 type OnIssue = (d: Draft, itemId: string) => Promise<IssueSubmit>;
 type OnCardIssue = (d: Draft) => Promise<IssueSubmit>;
 type OnAmend = (it: Extract<ChatItem, { kind: 'msg' }>) => { change: (c: AmendState) => void; issue: (c: AmendState) => Promise<AmendIssue> };
+type OnCert = (it: Extract<ChatItem, { kind: 'msg' }>) => { change: (c: PhoneCertDraft) => void; issue: (c: PhoneCertDraft) => Promise<boolean> };
 
 function Card({ card, onIssue, cp, stale, edited, onEdit }: { card: ChatCard; onIssue?: OnCardIssue; cp: Counterparty | null; stale: boolean; edited?: DraftEdit; onEdit: (e: DraftEdit) => void }) {
   if (card.draft) return <DraftCard card={card} draft={card.draft} onIssue={onIssue} cp={cp} stale={stale} edited={edited} onEdit={onEdit} />;

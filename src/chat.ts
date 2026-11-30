@@ -1,4 +1,4 @@
-import type { AmendCard, ReactionId } from '@sax/chat-core';
+import type { AmendCard, PhoneCertDraft, ReactionId } from '@sax/chat-core';
 import type { AppData, RecentRecord } from './storage/state';
 import type { Thumb } from './capture/thumb';
 import type { CardKind } from './ui/card';
@@ -15,6 +15,8 @@ export interface ChatCard {
   };
   /** 수정세금계산서 카드(ADR-058). 사장님이 고친 상태를 그대로 담아 대화 기록에 남긴다. */
   amend?: { id: string; card: AmendCard };
+  /** 홈택스 증명서 발급 카드(ADR-074 결정 3). 사장님이 고친 값을 그대로 담는다. */
+  cert?: PhoneCertDraft;
   sent?: boolean;
   photo?: { thumb: Thumb; msgId?: string };
 }

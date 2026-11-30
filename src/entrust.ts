@@ -1,4 +1,4 @@
-import { amendCardOriginal, amendCardPlan, type AmendCard } from '@sax/chat-core';
+import { amendCardOriginal, amendCardPlan, certDocByCode, certPickText, CERT_PICK_KEYS, CERT_PICK_LABEL, type AmendCard, type PhoneCertDraft } from '@sax/chat-core';
 import { ulid } from '@sax/remote';
 import { chatCopyOf } from './net/pcCopy';
 import { entrustNote } from './net/pcWhy';
@@ -64,6 +64,35 @@ export function useEntrustAmend(): (card: AmendCard) => Promise<boolean> {
       return false;
     }
     queue.noteCmd(`cmd-${cmd.cmdId}`, entrustNote(s.pc, `${o.counterpartName} 수정세금계산서`));
+    void s.sync();
+    return true;
+  };
+}
+
+/** 홈택스 증명서(ADR-074 결정 3): 카드에서 고른 값으로 PC에 맡긴다. 승인 없이 PC가 바로 뗀다. */
+export function useEntrustCert(): (cert: PhoneCertDraft) => Promise<boolean> {
+  const s = useSession();
+  const queue = useQueue();
+  return async (cert) => {
+    const def = certDocByCode(cert.code);
+    if (!def) return false;
+    const rows = CERT_PICK_KEYS.filter((k) => cert.inputs[k] !== undefined).map((k) => ({ label: CERT_PICK_LABEL[k], value: certPickText(k, cert.inputs[k]!) }));
+    const cmd: PhoneCmd = {
+      cmdId: ulid(),
+      req: issueRequest({ target: { counterpartyRef: def.code }, supply: 0, item: def.label }),
+      cert: { playbookId: def.playbookId, inputs: { ...cert.inputs }, rows },
+      title: def.label,
+      cpName: def.label,
+      total: 0,
+      createdAt: Date.now(),
+    };
+    try {
+      await s.update((d) => ({ ...d, cmds: [...(d.cmds ?? []), cmd] }));
+    } catch {
+      await s.update((d) => ({ ...d, cmds: (d.cmds ?? []).filter((c) => c.cmdId !== cmd.cmdId) })).catch(() => undefined);
+      return false;
+    }
+    queue.noteCmd(`cmd-${cmd.cmdId}`, null);
     void s.sync();
     return true;
   };

@@ -1,4 +1,4 @@
-import { PhoneChat, PhoneGateway, type ChatMessage, type ReactionId, type PhoneChatPorts, type PhoneCopy, type PhoneDraft, type PhoneGatewayOptions, type PhoneScreen, type PhoneShow, type PhoneTurnResult } from '@sax/chat-core';
+import { certDocByCode, PhoneChat, PhoneGateway, type ChatMessage, type ReactionId, type PhoneChatPorts, type PhoneCopy, type PhoneDraft, type PhoneGatewayOptions, type PhoneScreen, type PhoneShow, type PhoneTurnResult } from '@sax/chat-core';
 import type { ChatCard, ChatItem } from '../chat.ts';
 import { maskingSelfCheck, type SelfCheck } from './selfcheck.ts';
 
@@ -42,6 +42,7 @@ export function cardOf(s: Exclude<PhoneShow, { type: 'screen' }>): ChatCard {
     };
   }
   if (s.type === 'amend') return { title: s.card.view.title, rows: [], amend: { id: s.id, card: s.card } };
+  if (s.type === 'cert') return { title: certDocByCode(s.cert.code)?.label ?? '증명서', rows: [], cert: s.cert };
   return {
     title: s.title,
     rows: s.rows.map((r) => ({ label: `${r.date.slice(5).replace('-', '/')} ${r.counterparty}`, value: r.total === null ? '금액 없음' : won(r.total) })),

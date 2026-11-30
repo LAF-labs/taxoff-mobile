@@ -1,4 +1,4 @@
-import { amendCmd, checkIssueRequest, issueCmd, type CmdAckBody, type CmdAckState, type CmdRejectReason, type CmdRunBody, type GateRequestBody, type GateResolvedBody, type GateResolvedBy, type GateResponseBody, type PhoneAmendRequest, type PhoneIssueRequest, type RunEventBody, type RunPhase, type RunResult } from '../vendor/sax-remote/src/index.ts';
+import { amendCmd, certCmd, checkIssueRequest, issueCmd, type CmdAckBody, type CmdAckState, type CmdRejectReason, type CmdRunBody, type GateRequestBody, type GateResolvedBody, type GateResolvedBy, type GateResponseBody, type PhoneAmendRequest, type PhoneCertRequest, type PhoneIssueRequest, type RunEventBody, type RunPhase, type RunResult } from '../vendor/sax-remote/src/index.ts';
 import type { PhoneGate } from './approval';
 import { EXPIRE_MS, type Job, type NeedPcReason } from './queue.ts';
 import { PASS_CARRIERS, STEPS, simpleAppOf, type RunView, type Step } from './run.ts';
@@ -9,6 +9,10 @@ export interface PhoneCmd {
   req: PhoneIssueRequest;
   /** 수정세금계산서(ADR-058 결정 8)면 사장님이 카드에서 고른 사유와 고친 값. 있으면 req 대신 이것을 보낸다(req는 거래처와 날짜 기록용). */
   amend?: PhoneAmendRequest;
+  /** 홈택스 증명서(ADR-074 결정 3)면 그 플레이북과 카드에서 고른 값. 있으면 req 대신 이것을 보낸다. */
+  cert?: PhoneCertRequest & { rows: Array<{ label: string; value: string }> };
+  /** PC에서 시작한 발급의 승인 요청으로 폰이 만든 항목(ADR-074 결정 2). PC에 cmd.run으로 보내지 않는다. */
+  fromPc?: true;
   /** 진행 카드와 기록에 보일 제목(수정이면 "거래처 세금계산서 고치기"). 없으면 "거래처 세금계산서". */
   title?: string;
   cpName: string;
@@ -104,6 +108,7 @@ export function issueRequest(p: { target: IssueTarget; supply: number; item: str
 
 /** PC에 보낼 cmd.run 본문(발급 또는 수정). */
 export function cmdBody(c: PhoneCmd): CmdRunBody {
+  if (c.cert) return certCmd(c.cmdId, c.cert);
   return c.amend ? amendCmd(c.cmdId, c.amend) : issueCmd(c.cmdId, c.req);
 }
 
@@ -117,7 +122,7 @@ export function applyAck(c: PhoneCmd, a: CmdAckBody, now = Date.now()): PhoneCmd
   const runId = a.runId ?? c.runId;
   const reason = a.state === 'rejected' ? a.reason : undefined;
   const { req } = c;
-  if (reason === 'input_invalid' && !runId && !c.amend && req.day < kstDay(now)
+  if (reason === 'input_invalid' && !runId && !c.amend && !c.cert && req.day < kstDay(now)
     && !checkIssueRequest(req) && req.tax === issueTax(req.supply)) {
     return { ...c, ack: 'rejected', reason: 'issue_date_stale' };
   }
@@ -167,6 +172,34 @@ export function applyGate(c: PhoneCmd, g: GateRequestBody): PhoneCmd {
   const gate: CmdGate = { stepId: g.stepId, reqId: g.reqId, fields: g.fields, cardHashInputs: g.cardHashInputs, actionHash: g.actionHash, challenge: g.challenge, exp: g.exp };
   return { ...c, gate, answer: undefined, refresh: undefined, resolvedBy: undefined, phase: 'approve', code: c.code && c.code in PC_CODE_REASON ? undefined : c.code };
 }
+
+/** PC에서 시작한 세금계산서의 승인 요청(ADR-074 결정 2): 폰이 맡긴 일이 아니어도 같은 승인 카드로 받는다. */
+export function adoptGate(g: GateRequestBody, now = Date.now()): PhoneCmd | null {
+  const v = new Map(g.fields.map((f) => [f.key, f.value]));
+  const supply = Number(v.get('supplyAmount'));
+  const tax = Number(v.get('taxAmount'));
+  const total = Number(v.get('totalAmount'));
+  if (![supply, tax, total].every(Number.isSafeInteger)) return null;
+  const cpName = v.get('counterpartName') ?? '';
+  const base: PhoneCmd = {
+    cmdId: g.runId,
+    runId: g.runId,
+    fromPc: true,
+    req: { newCounterparty: { bizNo: v.get('counterpartBizNo') ?? '', name: cpName }, supply, tax, item: v.get('itemName') ?? '', day: v.get('issueDate') ?? kstDay(now) },
+    ...(v.has('$amend.what') ? { title: `${cpName} 수정세금계산서` } : {}),
+    cpName,
+    total,
+    createdAt: now,
+    sentAt: now,
+    ack: 'accepted',
+  };
+  const c = applyGate(base, g);
+  return c.gate ? c : null;
+}
+
+/** PC에서 시작한 발급을 PC가 먼저 승인했거나 멈췄다: 폰의 승인 카드를 닫는다. 폰이 승인한 건은 끝까지 지켜본다. */
+export const foreignGone = (c: PhoneCmd): boolean =>
+  !!c.fromPc && !(c.answer?.sentAt && c.answer.decision === 'approve') && ((!!c.resolvedBy && c.resolvedBy !== 'phone') || (c.phase !== undefined && c.phase !== 'approve') || deniedByPhone(c));
 
 export function applyResolved(c: PhoneCmd, r: GateResolvedBody): PhoneCmd {
   if (!c.runId || r.runId !== c.runId) return c;
@@ -245,16 +278,16 @@ export function runViewOf(c: PhoneCmd): RunView | null {
     case undefined:
       return { kind: 'running', step: 'prepare', startedAt, pcApproval: true };
     case 'done':
-      if (!c.result) return { kind: 'verify', startedAt };
+      if (!c.result && !c.cert) return { kind: 'verify', startedAt };
       return {
         kind: 'done',
         startedAt,
         result: {
-          approvalNo: c.result.approvalNo,
+          approvalNo: c.result?.approvalNo ?? '',
           counterpart: c.cpName,
-          total: c.result.total,
+          total: c.result?.total ?? 0,
           email: null,
-          ...(c.result.emailSent === undefined ? {} : { emailSent: c.result.emailSent }),
+          ...(c.result?.emailSent === undefined ? {} : { emailSent: c.result.emailSent }),
           issuedAt: c.at ?? Date.now(),
           doc: { name: `${c.amend ? '수정세금계산서' : '세금계산서'}_${c.cpName.replace(/\s+/g, '')}_${c.req.day.replace(/-/g, '')}.pdf`, issuedOn: c.req.day, uri: '' },
         },
@@ -263,7 +296,7 @@ export function runViewOf(c: PhoneCmd): RunView | null {
       return { kind: 'stopped', step: 'prepare', reason: c.code === 'app_old' ? 'appOld' : 'pcStopped', startedAt };
     case 'approve':
       if (c.answer?.sentAt && c.answer.decision === 'approve') return { kind: 'running', step: 'issue', startedAt };
-      return { kind: 'running', step: 'approve', startedAt, pcApproval: !c.gate && !c.answer };
+      return { kind: 'running', step: 'approve', startedAt, pcApproval: !c.gate && !c.answer && !c.cert };
     default:
       return { kind: 'running', step: c.phase, startedAt, pcApproval: true };
   }
@@ -294,8 +327,9 @@ export function askSimple(c: PhoneCmd, value: string, app?: string): PhoneCmd {
 }
 
 export function jobOf(c: PhoneCmd): Job {
-  const title = shown(c.title) ?? joinShown([c.cpName, '세금계산서'], ' ');
-  const base = { id: `cmd-${c.cmdId}`, title, amount: c.total, createdAt: c.createdAt, pcOnly: true };
+  const named = shown(c.title) ?? joinShown([c.cpName, '세금계산서'], ' ');
+  const title = c.cert && c.phase === 'done' ? `${named} 발급 완료` : named;
+  const base = { id: `cmd-${c.cmdId}`, title, amount: c.cert ? null : c.total, createdAt: c.createdAt, pcOnly: true, ...(c.cert ? { cert: c.cert.rows } : {}) };
   if (needsRedate(c)) return { ...base, state: 'phoneWaiting', wait: 'newDay', waitDay: c.req.day };
   if (busyWaiting(c)) return { ...base, state: 'phoneWaiting', wait: 'pcBusy' };
   const run = runViewOf(c);

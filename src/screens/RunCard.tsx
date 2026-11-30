@@ -36,13 +36,14 @@ export function useNow(fixed?: number, on = true): number {
 }
 
 /** 대화와 진행 화면의 발급 카드. 겉모양은 공용 Card(src/ui/card.tsx)이고, 상태는 제목 앞 아이콘으로만 나눈다. */
-export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onApprove }: {
+export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onApprove, onDocs }: {
   job: Job;
   now?: number;
   compact?: boolean;
   onOpen?: () => void;
   onAction?: (a: RunAction) => void;
   onApprove?: () => void;
+  onDocs?: () => void;
 }) {
   const r = job.run;
   const ticking = !!r && (r.kind === 'running' || r.kind === 'myTurn' || r.kind === 'inDoubt');
@@ -54,7 +55,13 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
   const tone = approving ? 'wait' : chip.tone === 'attention' ? 'attention' : 'quiet';
   return (
     <Card kind={kind} tone={tone} title={job.title} testID={`run-${job.id}`}>
-      {r.kind === 'done' ? (
+      {r.kind === 'done' && job.cert ? (
+        <Kv>
+          {job.cert.map((x) => (
+            <KvRow key={x.label} label={x.label} value={x.value} />
+          ))}
+        </Kv>
+      ) : r.kind === 'done' ? (
         <ResultRows result={r.result} full={!compact} />
       ) : approving ? (
         <CardApprove job={job} gate={job.gate!} onDetail={onApprove!} now={fixedNow} />
@@ -83,7 +90,15 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
           <UnlockInline job={job} />
         </>
       )}
-      {compact && (!job.pcOnly || pcTurn(r) || r.kind === 'done') && <CardActions r={r} now={now} onAction={onAction} onOpen={onOpen} />}
+      {r.kind === 'done' && job.cert ? (
+        onDocs && (
+          <Actions>
+            <Button label="PDF 보기" onPress={onDocs} testID="cert-pdf" />
+          </Actions>
+        )
+      ) : (
+        compact && (!job.pcOnly || pcTurn(r) || r.kind === 'done') && <CardActions r={r} now={now} onAction={onAction} onOpen={onOpen} />
+      )}
     </Card>
   );
 }
