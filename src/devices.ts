@@ -1,4 +1,4 @@
-import { MAX_DESKTOPS, MAX_MOBILES, type HttpJson } from '../vendor/sax-remote/src/index.ts';
+import type { HttpJson } from '../vendor/sax-remote/src/index.ts';
 
 export type DeviceRole = 'desktop' | 'mobile';
 export type DeviceState = 'pending' | 'active' | 'suspended';
@@ -49,10 +49,6 @@ export interface DeviceRow {
 interface DevicesView {
   pcs: DeviceRow[];
   phones: DeviceRow[];
-  pcCount: string;
-  phoneCount: string;
-  pcFull: boolean;
-  phoneFull: boolean;
 }
 
 const DAY = 86_400_000;
@@ -65,9 +61,9 @@ const platformName = (role: DeviceRole, platform: string): string => {
 function subOf(d: AccountDevice, o: { self: boolean; paired: boolean; now: number }): string {
   if (d.state === 'pending') return '연결하는 중';
   if (d.state === 'suspended') {
-    if (d.deleteAfter === null) return '정지됨';
+    if (d.deleteAfter === null) return '쓸 수 없게 막아 뒀어요';
     const days = Math.ceil((d.deleteAfter - o.now) / DAY);
-    return days <= 0 ? '정지됨, 곧 끊겨요' : `정지됨, ${days}일 뒤 끊겨요`;
+    return days <= 0 ? '곧 목록에서 빠져요' : `연결을 끊었어요. ${days}일 뒤 목록에서 빠져요`;
   }
   if (o.self) return '지금 쓰는 폰';
   return o.paired ? '쓰는 중, 이 폰과 연결됨' : '쓰는 중';
@@ -96,17 +92,14 @@ export function devicesView(devices: readonly AccountDevice[], o: { selfId: stri
   const phones = devices.filter((d) => d.role === 'mobile').sort(order);
   return {
     pcs: pcs.map(row), phones: phones.map(row),
-    pcCount: `${pcs.length}대, 최대 ${MAX_DESKTOPS}대`, phoneCount: `${phones.length}대, 최대 ${MAX_MOBILES}대`,
-    pcFull: pcs.length >= MAX_DESKTOPS, phoneFull: phones.length >= MAX_MOBILES,
   };
 }
 
 export function stopConfirm(row: Pick<DeviceRow, 'label' | 'role'>): { title: string; body: string; action: string } {
-  const what = row.role === 'desktop' ? 'PC' : '폰';
   return {
-    title: `${row.label} 정지`,
-    body: `이 ${what}는 바로 계정을 쓸 수 없게 되고 7일 뒤 연결이 끊겨요.`,
-    action: '정지',
+    title: `${row.label} 연결을 끊을까요?`,
+    body: row.role === 'desktop' ? '그 PC는 바로 계정을 쓸 수 없고 7일 뒤 목록에서 빠져요.' : '그 폰은 바로 계정을 쓸 수 없고 7일 뒤 목록에서 빠져요.',
+    action: '연결 끊기',
   };
 }
 
@@ -167,13 +160,13 @@ export const isStopped = (code: string): boolean => code === 'account.device_sus
 export function devicesErrorText(code: string): string {
   switch (code) {
     case 'account.last_desktop':
-      return '계정에 남은 마지막 PC는 정지할 수 없어요. 다른 PC를 먼저 연결한 뒤 정지해 주세요.';
+      return '계정에 남은 마지막 PC는 연결을 끊을 수 없어요.';
     case 'account.device_not_found':
       return '이미 끊긴 기기예요. 목록을 다시 불러올게요.';
     case 'policy.rate_limited':
-      return '오늘은 더 정지할 수 없어요. 내일 다시 해 주세요.';
+      return '오늘은 더 끊을 수 없어요. 내일 다시 해 주세요.';
     case 'account.device_suspended':
-      return '이 폰은 다른 기기에서 정지했거나 연결을 끊었어요. 다시 쓰려면 PC와 다시 연결해 주세요.';
+      return '다른 기기에서 이 폰 연결을 끊었어요. 다시 쓰려면 PC와 다시 연결해 주세요.';
     case 'devices.unreachable':
       return '인터넷에 연결되지 않았어요. 와이파이나 데이터를 켜고 다시 해 주세요.';
     default:

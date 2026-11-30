@@ -8,8 +8,6 @@ import { space } from '../theme';
 import { Button, Empty, Group, Notice, Pill, Row, Screen, StatusDot } from '../ui/kit';
 import { confirmLeaveThisPhone } from './leavePhone';
 
-const FULL_NOTE = '3대까지 연결할 수 있어요. 새 기기를 연결하려면 하나를 끊어 주세요.';
-const LAST_PC = '계정에 남은 마지막 PC는 정지할 수 없어요. 다른 PC를 먼저 연결한 뒤 정지해 주세요.';
 
 type DevicesLoad = { kind: 'loading' } | { kind: 'ready'; devices: AccountDevice[] } | { kind: 'error'; code: string };
 
@@ -46,7 +44,7 @@ export function DevicesScreen({ onDone, onReset, onPair, preview }: { onDone: ()
 
   const press = (row: DeviceRow) => {
     if (row.stopBlocked === 'last_pc') {
-      Alert.alert(stopConfirm(row).title, LAST_PC);
+      Alert.alert(stopConfirm(row).title, devicesErrorText('account.last_desktop'));
       return;
     }
     if (!row.canStop || !client) return;
@@ -70,7 +68,7 @@ export function DevicesScreen({ onDone, onReset, onPair, preview }: { onDone: ()
 
   const thisPhone = leave && (
     <Group title="이 폰">
-      <Row label="이 폰 연결 해제" chevron={false} onPress={leave} testID="devices-leave" />
+      <Row label="이 폰 연결 끊기" chevron={false} onPress={leave} testID="devices-leave" />
     </Group>
   );
 
@@ -82,7 +80,7 @@ export function DevicesScreen({ onDone, onReset, onPair, preview }: { onDone: ()
   } else if (load.kind === 'error' && isStopped(load.code)) {
     body = (
       <>
-        <Notice testID="devices-stopped" sub="다시 쓰려면 이 폰 연결을 해제하고 PC와 다시 연결해 주세요.">
+        <Notice testID="devices-stopped" sub="다시 쓰려면 이 폰 연결을 끊고 PC와 다시 연결해 주세요.">
           {devicesErrorText(load.code)}
         </Notice>
         {thisPhone}
@@ -106,15 +104,15 @@ export function DevicesScreen({ onDone, onReset, onPair, preview }: { onDone: ()
         subInk={r.attention ? 'attention' : undefined}
         chevron={false}
         onPress={r.canStop || r.stopBlocked === 'last_pc' ? () => press(r) : undefined}
-        accessory={r.canStop ? <Pill label="정지" onPress={() => press(r)} /> : r.stopBlocked === 'last_pc' ? <Pill quiet label="정지" onPress={() => press(r)} /> : undefined}
+        accessory={r.canStop ? <Pill label="연결 끊기" onPress={() => press(r)} /> : r.stopBlocked === 'last_pc' ? <Pill quiet label="연결 끊기" onPress={() => press(r)} /> : undefined}
       />
     );
     body = (
       <>
-        <Group title={`PC ${v.pcCount}`} note={v.pcFull ? FULL_NOTE : undefined} testID="devices-pcs">
+        <Group title={`PC ${v.pcs.length}`} testID="devices-pcs">
           {v.pcs.map(line)}
         </Group>
-        <Group title={`폰 ${v.phoneCount}`} note={v.phoneFull ? FULL_NOTE : undefined} testID="devices-phones">
+        <Group title={`폰 ${v.phones.length}`} testID="devices-phones">
           {v.phones.map(line)}
         </Group>
         {thisPhone}
