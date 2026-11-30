@@ -46,10 +46,11 @@ function keepForNextLaunch(r: CrashReport): void {
 async function sendPending(): Promise<void> {
   const list = readJson<CrashReport[]>(PENDING);
   if (!list?.length) return;
-  PENDING.delete();
-  const left: CrashReport[] = [];
-  for (const r of list) if (!(await post(r).catch(() => false))) left.push(r);
+  const sent = new Set<string>();
+  for (const r of list) if (await post(r).catch(() => false)) sent.add(JSON.stringify(r));
+  const left = (readJson<CrashReport[]>(PENDING) ?? []).filter((r) => !sent.has(JSON.stringify(r)));
   if (left.length) PENDING.write(JSON.stringify(left));
+  else if (PENDING.exists) PENDING.delete();
 }
 
 /** 베타 판(TestFlight)에서 잡히지 않은 JS 오류와 거부를 보낸다. 앱을 끝내는 오류는 파일에 남겼다가 다음에 켤 때 보낸다. */
