@@ -9,6 +9,7 @@ declare class SaxNativeModule extends NativeModule<Record<string, never>> {
   protectPath(uri: string): Promise<PathProtection>;
   inspectPath(uri: string): Promise<PathProtection>;
   ocrAvailable(): boolean;
+  appVersion?(): { version: string; build: string };
   recognizeText(uri: string): Promise<string[]>;
   vaultSet?(service: string, account: string, value: string): Promise<void>;
   vaultGet?(service: string, account: string, prompt: string, passcode: boolean): Promise<string | null>;

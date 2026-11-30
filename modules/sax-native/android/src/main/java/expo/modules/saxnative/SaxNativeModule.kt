@@ -37,6 +37,11 @@ class SaxNativeModule : Module() {
       mapOf("excludedFromBackup" to true, "protection" to "app_private")
     }
 
+    Function("appVersion") {
+      val ctx = appContext.reactContext ?: return@Function mapOf("version" to "", "build" to "")
+      val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+      mapOf("version" to (info.versionName ?: ""), "build" to info.longVersionCode.toString())
+    }
     Function("ocrAvailable") { false }
 
     AsyncFunction<List<String>, String>("recognizeText") { _ ->

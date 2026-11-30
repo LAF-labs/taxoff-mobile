@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppState, Linking, Platform, Switch, View } from 'react-native';
 import SaxNative from '../../modules/sax-native/src/SaxNativeModule';
-import { APP_VERSION, PUBLIC_ORIGIN } from '../config';
+import { PUBLIC_ORIGIN } from '../config';
 import { useSession } from '../session';
 import { useBioInfo, type BioInfo } from '../biometry';
 import { chatCopyOf } from '../net/pcCopy';
@@ -38,6 +38,10 @@ export function SettingsScreen({
   const p = usePalette();
   const bio = useBioInfo(bioPreview);
   const ux = useMemo(() => deviceUnlockKey(SaxNative), []);
+  const version = useMemo(() => {
+    const v = SaxNative?.appVersion?.();
+    return v?.version ? `택스오프 ${v.version}${v.build ? ` (${v.build})` : ''}` : null;
+  }, []);
   const ask = useUnlockAsk();
   const [sub, setSub] = useState<'notify' | null>(initialSub);
   const [perm, setPerm] = useState<Permission | null>(permPreview ?? null);
@@ -143,11 +147,17 @@ export function SettingsScreen({
         <Row testID="settings-mail" label="문의하기" sub="contact@laf-co.com" onPress={open(HELP.mail)} />
       </Group>
 
-      <Group title="앱 정보">
-        <Row label="버전" value={APP_VERSION} />
+      <Group title="일반">
         <Row testID="settings-privacy" label="개인정보 처리방침" onPress={open(HELP.privacy)} />
         <Row testID="settings-terms" label="이용약관" onPress={open(HELP.terms)} />
       </Group>
+      {version ? (
+        <View style={{ paddingHorizontal: space.s1, paddingTop: space.s2 }}>
+          <T v="meta" c="ink3" testID="settings-version">
+            {version}
+          </T>
+        </View>
+      ) : null}
     </Screen>
   );
 }
