@@ -5,7 +5,6 @@ import { useQueue } from '../queueStore';
 import { useSession } from '../session';
 import { Actions, Kv, KvRow } from '../ui/card';
 import { Button, T, success } from '../ui/kit';
-import { ConfirmSheet } from '../ui/sheet';
 import { approvalKeyFor } from './ApprovalHost';
 
 const ROWS: ReadonlyArray<{ key: string; label: string; strong?: boolean }> = [
@@ -20,14 +19,13 @@ export function CardApprove({ job, gate, onDetail, now: fixedNow }: { job: Job; 
   const [openedAt] = useState(() => fixedNow ?? Date.now());
   const [now, setNow] = useState(() => fixedNow ?? Date.now());
   const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState(false);
   useEffect(() => {
     if (fixedNow !== undefined) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [fixedNow]);
   const key = useMemo(() => approvalKeyFor(job.id, q.approval.attest), [job.id, q.approval.attest]);
-  const state = sheetState(gate, { now, openedAt: openedAt - 1000, attest: q.approval.attest, iosAllowed: q.approval.iosAllowed, usedToday: q.approval.usedToday, acked: new Set(), inDoubt: job.state === 'verify' });
+  const state = sheetState(gate, { now, openedAt: openedAt - 1000, attest: q.approval.attest, iosAllowed: q.approval.iosAllowed, acked: new Set(), inDoubt: job.state === 'verify' });
   const r = readGate(gate);
   const direct = state.kind === 'open' && !state.needsAck;
 
@@ -62,7 +60,7 @@ export function CardApprove({ job, gate, onDetail, now: fixedNow }: { job: Job; 
             disabled={!state.armed}
             testID="card-approve"
           />
-          <Button kind="secondary" label="거절" onPress={() => setAsking(true)} disabled={busy} testID="card-deny" />
+          <Button kind="secondary" label="거절" onPress={() => void answer('deny')} disabled={busy} testID="card-deny" />
         </Actions>
       ) : (
         <>
@@ -73,19 +71,6 @@ export function CardApprove({ job, gate, onDetail, now: fixedNow }: { job: Job; 
             <Button kind="secondary" label="자세히" onPress={onDetail} testID="card-approve-detail" />
           </Actions>
         </>
-      )}
-      {asking && (
-        <ConfirmSheet
-          title="이 발급을 거절할까요?"
-          body="거절하면 발급하지 않고 이 일을 멈춰요."
-          yes="거절"
-          no="돌아가기"
-          onYes={() => {
-            setAsking(false);
-            void answer('deny');
-          }}
-          onNo={() => setAsking(false)}
-        />
       )}
     </>
   );

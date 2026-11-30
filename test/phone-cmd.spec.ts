@@ -280,8 +280,8 @@ describe('밀린 일: 거절·중지된 폰 발급 명령', () => {
     const verify = jobOf(applyEvent(applyAck(cmd({ sentAt: T0 }), { cmdId: cmd().cmdId, state: 'pc_only', runId: 'run1' }), { runId: 'run1', event: 'phase', at: T0 + 1, phase: 'stopped', code: 'in_doubt' }));
     assert.equal(actionFor(verify, 'verify')?.key, 'progress');
   });
-  it('폰 승인 한도처럼 PC 앞에서 해야 하는 일(run 없음)에는 동작이 없다', () => {
-    assert.equal(actionFor({ id: 'j', title: 't', amount: 1, createdAt: T0, state: 'needPc', reason: 'dailyLimit' }, 'needPc'), null);
+  it('PC 앞에서 해야 하는 일(run 없음)에는 동작이 없다', () => {
+    assert.equal(actionFor({ id: 'j', title: 't', amount: 1, createdAt: T0, state: 'needPc', reason: 'notApprover' }, 'needPc'), null);
   });
 });
 

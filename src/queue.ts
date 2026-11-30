@@ -15,7 +15,7 @@ export type JobState =
   | 'expired'
   | 'done';
 
-export type NeedPcReason = 'firstCounterparty' | 'dailyLimit' | 'notApprover';
+export type NeedPcReason = 'notApprover';
 
 export interface Job {
   id: string;
