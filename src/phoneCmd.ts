@@ -327,7 +327,8 @@ export function askSimple(c: PhoneCmd, value: string, app?: string): PhoneCmd {
 }
 
 export function jobOf(c: PhoneCmd): Job {
-  const title = shown(c.title) ?? joinShown([c.cpName, '세금계산서'], ' ');
+  const named = shown(c.title) ?? joinShown([c.cpName, '세금계산서'], ' ');
+  const title = c.cert && c.phase === 'done' ? `${named} 발급 완료` : named;
   const base = { id: `cmd-${c.cmdId}`, title, amount: c.cert ? null : c.total, createdAt: c.createdAt, pcOnly: true, ...(c.cert ? { cert: c.cert.rows } : {}) };
   if (needsRedate(c)) return { ...base, state: 'phoneWaiting', wait: 'newDay', waitDay: c.req.day };
   if (busyWaiting(c)) return { ...base, state: 'phoneWaiting', wait: 'pcBusy' };
