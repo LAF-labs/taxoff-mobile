@@ -17,9 +17,6 @@
     "src/screens/MoneyScreen.tsx": 1,
     "src/screens/PairScreen.tsx": 3
   },
-  "gray-note": {
-    "src/screens/DevicesScreen.tsx": 2
-  },
   "overlay-adhoc": {
     "src/screens/BizRegScreen.tsx": 1,
     "src/screens/CaptureScreen.tsx": 1,
