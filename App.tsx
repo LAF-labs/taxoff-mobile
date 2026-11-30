@@ -17,7 +17,7 @@ import { CashScreen } from './src/screens/CashScreen';
 import { ConnectionScreen } from './src/screens/ConnectionScreen';
 import { DevicesScreen } from './src/screens/DevicesScreen';
 import { LockScreen } from './src/screens/LockScreen';
-import { OnboardingScreen } from './src/screens/OnboardingScreen';
+import { ONBOARDING_LAST, OnboardingScreen } from './src/screens/OnboardingScreen';
 import { MainScreen, type MainRoute, type Tab } from './src/screens/MainScreen';
 import { PairScreen } from './src/screens/PairScreen';
 import { QueueScreen } from './src/screens/QueueScreen';
@@ -116,7 +116,7 @@ export default function App() {
   if (bootErr) body = <View style={st.center}><T c="attention">보호된 저장 공간을 열 수 없어요. 앱을 다시 설치해 주세요.</T></View>;
   else if (!boot) body = <View style={[st.fill, { backgroundColor: p.canvas }]} />;
   else if (review)
-    body = <OnboardingScreen start={2} onDone={() => setReview(false)} />;
+    body = <OnboardingScreen start={ONBOARDING_LAST} onDone={() => setReview(false)} />;
   else if (!unlocked && !boot.hasDevice && !boot.onboarded)
     body = (
       <OnboardingScreen

@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { MobilePairing, b64, fromB64, softNoiseStatic, type MobilePairFailure, type MobilePairResult } from '@sax/remote';
 import { BRAND, DEV_LOCAL, accountKeys, relayAllowlist } from '../config';
 import { deviceModel } from '../deviceModel';
@@ -9,9 +9,10 @@ import { devFetchQr } from '../net/account';
 import { identityLines } from '../pairing/identity';
 import { leavePc, relayFor } from '../net/pc';
 import { useSession } from '../session';
-import { radius, space, usePalette, useReducedMotion } from '../theme';
+import { radius, space, usePalette } from '../theme';
 import { Button, Group, Notice, Screen, StatusDot, T, success } from '../ui/kit';
-import { STEP_PAIR } from '../ui/StepDots';
+import { STEP_PAIR } from '../ui/onboard';
+import { LinkedArt, PairArt } from '../ui/onboardArt';
 import { Sheet } from '../ui/sheet';
 import { OnboardingStep, StepHint } from './OnboardingScreen';
 
@@ -162,25 +163,14 @@ export function PairScreen({ onDone, onboarding, previewPhase }: { onDone: () =>
     void s.sync();
   }
 
-  const camera = perm?.granted ? (
-    <View style={[st.scanner, { backgroundColor: p.camera }]}>
-      <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={(e) => void onQr(e.data)} />
-      <View pointerEvents="none" style={st.reticle}>
-        {(['tl', 'tr', 'bl', 'br'] as const).map((c) => (
-          <View key={c} style={[st.corner, st[c], { borderColor: p.onCamera }]} />
-        ))}
-      </View>
-    </View>
-  ) : null;
-
   if (phase === 'scan' && onboarding) {
     return (
       <OnboardingStep
         testID="pair-scan"
         step={STEP_PAIR}
         onBack={onboarding.onBack}
-        title="마지막으로, PC와 연결해요"
-        body={`PC의 ${BRAND} 앱에서 설정 → 기기 연결 → [폰 연결]을 누르면 QR이 떠요. 그 QR을 여기에 비춰 주세요.`}
+        title={'마지막으로\nPC와 연결해요'}
+        body={`PC ${BRAND}에 뜬 QR을 비춰 주세요`}
         action={
           perm?.granted ? (
             DEV_LOCAL ? (
@@ -192,20 +182,7 @@ export function PairScreen({ onDone, onboarding, previewPhase }: { onDone: () =>
             <Button testID="pair-camera" label="카메라 켜기" onPress={() => void requestPerm()} />
           )
         }
-        art={
-          camera ?? (
-            <View style={[st.scanner, st.center, { backgroundColor: p.canvas, borderColor: p.line, borderWidth: StyleSheet.hairlineWidth, gap: space.s3, padding: space.s6 }]}>
-              <View style={st.reticleIdle}>
-                {(['tl', 'tr', 'bl', 'br'] as const).map((c) => (
-                  <View key={c} style={[st.corner, st[c], { borderColor: p.ink3 }]} />
-                ))}
-              </View>
-              <T v="sub" c="ink2" center>
-                QR을 찍으려면 카메라가 필요해요.{'\n'}찍은 화면은 저장하지 않아요.
-              </T>
-            </View>
-          )
-        }
+        art={<PairArt active camera={perm?.granted ? <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={(e) => void onQr(e.data)} /> : undefined} />}
       />
     );
   }
@@ -438,41 +415,15 @@ function RelinkDone({ onDone }: { onDone: () => void }) {
 
 
 function PairedScene({ onStart, pcName }: { onStart: () => void; pcName: string | null }) {
-  const p = usePalette();
-  const reduce = useReducedMotion();
-  const pop = useRef(new Animated.Value(reduce ? 1 : 0)).current;
-  const ring = useRef(new Animated.Value(reduce ? 1 : 0)).current;
-  const text = useRef(new Animated.Value(reduce ? 1 : 0)).current;
-  useEffect(() => {
-    if (reduce) return;
-    success();
-    const a = Animated.parallel([
-      Animated.spring(pop, { toValue: 1, damping: 11, stiffness: 160, useNativeDriver: true }),
-      Animated.timing(ring, { toValue: 1, duration: 900, delay: 120, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-      Animated.timing(text, { toValue: 1, duration: 420, delay: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-    ]);
-    a.start();
-    return () => a.stop();
-  }, [pop, ring, text, reduce]);
+  useEffect(() => success(), []);
   return (
-    <Screen scroll={false} testID="pair-done" footer={<Button testID="pair-start" label="시작하기" onPress={onStart} />}>
-      <View style={st.doneWrap}>
-        <View style={st.doneMark}>
-          <Animated.View style={[st.doneRing, { borderColor: p.accent, opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.9] }) }] }]} />
-          <Animated.View style={[st.doneDisc, { backgroundColor: p.accentSoft, opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }, { rotate: pop.interpolate({ inputRange: [0, 1], outputRange: ['-45deg', '0deg'] }) }] }]}>
-            <View style={[st.doneCheck, { borderColor: p.accent }]} />
-          </Animated.View>
-        </View>
-        <Animated.View style={{ gap: space.s2, alignItems: 'center', opacity: text, transform: [{ translateY: text.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
-          <T v="title" role="header" center>
-            연결됐어요
-          </T>
-          <T v="sub" c="ink2" center>
-            {pcName ? `${pcName}와 이 폰이 이어졌어요. ` : ''}이제 폰에서 세금계산서를 확인하고 승인하고, 증빙을 찍어 보낼 수 있어요.
-          </T>
-        </Animated.View>
-      </View>
-    </Screen>
+    <OnboardingStep
+      testID="pair-done"
+      title="연결됐어요"
+      body="이제 폰에서 승인하고 서류를 받아요"
+      action={<Button testID="pair-start" label="시작하기" onPress={onStart} />}
+      art={<LinkedArt active pcName={pcName ?? 'PC'} />}
+    />
   );
 }
 
@@ -481,7 +432,6 @@ const st = StyleSheet.create({
   scanner: { width: '100%', aspectRatio: 1, borderRadius: radius.xl, overflow: 'hidden' },
   scannerFill: { flex: 1, aspectRatio: undefined, borderRadius: radius.lg },
   center: { alignItems: 'center', justifyContent: 'center' },
-  reticleIdle: { width: 96, height: 96, marginBottom: space.s2 },
   reticle: { position: 'absolute', top: '18%', left: '18%', right: '18%', bottom: '18%' },
   corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: '#fff' },
   tl: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 10 },
@@ -490,9 +440,4 @@ const st = StyleSheet.create({
   br: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 10 },
   sasBox: { alignItems: 'center', paddingVertical: space.s7, borderRadius: radius.lg },
   kv: { paddingHorizontal: space.s4, paddingVertical: space.s3, gap: 2 },
-  doneWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.s6, paddingHorizontal: space.s3, paddingBottom: space.s7 },
-  doneMark: { width: 96, height: 96, alignItems: 'center', justifyContent: 'center' },
-  doneRing: { position: 'absolute', width: 96, height: 96, borderRadius: 48, borderWidth: 2 },
-  doneDisc: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
-  doneCheck: { width: 34, height: 18, borderLeftWidth: 5, borderBottomWidth: 5, transform: [{ rotate: '-45deg' }], marginTop: -8 },
 });
