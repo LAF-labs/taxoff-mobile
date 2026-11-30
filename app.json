@@ -16,7 +16,7 @@
       "supportsTablet": false,
       "buildNumber": "1",
       "config": {
-        "usesNonExemptEncryption": true
+        "usesNonExemptEncryption": false
       },
       "entitlements": {
         "com.apple.developer.default-data-protection": "NSFileProtectionComplete"
