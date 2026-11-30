@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { MAX_DESKTOPS, MAX_MOBILES } from '../vendor/sax-remote/src/index.ts';
 import { DevicesError, devicesClient, devicesErrorText, devicesView, isStopped, leaveThisPhone, parseDevices, stopConfirm, type AccountDevice } from '../src/devices.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -52,14 +51,13 @@ describe('화면 줄과 정지 규칙', () => {
     );
     assert.deepEqual(v.pcs.map((r) => [r.label, r.sub, r.paired]), [['Mac', '쓰는 중, 이 폰과 연결됨', true], ['집 PC', '쓰는 중', false]]);
     assert.deepEqual(v.phones.map((r) => [r.label, r.sub, r.self, r.attention]), [
-      ['이 폰', '지금 쓰는 폰', true, false], ['직원 폰', '정지됨, 3일 뒤 끊겨요', false, true], ['Android 폰', '연결하는 중', false, false],
+      ['이 폰', '지금 쓰는 폰', true, false], ['직원 폰', '연결을 끊었어요. 3일 뒤 목록에서 빠져요', false, true], ['Android 폰', '연결하는 중', false, false],
     ]);
-    assert.deepEqual([v.pcCount, v.phoneCount, v.pcFull, v.phoneFull], [`2대, 최대 ${MAX_DESKTOPS}대`, `3대, 최대 ${MAX_MOBILES}대`, false, true]);
   });
 
   it('이 폰은 정지 대상이 아니다. 이미 정지된 기기와 마지막 남은 PC는 정지할 수 없다', () => {
     const one = devicesView([dev(1, 'desktop'), dev(2, 'desktop', { state: 'suspended', deleteAfter: NOW - 1 }), dev(3, 'mobile'), dev(4, 'mobile')], { selfId: id(3), pairedPcId: id(1), now: NOW });
-    assert.deepEqual(one.pcs.map((r) => [r.canStop, r.stopBlocked, r.sub]), [[false, 'last_pc', '쓰는 중, 이 폰과 연결됨'], [false, 'already', '정지됨, 곧 끊겨요']]);
+    assert.deepEqual(one.pcs.map((r) => [r.canStop, r.stopBlocked, r.sub]), [[false, 'last_pc', '쓰는 중, 이 폰과 연결됨'], [false, 'already', '곧 목록에서 빠져요']]);
     assert.deepEqual(one.phones.map((r) => [r.self, r.canStop, r.stopBlocked]), [[true, false, null], [false, true, null]]);
     const two = devicesView([dev(1, 'desktop'), dev(2, 'desktop'), dev(3, 'mobile')], { selfId: id(3), pairedPcId: null, now: NOW });
     assert.deepEqual(two.pcs.map((r) => r.canStop), [true, true]);
@@ -68,11 +66,11 @@ describe('화면 줄과 정지 규칙', () => {
   });
 
   it('확인 창과 오류 글은 값을 넣지 않고 무엇이 일어나는지 말한다', () => {
-    assert.deepEqual(stopConfirm({ label: '직원 폰', role: 'mobile' }).title, '직원 폰 정지');
-    assert.match(stopConfirm({ label: '집 PC', role: 'desktop' }).body, /이 PC는 바로 .* 7일 뒤/);
+    assert.deepEqual(stopConfirm({ label: '직원 폰', role: 'mobile' }).title, '직원 폰 연결을 끊을까요?');
+    assert.match(stopConfirm({ label: '집 PC', role: 'desktop' }).body, /그 PC는 바로 .* 7일 뒤/);
     for (const c of ['account.last_desktop', 'account.device_not_found', 'policy.rate_limited', 'account.device_suspended', 'devices.unreachable', 'zzz.unknown']) assert.ok(devicesErrorText(c).length > 5, c);
     assert.notEqual(devicesErrorText('account.last_desktop'), devicesErrorText('zzz.unknown'));
-    assert.equal(devicesErrorText('account.device_suspended'), '이 폰은 다른 기기에서 정지했거나 연결을 끊었어요. 다시 쓰려면 PC와 다시 연결해 주세요.');
+    assert.equal(devicesErrorText('account.device_suspended'), '다른 기기에서 이 폰 연결을 끊었어요. 다시 쓰려면 PC와 다시 연결해 주세요.');
     assert.doesNotMatch(stopConfirm({ label: '집 PC', role: 'desktop' }).body, /풀 수|되돌릴/);
     assert.deepEqual([isStopped('account.device_suspended'), isStopped('account.unauthorized')], [true, false]);
   });

@@ -182,7 +182,7 @@ export function DocsScreen({ preview, onAsk }: { preview?: DocsPreview; onAsk: (
       {soon && (
         <Card kind="check" tone="attention" title={`${shownName(soon.name)}${josaGa(shownName(soon.name))} ${soonLeft === 0 ? '오늘' : `${soonLeft}일 뒤`} 끝나요`} testID="docs-soon">
           <Actions>
-            <Button label="다시 떼기" onPress={() => onAsk(`${shownName(soon.name)} 떼 줘`)} testID="docs-soon-again" />
+            <Button label="다시 발급" onPress={() => onAsk(`${shownName(soon.name)} 발급해 줘`)} testID="docs-soon-again" />
           </Actions>
         </Card>
       )}
