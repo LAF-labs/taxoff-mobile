@@ -1,4 +1,4 @@
-import { amendCardOriginal, amendCardPlan, certDocByCode, certPickText, CERT_PICK_KEYS, CERT_PICK_LABEL, type AmendCard, type PhoneCertDraft } from '@sax/chat-core';
+import { amendCardOriginal, amendCardPlan, certDocByCode, PORTAL_NAME, certPickText, CERT_PICK_KEYS, CERT_PICK_LABEL, type AmendCard, type PhoneCertDraft } from '@sax/chat-core';
 import { ulid } from '@sax/remote';
 import { chatCopyOf } from './net/pcCopy';
 import { entrustNote } from './net/pcWhy';
@@ -76,7 +76,7 @@ export function useEntrustCert(): (cert: PhoneCertDraft) => Promise<boolean> {
   return async (cert) => {
     const def = certDocByCode(cert.code);
     if (!def) return false;
-    const rows = CERT_PICK_KEYS.filter((k) => cert.inputs[k] !== undefined).map((k) => ({ label: CERT_PICK_LABEL[k], value: certPickText(k, cert.inputs[k]!) }));
+    const rows = [...(def.portal === 'hometax' ? [] : [{ label: '발급처', value: PORTAL_NAME[def.portal] }]), ...CERT_PICK_KEYS.filter((k) => cert.inputs[k] !== undefined).map((k) => ({ label: CERT_PICK_LABEL[k], value: certPickText(k, cert.inputs[k]!) }))];
     const cmd: PhoneCmd = {
       cmdId: ulid(),
       req: issueRequest({ target: { counterpartyRef: def.code }, supply: 0, item: def.label }),

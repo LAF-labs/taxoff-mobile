@@ -1,7 +1,8 @@
 import { amendCmd, certCmd, checkIssueRequest, issueCmd, type CmdAckBody, type CmdAckState, type CmdRejectReason, type CmdRunBody, type GateRequestBody, type GateResolvedBody, type GateResolvedBy, type GateResponseBody, type PhoneAmendRequest, type PhoneCertRequest, type PhoneIssueRequest, type RunEventBody, type RunPhase, type RunResult } from '../vendor/sax-remote/src/index.ts';
 import type { PhoneGate } from './approval';
 import { EXPIRE_MS, type Job, type NeedPcReason } from './queue.ts';
-import { PASS_CARRIERS, STEPS, simpleAppOf, type RunView, type Step } from './run.ts';
+import { certDocByCode, type CertPortal } from '../vendor/sax-chat-core/src/cert-docs.ts';
+import { PASS_CARRIERS, STEPS, STOP_BY_CODE, simpleAppOf, type RunView, type Step } from './run.ts';
 import { joinShown, shown } from './ui/text.ts';
 
 export interface PhoneCmd {
@@ -150,7 +151,7 @@ export function applyEvent(c: PhoneCmd, e: RunEventBody): PhoneCmd {
     next.simpleOutSentAt = undefined;
   }
   next.simpleFailed = e.code === 'login.simple_failed' ? true : e.code?.startsWith('login.simple_sent') ? false : next.simpleFailed;
-  if (e.code === 'login.simple_failed') next.code = 'login.simple_auth';
+  if (e.code === 'login.simple_failed') next.code = portalOf(next) === 'gov24' ? 'login.simple_ask' : 'login.simple_auth';
   const sent = /^login\.simple_sent\.([a-z]{2,10})$/.exec(e.code ?? '');
   if (sent) next.simpleApp = sent[1];
   if (!next.turn) next.simpleReq = undefined;
@@ -259,6 +260,8 @@ export const REJECT_LINE: Record<CmdRejectReason | 'pc_old', string> = {
   pc_old: 'PC 앱이 오래된 버전이라 폰에서 맡길 수 없어요.',
 };
 
+export const portalOf = (c: Pick<PhoneCmd, 'cert'>): CertPortal => (c.cert && certDocByCode(c.cert.playbookId)?.portal) || 'hometax';
+
 export function runViewOf(c: PhoneCmd): RunView | null {
   const startedAt = c.sentAt ?? c.createdAt;
   if (c.pcOld) return { kind: 'refused', reason: 'pc_old', startedAt };
@@ -267,7 +270,7 @@ export function runViewOf(c: PhoneCmd): RunView | null {
   if (c.turn && (c.resumeAt !== undefined || c.simpleOut !== undefined)) return { kind: 'running', step: 'login', startedAt, pcApproval: true };
   if (c.turn && c.code?.startsWith('login.simple_sent')) {
     const a = simpleAppOf(c.simpleApp ?? '');
-    return { kind: 'myTurn', step: 'login', auth: { method: 'simple', app: a?.app ?? '인증 앱', pc: true, ...(c.deadline ? { deadline: c.deadline } : {}) }, startedAt };
+    return { kind: 'myTurn', step: 'login', auth: { method: 'simple', app: a?.app ?? '인증 앱', pc: true, ...(c.deadline ? { deadline: c.deadline } : {}), ...(portalOf(c) === 'gov24' ? { simpleOnly: true as const } : {}) }, startedAt };
   }
   if (c.turn && c.phase && c.phase !== 'done' && c.phase !== 'stopped') {
     const step = (STEPS as readonly string[]).includes(c.phase) ? (c.phase as Step) : 'login';
@@ -293,7 +296,7 @@ export function runViewOf(c: PhoneCmd): RunView | null {
         },
       };
     case 'stopped':
-      return { kind: 'stopped', step: 'prepare', reason: c.code === 'app_old' ? 'appOld' : 'pcStopped', startedAt };
+      return { kind: 'stopped', step: 'prepare', reason: (c.code && STOP_BY_CODE[c.code]) || 'pcStopped', startedAt };
     case 'approve':
       if (c.answer?.sentAt && c.answer.decision === 'approve') return { kind: 'running', step: 'issue', startedAt };
       return { kind: 'running', step: 'approve', startedAt, pcApproval: !c.gate && !c.answer && !c.cert };
@@ -329,7 +332,7 @@ export function askSimple(c: PhoneCmd, value: string, app?: string): PhoneCmd {
 export function jobOf(c: PhoneCmd): Job {
   const named = shown(c.title) ?? joinShown([c.cpName, '세금계산서'], ' ');
   const title = c.cert && c.phase === 'done' ? `${named} 발급 완료` : named;
-  const base = { id: `cmd-${c.cmdId}`, title, amount: c.cert ? null : c.total, createdAt: c.createdAt, pcOnly: true, ...(c.cert ? { cert: c.cert.rows } : {}) };
+  const base = { id: `cmd-${c.cmdId}`, title, amount: c.cert ? null : c.total, createdAt: c.createdAt, pcOnly: true, ...(c.cert ? { cert: c.cert.rows, portal: portalOf(c) } : {}) };
   if (needsRedate(c)) return { ...base, state: 'phoneWaiting', wait: 'newDay', waitDay: c.req.day };
   if (busyWaiting(c)) return { ...base, state: 'phoneWaiting', wait: 'pcBusy' };
   const run = runViewOf(c);
