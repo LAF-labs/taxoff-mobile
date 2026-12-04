@@ -146,7 +146,7 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
         pcCopy: d.pair?.desktopDeviceId === r.desktopDeviceId ? d.pcCopy : undefined,
         pair: {
           pairId: r.pairId, desktopStatic: b64(r.desktopStatic), desktopVd: b64(r.desktopVd), desktopDeviceId: r.desktopDeviceId,
-          accountEmail: r.identity.account.email, desktopName: r.identity.desktopName,
+          accountEmail: r.identity.account.email ?? undefined, desktopName: r.identity.desktopName,
           kvPub: b64(r.kvPub), aikPub: b64(r.aikPub), cert: r.cert, certNotAfter: r.certNotAfter, mbxId: r.mbxId, tokRead: r.tokRead,
             tokWrite: r.tokWrite,
           mbxEpoch: r.mbxEpoch, relayHost: r.relayHost, pairedAt: Date.now(),
