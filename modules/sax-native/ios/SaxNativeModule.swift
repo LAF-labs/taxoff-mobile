@@ -198,48 +198,6 @@ public class SaxNativeModule: Module {
       seDelete(tag)
     }
 
-    // ---- 풀기 키(Ux, ADR-061 결정 3): Px와 따로 만드는 Secure Enclave P-256 키. 키 합의(ECDH)에만 쓰고, 쓸 때마다 생체를 확인한다 ----
-    // 접근 제어는 Px와 같다(폰 암호 대체 없음, 생체를 다시 등록하면 키가 죽는다). 풀린 값(Z)은 JS로 올리지 않고 여기서 봉인한다.
-    // 오류 message: ux_unavailable · ux_missing · ux_bad_input · biometry_lockout · ux_failed:<코드>
-
-    AsyncFunction("uxPublic") { (tag: String) -> String? in
-      guard let key = pxKey(tag, nil) else { return nil }
-      return try pxPub(key)
-    }
-
-    AsyncFunction("uxCreate") { (tag: String) -> String in
-      try seCreate(tag, "ux_unavailable")
-    }
-
-    AsyncFunction("uxDelete") { (tag: String) in
-      seDelete(tag)
-    }
-
-    // 생체 확인 → Z = ECDH(Ux, E)의 x좌표(32B) → PC가 준 한 번용 X25519 키(txPub)로 HPKE 봉인(info SAX-unlock-grant-v1, aad는 JS가 계산한 32B).
-    // 돌려주는 것은 봉인문 {enc, ct}뿐이다. 사용자가 취소하면 nil.
-    AsyncFunction("uxGrant") { (tag: String, eB64: String, txPubB64: String, aadB64: String, prompt: String) -> [String: String]? in
-      guard let e = Data(base64Encoded: eB64), e.count == 65, e.first == 0x04,
-            let tx = Data(base64Encoded: txPubB64), tx.count == 32,
-            let aad = Data(base64Encoded: aadB64), aad.count == 32 else { throw VaultException("ux_bad_input") }
-      let pubAttrs: [String: Any] = [kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeyClass as String: kSecAttrKeyClassPublic, kSecAttrKeySizeInBits as String: 256]
-      var err: Unmanaged<CFError>?
-      guard let peer = SecKeyCreateWithData(e as CFData, pubAttrs as CFDictionary, &err) else { throw VaultException("ux_bad_input") }
-      let ctx = LAContext()
-      ctx.localizedReason = prompt
-      ctx.localizedFallbackTitle = ""
-      guard let key = pxKey(tag, ctx) else { throw VaultException("ux_missing") }
-      guard var z = SecKeyCopyKeyExchangeResult(key, .ecdhKeyExchangeStandard, peer, [String: Any]() as CFDictionary, &err) as Data? else {
-        let code = err.map { CFErrorGetCode($0.takeRetainedValue()) } ?? 0
-        if code == -2 || code == -4 || code == -9 || code == -3 || code == Int(errSecUserCanceled) { return nil }
-        if code == -8 { throw VaultException("biometry_lockout") }
-        throw VaultException("ux_failed:\(code)")
-      }
-      defer { z.resetBytes(in: 0..<z.count) }
-      guard z.count == 32 else { throw VaultException("ux_failed:len") }
-      let sealed = try UnlockHpke.seal(pkR: tx, info: Data("SAX-unlock-grant-v1".utf8), aad: aad, pt: z)
-      return ["enc": sealed.enc.base64EncodedString(), "ct": sealed.ct.base64EncodedString()]
-    }
-
     // 문서함(ADR-064): 받은 PDF를 애플 기본 미리보기(QLPreviewController)로 띄운다. 공유와 파일에 저장은 미리보기 도구 막대가 맡는다.
     // 닫히면(완료, 아래로 끌기) 끝난다. 파일 내용과 이름은 로그에 남기지 않는다.
     AsyncFunction("previewFile") { (uri: String, title: String, promise: Promise) in

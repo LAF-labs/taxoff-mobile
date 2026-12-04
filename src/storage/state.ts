@@ -6,12 +6,11 @@ import type { VatPref } from '../prefs';
 import type { CachedPhoneCopy } from '../net/pcCopy';
 import type { PcWhy } from '../net/pcWhy';
 import type { PxState } from '../net/pxLive';
-import type { UxState } from '../net/unlockLive';
 import type { NotifyPrefs } from '../notify/events';
 import type { InboxItem } from '../notify/inbox';
 import type { TextSize } from '../theme';
 import { File } from 'expo-file-system';
-import { fromUtf8, utf8, xOpen, xSeal, type DeviceListJson, type SignedCert } from '@sax/remote';
+import { fromUtf8, utf8, xOpen, xSeal } from '@sax/remote';
 import { currentEpoch, inflight, liveKey, sameEpoch } from '../inflight';
 import { ROOT, writeProtected } from './files';
 
@@ -25,15 +24,15 @@ export interface PairState {
   desktopVd: string;
   desktopDeviceId: string;
   kvPub: string;
-  aikPub: string;
-  cert: SignedCert;
-  certNotAfter: number;
   mbxId: string;
   tokRead: string;
   tokWrite: string;
   mbxEpoch: number;
   relayHost: string;
   pairedAt: number;
+  /** PC가 알리고 첫 기기 토큰과 GET /v1/devices로 확인한 계정(ADR-080 결정 4). ADR-080 앞에 연결한 폰은 없다. */
+  accountId?: string;
+  /** ADR-080 앞에 연결한 폰만 갖는다. 새 연결은 이메일을 받지 않는다. */
   accountEmail?: string;
   desktopName?: string | null;
 }
@@ -66,8 +65,6 @@ export interface SimpleId {
 export interface AppData {
   v: 1;
   pair: PairState | null;
-  deviceList: DeviceListJson | null;
-  seenListVersion: number;
   ikTs: number;
   lastSeenPc: number | null;
   cash: CashRecord[];
@@ -82,10 +79,6 @@ export interface AppData {
   vatPref?: VatPref;
   pcLog?: PcWhy[];
   px?: PxState;
-  /** PC 잠금 풀기 키 등록 상태(ADR-061). */
-  ux?: UxState;
-  /** 설정에서 "이 폰으로 PC 열기"를 껐다. */
-  uxOff?: boolean;
   notify?: NotifyPrefs;
   pushHash?: string | null;
   pushAsked?: boolean;
@@ -95,7 +88,7 @@ export interface AppData {
   inboxSeenAt?: number;
 }
 
-export const emptyData = (): AppData => ({ v: 1, pair: null, deviceList: null, seenListVersion: 0, ikTs: 0, lastSeenPc: null, cash: [], recent: [], queueSeq: 0, qbundleSeq: 0 });
+export const emptyData = (): AppData => ({ v: 1, pair: null, ikTs: 0, lastSeenPc: null, cash: [], recent: [], queueSeq: 0, qbundleSeq: 0 });
 
 async function openFile(f: File, fileKey: Uint8Array): Promise<AppData> {
   const box = await f.bytes();
@@ -104,6 +97,10 @@ async function openFile(f: File, fileKey: Uint8Array): Promise<AppData> {
   if (d.pcCopy?.ownerDesktopDeviceId && d.pcCopy.ownerDesktopDeviceId !== d.pair?.desktopDeviceId) delete d.pcCopy;
   // ADR-070: 예전 문서함용 계정 공유 열쇠는 더 이상 받지 않으니 남은 것을 지운다.
   delete (d as { share?: unknown }).share;
+  // ADR-080: AIK 서명 기기 목록과 기기 인증서는 서버 기기 목록으로 바뀌었다.
+  delete (d as { deviceList?: unknown }).deviceList;
+  delete (d as { seenListVersion?: unknown }).seenListVersion;
+  if (d.pair) for (const k of ['aikPub', 'cert', 'certNotAfter']) delete (d.pair as unknown as Record<string, unknown>)[k];
   return { ...emptyData(), ...d };
 }
 

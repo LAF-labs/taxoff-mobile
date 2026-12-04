@@ -3,7 +3,7 @@ import {
   CAP, DeviceTokenCache, MobilePairing, RECEIPT_CHUNK, VM_PURPOSES, deviceAuthHeaders, ed25519Keygen, enqueueCash, flushOutbox, fromB64, makeCashEntry,
   makeReceiptOffer, monotonicClock, openMobileSession, queueOutbox, relayQueue, requestDeviceToken, softNoiseStatic, softSigner, uuid4, verifyQBundle,
   wsRelayClient, x25519Keygen,
-  type HttpJson, type OutboxItem, type OutboxStore, type SignedCert, type WebSocketLike,
+  type HttpJson, type OutboxItem, type OutboxStore, type WebSocketLike,
 } from '../vendor/sax-remote/src/index.ts';
 
 import { parsePaperInvoice } from '../src/capture/invoice.ts';
@@ -30,9 +30,10 @@ const vm = ed25519Keygen();
 const km = x25519Keygen();
 const noise = softNoiseStatic(s.secretKey);
 const vmSigner = softSigner(vm.secretKey, VM_PURPOSES);
+const phoneId = uuid4();
 const mp = new MobilePairing({
-  keys: { noise, vmPub: vm.publicKey, kmPub: km.publicKey, deviceId: uuid4(), name: 'smoke', platform: 'ios' },
-  relayAllowlist: [HOST], pairOkTimeoutMs: 15_000, accountKeys: [fromB64('3uABVr6gwZIYy5ir9UMb2ohr2fxONenkzT9XtRRIBCY=')],
+  keys: { noise, vmPub: vm.publicKey, kmPub: km.publicKey, deviceId: phoneId, name: 'smoke', platform: 'ios' },
+  relayAllowlist: [HOST], pairOkTimeoutMs: 15_000,
 });
 if (!mp.scan(qr)) throw new Error(`scan failed: ${mp.failure}`);
 const link = await client.joinRoom(mp.roomId, 'mobile');
@@ -61,8 +62,7 @@ const offer = makeReceiptOffer(jpeg, { capturedAt: Date.now(), ocrEngine: 'ios_v
 await store.put({ kind: 'receipt', msgId: offer.msgId, offer, createdAt: Date.now(), attempts: 0 }, jpeg);
 await enqueueCash(store, makeCashEntry('2026-11-05', 1234));
 
-const myCert: SignedCert = r.cert;
-tokens = new DeviceTokenCache(() => requestDeviceToken(fetchJson, base, myCert, vmSigner));
+tokens = new DeviceTokenCache(() => requestDeviceToken(fetchJson, base, phoneId, vmSigner));
 
 if (process.argv.includes('--queue')) {
   const rq = relayQueue({
@@ -91,7 +91,7 @@ if (process.argv.includes('--queue')) {
 const mbx = await client.joinMailbox(fromB64(r.mbxId), { read: fromB64(r.tokRead), write: fromB64(r.tokWrite) }, 'mobile');
 const sess = await openMobileSession(mbx, {
   pairId: r.pairId, noise, desktopStatic: r.desktopStatic, nextTimestamp: monotonicClock(0),
-  hello: { appVersion: 'smoke', deviceListVersion: r.deviceList.listVersion, capabilities: [CAP.receipt, CAP.receiptV2, CAP.cash] },
+  hello: { appVersion: 'smoke', capabilities: [CAP.receipt, CAP.receiptV2, CAP.cash] },
 });
 if (!sess) throw new Error('session failed');
 const f = await flushOutbox(sess.channel, store, { pace: async () => {} });

@@ -1,9 +1,8 @@
-import {
-  CTX, athOf, b64url, ed25519Verify, jcs, parseJcs, randomBytes, verifyCert, type SignedCert,
-} from '../vendor/sax-remote/src/index.ts';
+import { CTX, athOf, b64, b64url, ed25519Verify, parseJcs, randomBytes } from '../vendor/sax-remote/src/index.ts';
 
 const TOKEN_MS = 15 * 60_000;
 const IAT_SKEW_S = 60;
+export const DEV_ACCOUNT_ID = '0b3f6a52-7c1d-4e8a-9f20-5d6c7b8a9e01';
 
 interface Issued {
   deviceId: string;
@@ -12,30 +11,52 @@ interface Issued {
   exp: number;
 }
 
+interface DevDevice {
+  deviceId: string;
+  role: 'desktop' | 'mobile';
+  platform: string;
+  name: string;
+  sx: Uint8Array;
+  vx: Uint8Array;
+  registeredAt: number;
+}
+
+/** 개발용 계정 서비스: 서버가 정한 기기 목록과 기기 토큰(ADR-080 결정 4). */
 export class DevAuth {
   #tokens = new Map<string, Issued>();
   #jti = new Set<string>();
-  readonly #aikPub: Uint8Array;
+  #devices = new Map<string, DevDevice>();
   readonly #origin: string;
-  constructor(aikPub: Uint8Array, origin: string) {
-    this.#aikPub = aikPub;
+  constructor(origin: string) {
     this.#origin = origin;
   }
 
+  enroll(d: DevDevice): void {
+    this.#devices.set(d.deviceId, d);
+  }
+
   issue(body: string, dpop: string | undefined, now = Date.now()): { status: number; body: unknown } {
-    let cert: SignedCert;
+    let deviceId: unknown;
     try {
-      cert = (JSON.parse(body) as { cert: SignedCert }).cert;
+      deviceId = (JSON.parse(body) as { deviceId?: unknown }).deviceId;
     } catch {
       return { status: 400, body: { error: 'request.param_rejected' } };
     }
-    const c = verifyCert(cert, this.#aikPub, now);
-    if (!c) return { status: 401, body: { error: 'account.cert_invalid' } };
-    if (!this.#dpop(dpop, 'POST', `${this.#origin}/v1/device-tokens`, jcs(cert), c.Vx, now)) return { status: 401, body: { error: 'account.dpop_invalid' } };
+    const d = typeof deviceId === 'string' ? this.#devices.get(deviceId) : undefined;
+    if (!d) return { status: 401, body: { error: 'account.device_unknown' } };
+    if (!this.#dpop(dpop, 'POST', `${this.#origin}/v1/device-tokens`, d.deviceId, d.vx, now)) return { status: 401, body: { error: 'account.dpop_invalid' } };
     const token = `sxd1.${b64url(randomBytes(24))}`;
     const exp = now + TOKEN_MS;
-    this.#tokens.set(token, { deviceId: c.device_id, role: c.role === 'desktop' ? 'desktop' : 'mobile', vx: c.Vx, exp });
-    return { status: 200, body: { token, expiresAt: exp, scopes: ['relay'] } };
+    this.#tokens.set(token, { deviceId: d.deviceId, role: d.role, vx: d.vx, exp });
+    return { status: 200, body: { token, expiresAt: exp, scopes: ['relay'], accountId: DEV_ACCOUNT_ID } };
+  }
+
+  list(authorization: string | undefined, dpop: string | undefined, htu: string): { status: number; body: unknown } {
+    if (!this.check(authorization, dpop, 'GET', htu)) return { status: 401, body: { error: 'account.unauthorized' } };
+    const devices = [...this.#devices.values()].map((d) => ({
+      deviceId: d.deviceId, role: d.role, platform: d.platform, name: d.name, state: 'active', registeredAt: d.registeredAt, Sx: b64(d.sx), Vx: b64(d.vx), deleteAfter: null, lastSeenAt: null,
+    }));
+    return { status: 200, body: { devices } };
   }
 
   check(authorization: string | undefined, dpop: string | undefined, htm: string, htu: string, now = Date.now()): Issued | null {
