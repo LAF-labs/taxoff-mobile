@@ -16,6 +16,8 @@ const issue = await import('../src/issue.ts');
 const queue = await import('../src/queue.ts');
 const book = await import('../src/book.ts');
 const form = await import('../src/capture/invoice-form.ts');
+const phoneCmd = await import('../src/phoneCmd.ts');
+const text = await import('../src/ui/text.ts');
 
 const digitsOf = (s: string) => s.replace(/\D/g, '');
 
@@ -70,6 +72,23 @@ describe('속성: 폰 입력과 목록', () => {
         const copy = { asOf, counterparties: xs.filter((x) => x.inCopy).map((x) => ({ ref: `cp-${x.n}`, name: `거래처${x.n}`, bizNo: bizNo(x.n) })) } as unknown as Parameters<typeof book.customersOf>[0];
         const list = book.customersOf(copy, cmds);
         for (const x of xs) assert.ok(list.some((c) => digitsOf(c.bizNo) === bizNo(x.n)), `거래처${x.n}`);
+      }),
+    );
+  });
+
+  it('거래처 이름, 제목, 합계가 어떤 빈 값이어도 진행 카드 제목과 금액 글에 null, undefined, NaN이 새지 않는다(55fdabb)', () => {
+    const LEAK = /\b(null|undefined|NaN|Infinity)\b|\[object /;
+    const name = fc.oneof(fc.constant(null), fc.constant(undefined), fc.stringMatching(/^\s*$/), fc.constantFrom('새봄꽃집', '일호유통', ' 동네빵집 '));
+    const total = fc.oneof(fc.constant(null), fc.constant(undefined), fc.double(), fc.integer({ min: -9e12, max: 9e12 }));
+    const phase = fc.constantFrom(undefined, 'login', 'approve', 'stopped', 'done');
+    fc.assert(
+      fc.property(name, name, total, phase, (cpName, title, amount, ph) => {
+        const c = { cmdId: '01JD8Z6Q3B9K2M4N5P7R8S9T0V', req: { v: 1, target: { counterpartyRef: 'cp-1' }, supply: 300_000, item: '꽃', day: '2026-11-26' }, cpName, title, total: amount, createdAt: 1_700_000_000_000, sentAt: 1_700_000_000_100, ack: 'accepted', runId: 'run-1', phase: ph } as unknown as Parameters<typeof phoneCmd.jobOf>[0];
+        const t = phoneCmd.jobOf(c).title;
+        assert.doesNotMatch(t, LEAK, t);
+        assert.ok(t.trim().length > 0);
+        if (text.shown(title) === null && text.shown(cpName) !== null) assert.ok(t.includes(cpName!.trim()), t);
+        assert.doesNotMatch(text.joinShown([cpName, amount, title], ' '), LEAK);
       }),
     );
   });
