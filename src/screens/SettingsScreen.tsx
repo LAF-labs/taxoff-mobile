@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, Linking, Platform, Switch, View } from 'react-native';
+import { AppState, Linking, View } from 'react-native';
 import SaxNative from '../../modules/sax-native/src/SaxNativeModule';
 import { PUBLIC_ORIGIN } from '../config';
 import { useSession } from '../session';
@@ -11,13 +11,11 @@ import { offlineChat } from '../offline/device';
 import { bioName } from '../biometryLabel';
 import { DEFAULT_PREFS, wakeOn } from '../notify/events';
 import { permission, type Permission } from '../notify/local';
-import { space, usePalette, type TextSize } from '../theme';
-import { deviceUnlockKey, unlockDesk } from '../unlock';
-import { Button, Group, Row, Screen, Seg, T, Toast, success, tap } from '../ui/kit';
+import { space, type TextSize } from '../theme';
+import { Group, Row, Screen, Seg, T, Toast, success } from '../ui/kit';
 import { pcLine } from './HomeScreen';
 import { FeedbackSheet } from './FeedbackSheet';
 import { NotifyScreen } from './NotifyScreen';
-import { useUnlockAsk } from './UnlockHost';
 
 const HELP = {
   guide: `${PUBLIC_ORIGIN}/guide/`,
@@ -38,14 +36,11 @@ export function SettingsScreen({
   onDone, onConnection, onPair, onDevices, bioPreview, permPreview, usagePreview, sub: initialSub = null,
 }: { onDone?: () => void; onConnection: () => void; onPair: () => void; onDevices: () => void; bioPreview?: BioInfo; permPreview?: Permission; usagePreview?: { percent: number; resetAt: number }; sub?: 'notify' | null }) {
   const s = useSession();
-  const p = usePalette();
   const bio = useBioInfo(bioPreview);
-  const ux = useMemo(() => deviceUnlockKey(SaxNative), []);
   const version = useMemo(() => {
     const v = SaxNative?.appVersion?.();
     return v?.version ? `택스오프 ${v.version}${v.build ? ` (${v.build})` : ''}` : null;
   }, []);
-  const ask = useUnlockAsk();
   const [sub, setSub] = useState<'notify' | null>(initialSub);
   const [feedback, setFeedback] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -83,11 +78,10 @@ export function SettingsScreen({
             <Row
               testID="settings-pc"
               label={pair.desktopName ?? '내 PC'}
-              value={ask ? '잠겨 있어요' : line.label}
-              valueInk={!ask && line.tone === 'attention' ? 'attention' : 'ink2'}
+              value={line.label}
+              valueInk={line.tone === 'attention' ? 'attention' : 'ink2'}
               onPress={onConnection}
-              chevron={!ask}
-              accessory={ask ? <Button small label="열기" onPress={() => unlockDesk.hide(ask.unlockId, false)} testID="settings-pc-unlock" /> : undefined}
+              chevron
             />
           ) : (
             <Row testID="settings-pair" label="PC와 연결" sub="아직 연결한 PC가 없어요" onPress={onPair} />
@@ -125,28 +119,6 @@ export function SettingsScreen({
 
         <Group title="보안">
           <Row label="앱 잠금" value={lockValue} testID="settings-lock" />
-          {pair && ux && (
-            <Row
-              label="이 폰으로 PC 열기"
-              testID="settings-pc-opener"
-              accessory={
-                <Switch
-                  testID="settings-pc-opener-switch"
-                  value={!s.data.uxOff}
-                  onValueChange={(on) => {
-                    tap();
-                    if (on) void s.update((d) => ({ ...d, uxOff: false })).then(() => s.sync());
-                    else void ux.remove().then(() => s.update((d) => ({ ...d, uxOff: true, ux: undefined })));
-                  }}
-                  trackColor={{ true: p.ink, false: p.sunken }}
-                  thumbColor={p.canvas}
-                  {...(Platform.OS === 'web' ? { activeThumbColor: p.canvas } : {})}
-                  ios_backgroundColor={p.sunken}
-                  accessibilityLabel="이 폰으로 PC 열기"
-                />
-              }
-            />
-          )}
         </Group>
 
         <Group title="도움말">

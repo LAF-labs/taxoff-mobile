@@ -10,7 +10,6 @@ import { Actions, Card, Kv, KvRow, type CardKind } from '../ui/card';
 import { Button, Check, Chevron, StatusDot, T, success, won } from '../ui/kit';
 import { shown } from '../ui/text';
 import { CardApprove } from './CardApprove';
-import { UnlockInline } from './UnlockHost';
 
 
 const pcTurn = (r: RunView) => r.kind === 'myTurn' && (r.auth.method === 'pc' || (r.auth.method === 'simple' && !!r.auth.pc));
@@ -88,7 +87,6 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
           </View>
           {r.kind !== 'refused' && !(r.kind === 'stopped' && (r.reason === 'pcStopped' || r.reason === 'appOld')) && (compact ? <FoldSteps id={job.id} r={r} portal={job.portal} /> : <StepBar r={r} portal={job.portal} />)}
           <StateLines r={r} portal={job.portal} />
-          <UnlockInline job={job} />
         </>
       )}
       {r.kind === 'done' && job.cert ? (
