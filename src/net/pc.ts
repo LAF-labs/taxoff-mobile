@@ -196,7 +196,7 @@ async function viaLive(d: SyncDeps, pair: Pair): Promise<SyncResult | { why: str
   const noise = softNoiseStatic(d.keys.sm);
   let stage: 'join' | 'session' | 'live' = 'join';
   try {
-    const auth = deviceAuthFor(pair.pairId, pair.cert, d.keys.vm);
+    const auth = deviceAuthFor(pair.pairId, d.keys.deviceId, d.keys.vm);
     stopPresence();
     let socket!: WebSocketLike;
     link = await joinMailbox(relayFor(pair.relayHost, auth, (url, headers) => (socket = openRelaySocket(url, headers))), pair);
@@ -219,7 +219,7 @@ async function viaLive(d: SyncDeps, pair: Pair): Promise<SyncResult | { why: str
       pairId: pair.pairId,
       noise,
       desktopStatic: fromB64(pair.desktopStatic),
-      hello: { appVersion: APP_VERSION, deviceListVersion: d.data().seenListVersion, capabilities: [CAP.receipt, CAP.receiptV2, CAP.cash, ...PHONE_CAPS, ...(d.px ? [CAP.approve] : [])] },
+      hello: { appVersion: APP_VERSION, capabilities: [CAP.receipt, CAP.receiptV2, CAP.cash, ...PHONE_CAPS, ...(d.px ? [CAP.approve] : [])] },
       nextTimestamp: () => (used = clock()),
       responseTimeoutMs: 8000,
     });
@@ -305,7 +305,7 @@ export async function leavePc(d: Pick<SyncDeps, 'keys' | 'data' | 'update'>, pai
       origin: queueOrigin(pair),
       mbxId: fromB64(pair.mbxId),
       tok: { read: fromB64(pair.tokRead), write: fromB64(pair.tokWrite) },
-      deviceAuth: deviceAuthFor(pair.pairId, pair.cert, d.keys.vm),
+      deviceAuth: deviceAuthFor(pair.pairId, d.keys.deviceId, d.keys.vm),
     });
     const field = await q.getBundle();
     const bundle = field ? verifyQBundle(field, fromB64(pair.desktopVd), { minSeq: d.data().qbundleSeq }) : null;
@@ -337,7 +337,7 @@ async function viaQueue(d: SyncDeps, pair: Pair): Promise<SyncResult> {
       origin,
       mbxId: fromB64(pair.mbxId),
       tok: { read: fromB64(pair.tokRead), write: fromB64(pair.tokWrite) },
-      deviceAuth: deviceAuthFor(pair.pairId, pair.cert, d.keys.vm),
+      deviceAuth: deviceAuthFor(pair.pairId, d.keys.deviceId, d.keys.vm),
     });
     const field = await q.getBundle();
     const bundle = field ? verifyQBundle(field, fromB64(pair.desktopVd), { minSeq: d.data().qbundleSeq }) : null;

@@ -30,7 +30,7 @@ export function ConnectionScreen({ onDone, onReset, onRepair }: { onDone: () => 
       {pair && ids && paired && (
         <Group>
           <Row label={ids.pc} strong value={<StatusDot tone={line.tone} label={line.sub ? `${line.label} ${line.sub}` : line.label} busy={line.busy} testID="conn-state" />} testID="conn-pc-name" />
-          <Row label="계정" value={ids.account} testID="conn-account" />
+          {ids.account && <Row label="계정" value={ids.account} testID="conn-account" />}
           <Row label="연결한 날" value={`${paired.getMonth() + 1}월 ${paired.getDate()}일`} />
         </Group>
       )}

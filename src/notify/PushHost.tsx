@@ -70,7 +70,7 @@ export function PushHost({ onQueue, onRun, onCard, askPreview }: {
         const hash = want && token.current ? tokenHash(PLATFORM, token.current) : null;
         const plan = pushPlan({ paired: true, perm, wakeOn: wakeOn(cur.data.notify), hash, last: cur.data.pushHash ?? null });
         if (plan === 'none') continue;
-        const client = pushClient(fetchJson, accountOrigin(), deviceAuthFor(p.pairId, p.cert, cur.keys.vm));
+        const client = pushClient(fetchJson, accountOrigin(), deviceAuthFor(p.pairId, cur.keys.deviceId, cur.keys.vm));
         try {
           if (plan === 'put') {
             await client.put(PLATFORM, token.current!);
