@@ -18,7 +18,7 @@ export const RULES = {
   'raw-radius': '모서리 값은 src/theme.ts의 radius로만 쓴다.',
   'card-adhoc': '카드와 묶음 면(모서리 16, 22)을 화면에서 따로 짓지 않는다. src/ui/card.tsx의 Card, Kv와 kit의 Group을 쓴다.',
   'button-adhoc': '단추 모양(폭, 면 색, 높이)을 화면에서 덧입히지 않는다. 단추 줄은 src/ui/card.tsx의 Actions가 정한다.',
-  'gray-note': '묶음 아래 회색 설명 줄(Group note)을 더하지 않는다(AGENTS.md "화면과 문구").',
+  'gray-note': '묶음 아래 회색 설명 줄(Group note)을 더하지 않는다.',
   'part-dup': '공용 부품은 src/ui 안에 한 번만 정의한다. 같은 이름의 부품이 두 파일에 있으면 하나를 지운다.',
   'sheet-adhoc': '바닥 시트와 딤은 src/ui/sheet.tsx 한 곳에서만 그린다(왼쪽 서랍 drawer.tsx는 예외).',
 } as const;
