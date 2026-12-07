@@ -49,3 +49,25 @@ describe('폰 화면 문구에 가운데점(·)을 쓰지 않는다', () => {
     }
   });
 });
+
+const LOOK_AT_PC = /PC\s?화면을?\s?(?:봐|보|확인)|PC에서\s?(?:먼저\s?)?[가-힣]+\s?주세요|PC를\s?(?:먼저\s?)?(?:봐|보|확인)/u;
+const QR_SCREEN = 'src/screens/PairScreen.tsx';
+
+describe('폰 화면과 대화에 PC를 보라는 안내를 넣지 않는다(QR 연결 화면만 예외)', () => {
+  it('src와 대화 코어 사본에 "PC 화면을 봐", "PC에서 먼저 해 주세요" 꼴이 없다', () => {
+    const files: string[] = [];
+    for (const d of DIRS) walk(d, files);
+    const bad: string[] = [];
+    for (const f of files) {
+      if (f === QR_SCREEN) continue;
+      fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n').forEach((line, i) => {
+        if (LOOK_AT_PC.test(line) && !isComment(line)) bad.push(`${f}:${i + 1}: ${line.trim().slice(0, 100)}`);
+      });
+    }
+    assert.deepEqual(bad, [], `폰에서 할 수 있게 하거나, 앱이 PC에 넘긴다:\n${bad.join('\n')}`);
+  });
+
+  it('예외인 QR 연결 화면이 있다', () => {
+    assert.ok(fs.existsSync(path.join(ROOT, QR_SCREEN)));
+  });
+});
