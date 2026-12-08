@@ -20,10 +20,6 @@ const ASK: Record<Exclude<SimpleStep, 'confirm'>, string> = {
   phone: '휴대폰 번호를 알려 주세요',
 };
 
-const ro = (w: string) => {
-  const c = w.charCodeAt(w.length - 1) - 0xac00;
-  return c >= 0 && c < 11172 && c % 28 === 8 ? `${w}로` : `${w}${josa(w, '으로', '로').slice(w.length)}`;
-};
 
 const maskPhone = (p: string) => p.replace(/^(\d{3})(\d{3,4})(\d{4})$/, (_, a: string, b: string, c: string) => `${a}-${'*'.repeat(b.length)}-${c}`);
 
@@ -99,7 +95,7 @@ export function SimpleAuthSheet({ remembered, failed, onSend, onClose, start }: 
     body = (
       <View style={{ gap: space.s4 }}>
         <T v="ask" role="header">
-          {`${ro(a?.name ?? '인증 앱')} 승인 요청을 보낼까요?`}
+          {`${josa(a?.name ?? '인증 앱', '으로', '로')} 승인 요청을 보낼까요?`}
         </T>
         <Kv>
           <KvRow label="이름" value={known.name} />
@@ -137,7 +133,7 @@ export function SimpleAuthSheet({ remembered, failed, onSend, onClose, start }: 
         {field(step)}
         {step === 'phone' && (
           <T v="sub" c="ink2">
-            {`${ro(app?.app ?? '인증 앱')} 승인 요청이 가요`}
+            {`${josa(app?.app ?? '인증 앱', '으로', '로')} 승인 요청이 가요`}
           </T>
         )}
       </>

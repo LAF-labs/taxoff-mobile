@@ -62,6 +62,11 @@ describe('조사', () => {
     assert.equal(josa('새봄꽃집', '은', '는'), '새봄꽃집은');
     assert.equal(josa('가나식자재', '은', '는'), '가나식자재는');
     assert.equal(josa('가나식자재 세금계산서', '을', '를'), '가나식자재 세금계산서를');
+    assert.equal(josa('매입, 카드 매출', '은', '는'), '매입, 카드 매출은');
+    assert.equal(josa('한울', '으로', '로'), '한울로');
+    assert.equal(josa('동산', '으로', '로'), '동산으로');
+    assert.equal(josa('대한테크', '으로', '로'), '대한테크로');
+    assert.equal(josa('PASS', '으로', '로'), 'PASS로');
   });
 });
 

@@ -7,7 +7,7 @@ import { dropTemp, kindOf, loadIndex, onIndex, readDoc, removeDoc, saveIndex, wr
 import { fullDay, md } from '../money';
 import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
-import { Button, Empty, Group, Ring, Row, Screen, Seg, T } from '../ui/kit';
+import { Button, Empty, Group, josa, Ring, Row, Screen, Seg, T } from '../ui/kit';
 import { Actions, Card } from '../ui/card';
 import hometaxLogo from '../../assets/issuer-hometax.png';
 import wetaxLogo from '../../assets/issuer-wetax.png';
@@ -57,10 +57,6 @@ const daysLeft = (until: string, today: string) => Math.round((Date.parse(until)
 
 const kstToday = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
 const shownName = (name: string) => name.replace(/\.pdf$/i, '');
-const josaGa = (s: string) => {
-  const c = s.charCodeAt(s.length - 1) - 0xac00;
-  return c >= 0 && c < 11172 && c % 28 ? '이' : '가';
-};
 const syncedText = (iso: string) => {
   const d = new Date(iso);
   const today = new Date().toDateString() === d.toDateString();
@@ -181,7 +177,7 @@ export function DocsScreen({ preview, onAsk }: { preview?: DocsPreview; onAsk: (
         <Seg options={FILTERS} value={filter} onChange={setFilter} testID="docs-filter" />
       </View>
       {soon && (
-        <Card kind="check" tone="attention" title={`${shownName(soon.name)}${josaGa(shownName(soon.name))} ${soonLeft === 0 ? '오늘' : `${soonLeft}일 뒤`} 끝나요`} testID="docs-soon">
+        <Card kind="check" tone="attention" title={`${josa(shownName(soon.name), '이', '가')} ${soonLeft === 0 ? '오늘' : `${soonLeft}일 뒤`} 끝나요`} testID="docs-soon">
           <Actions>
             <Button label="다시 발급" onPress={() => onAsk(`${shownName(soon.name)} 발급해 줘`)} testID="docs-soon-again" />
           </Actions>
