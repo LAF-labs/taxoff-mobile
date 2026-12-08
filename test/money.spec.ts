@@ -35,8 +35,8 @@ describe('돈 탭 표기(11 §3.4·§3.5)', () => {
     assert.equal(unsureLine({ ...m, complete: true }, '2026-11-17'), null);
   });
   it('순서·7일 안·기한 줄', () => {
-    const list = [rv({ id: 'a', dueIn: 5 }), rv({ id: 'b', dueIn: -12, overdue: true }), rv({ id: 'c', status: 'unknown' }), rv({ id: 'd' }), rv({ id: 'e', status: 'received' })];
-    assert.deepEqual(sortOpen(list).map((v) => v.id), ['b', 'a', 'd', 'c']);
+    const list = [rv({ id: 'a', dueIn: 5 }), rv({ id: 'b', dueIn: -12, overdue: true }), rv({ id: 'c', status: 'unknown' }), rv({ id: 'd' }), rv({ id: 'e', status: 'received' }), rv({ id: 'f', status: 'waiting', dueIn: 9 }), rv({ id: 'g', status: 'arrived', dueIn: 2 })];
+    assert.deepEqual(sortOpen(list).map((v) => v.id), ['b', 'a', 'f', 'd']);
     assert.deepEqual(dueSoon(list), { count: 1, total: 1000 });
     assert.equal(dueLine(list[1]!, 'recv'), `기한${NB}12일${NB}지남`);
   });
