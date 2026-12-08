@@ -41,7 +41,6 @@ export function MoneyListScreen({ kind, onDone, onMark }: { kind: 'recv' | 'pay'
 
 function Item({ v, kind, mark, onMark, onUndo }: { v: ReceivableView; kind: 'recv' | 'pay'; mark?: MarkState; onMark: () => void; onUndo: () => void }) {
   const p = usePalette();
-  const overdue = v.overdue && v.status !== 'unknown';
   return (
     <View style={st.row} testID={`money-item-${v.id}`}>
       <View style={st.line}>
@@ -49,7 +48,7 @@ function Item({ v, kind, mark, onMark, onUndo }: { v: ReceivableView; kind: 'rec
         <Amount n={v.remaining} v="value" />
       </View>
       <View style={st.line}>
-        <T v="sub" c={overdue ? 'attention' : v.status === 'unknown' ? 'ink3' : 'ink2'} style={{ flex: 1 }}>
+        <T v="sub" c={v.overdue ? 'late' : 'ink2'} style={{ flex: 1 }}>
           {`${md(v.writtenOn)}${NB}작성, ${dueLine(v, kind)}${v.received > 0 ? `, ${exactWon(v.received)} 받음` : ''}`}
         </T>
         {kind === 'recv' && (!mark || mark.kind === 'undone') && <Pill label="받았어요" onPress={onMark} testID={`money-mark-${v.id}`} />}

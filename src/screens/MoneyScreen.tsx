@@ -279,7 +279,7 @@ function SideCard({ title, s, unpaidWord, onPress, none, testID }: { title: stri
       </View>
       {}
       <View style={[st.sep, { backgroundColor: p.line }]} />
-      {s.overdueCount > 0 && <Line label="기한 지남" n={s.overdueTotal} count={s.overdueCount} ink="attention" />}
+      {s.overdueCount > 0 && <Line label="기한 지남" n={s.overdueTotal} count={s.overdueCount} ink="late" />}
       {s.dueSoonCount > 0 && <Line label="7일 안" n={s.dueSoonTotal} count={s.dueSoonCount} />}
       {s.overdueCount === 0 && s.dueSoonCount === 0 && (
         <T v="sub" c="ink3" testID={testID && `${testID}-calm`}>
@@ -294,7 +294,7 @@ function Line({ label, n, count, ink = 'ink', sub }: { label: string; n: number;
   return (
     <View style={st.line}>
       <View style={{ flex: 1, gap: 2 }}>
-        <T v="sub" c={ink === 'attention' ? 'attention' : 'ink2'}>
+        <T v="sub" c={ink === 'late' ? 'late' : 'ink2'}>
           {count !== undefined ? `${label}${NB}${count}건` : label}
         </T>
         {sub && (
@@ -303,7 +303,7 @@ function Line({ label, n, count, ink = 'ink', sub }: { label: string; n: number;
           </T>
         )}
       </View>
-      <Amount n={n} v="value" ink={ink === 'attention' ? 'attention' : count === 0 ? 'ink3' : 'ink'} />
+      <Amount n={n} v="value" ink={ink === 'late' ? 'late' : count === 0 ? 'ink3' : 'ink'} />
     </View>
   );
 }
