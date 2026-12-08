@@ -11,7 +11,7 @@ import { useSession } from '../session';
 import { space, usePalette } from '../theme';
 import { BigInput, FormField, SearchField } from '../ui/form';
 import { Glyph } from '../ui/glyph';
-import { Button, Empty, Group, Notice, Row, Screen, T, TextButton, success, bigWon } from '../ui/kit';
+import { Button, Empty, Group, josa, Notice, Row, Screen, T, TextButton, success, bigWon } from '../ui/kit';
 import { masked } from '../ui/mask';
 import { PickRows, Sheet } from '../ui/sheet';
 import type { HomeRoute } from './HomeScreen';
@@ -358,7 +358,7 @@ function AddSheet({
   const full = d.length === 10;
   const same = full ? findCustomer(list, bizNo) : null;
   const wrong = full && !validBizNo(d);
-  const bad = wrong ? '번호가 맞지 않아요. 다시 봐 주세요' : same ? `${ro(same.name)} 이미 있어요` : null;
+  const bad = wrong ? '번호가 맞지 않아요. 다시 봐 주세요' : same ? `${josa(same.name, '으로', '로')} 이미 있어요` : null;
   const submit = async () => {
     setBusy(true);
     const ok = await onAdd({ bizNo, name });
@@ -411,11 +411,4 @@ function AddSheet({
       <BigInput ref={input} label="상호" value={name} onChange={setName} placeholder="예: 동네마트" maxLength={60} onSubmit={() => name.trim() && void submit()} bad={failed ? '폰에 저장하지 못했어요. 다시 눌러 주세요' : null} testID="customer-add-name" />
     </Sheet>
   );
-}
-
-/** '대한테크로', '가나식자재로', '한울로', '동산으로': 받침이 있으면(ㄹ 받침은 빼고) '으로'. */
-function ro(word: string): string {
-  const c = word.trim().slice(-1).charCodeAt(0);
-  const fin = c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 : 0;
-  return word + (fin !== 0 && fin !== 8 ? '으로' : '로');
 }
