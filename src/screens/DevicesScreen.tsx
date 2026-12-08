@@ -22,7 +22,7 @@ export function DevicesScreen({ onDone, onReset, onPair, preview }: { onDone: ()
   const pair = s.data.pair;
   const [load, setLoad] = useState<DevicesLoad>(preview?.load ?? { kind: 'loading' });
   const client = useMemo(
-    () => (pair && !preview ? devicesClient(fetchJson, accountOrigin(), deviceAuthFor(pair.pairId, pair.cert, s.keys.vm)) : null),
+    () => (pair && !preview ? devicesClient(fetchJson, accountOrigin(), deviceAuthFor(pair.pairId, s.keys.deviceId, s.keys.vm)) : null),
     [pair, preview, s.keys],
   );
 

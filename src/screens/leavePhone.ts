@@ -18,7 +18,7 @@ export function confirmLeaveThisPhone(o: { pair: NonNullable<AppData['pair']>; k
       text: '연결 끊기',
       style: 'destructive',
       onPress: async () => {
-        const auth = deviceAuthFor(o.pair.pairId, o.pair.cert, o.keys.vm);
+        const auth = deviceAuthFor(o.pair.pairId, o.keys.deviceId, o.keys.vm);
         await forgetPushToken(() => pushClient(fetchJson, accountOrigin(), auth).remove());
         const client = devicesClient(fetchJson, accountOrigin(), auth);
         const { told } = await leaveThisPhone({ leave: client.leave, reset: resetDevice });

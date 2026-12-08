@@ -1,11 +1,12 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { MobilePairing, b64, fromB64, softNoiseStatic, type MobilePairFailure, type MobilePairResult } from '@sax/remote';
-import { BRAND, DEV_LOCAL, accountKeys, relayAllowlist } from '../config';
+import { MobilePairing, b64, softNoiseStatic, type MobilePairFailure, type MobilePairResult } from '@sax/remote';
+import { BRAND, DEV_LOCAL, relayAllowlist } from '../config';
 import { deviceModel } from '../deviceModel';
 import { inflight } from '../inflight';
 import { devFetchQr } from '../net/account';
+import { checkPairedPc } from '../net/devauth';
 import { identityLines } from '../pairing/identity';
 import { confirmLeaveThisPhone } from './leavePhone';
 import { leavePc, relayFor } from '../net/pc';
@@ -19,16 +20,14 @@ import { OnboardingStep, StepHint } from './OnboardingScreen';
 
 type Phase = 'scan' | 'warn' | 'switch' | 'working' | 'sas' | 'done' | 'failed';
 
-const FAIL: Record<MobilePairFailure | 'relay' | 'save', string> = {
+const FAIL: Record<MobilePairFailure | 'account_mismatch' | 'desktop_unknown' | 'relay' | 'save', string> = {
   qr_invalid: `${BRAND}의 연결 QR이 아니에요. PC 화면의 QR을 다시 찍어 주세요.`,
   qr_expired: 'QR 시간이 지났어요. PC에서 [새 QR]을 눌러 주세요.',
   relay_not_allowed: `${BRAND}가 아닌 곳으로 연결하려 해서 멈췄어요. PC에서 [새 QR]을 눌러 다시 해 주세요.`,
-  devlist_invalid: '내 계정의 기기 목록이 맞는지 확인하지 못해 멈췄어요. PC에서 [새 QR]을 눌러 다시 해 주세요.',
   desktop_unknown: '계정에 등록된 PC가 아니에요. 직접 설치한 PC가 아니면 연결하지 마세요.',
   handshake: 'PC와 연결하지 못했어요. PC에서 [새 QR]을 눌러 다시 해 주세요.',
   pair_ok_invalid: 'PC가 보낸 연결 정보가 맞지 않아 멈췄어요. PC에서 [새 QR]을 눌러 다시 해 주세요.',
-  aik_mismatch: '폰과 PC의 계정이 서로 달라 멈췄어요. PC에서 로그인한 계정 메일을 확인해 주세요.',
-  acct_claim_invalid: '계정을 확인하지 못했어요. 연결을 멈췄어요. PC에서 [새 QR]을 눌러 다시 해 주세요.',
+  account_mismatch: '폰과 PC의 계정이 서로 달라 멈췄어요. PC에서 [새 QR]을 눌러 다시 해 주세요.',
   timeout: '시간이 지났어요. PC에서 다시 시작해 주세요.',
   relay: '인터넷에 연결되지 않았어요. 와이파이나 데이터를 켜고 다시 해 주세요.',
   save: '연결 정보를 이 폰에 저장하지 못했어요. PC에서 [새 QR]을 눌러 다시 연결해 주세요.',
@@ -82,9 +81,6 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
         name: deviceModel(),
         platform: Platform.OS === 'ios' ? 'ios' : 'android',
       },
-      knownAikPub: s.data.pair ? fromB64(s.data.pair.aikPub) : undefined,
-      seenListVersion: s.data.seenListVersion,
-      accountKeys: accountKeys().map((k) => fromB64(k)),
       relayAllowlist: relayAllowlist(),
     });
     pairing.current = mp;
@@ -120,8 +116,19 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
     }
     r.channel.close();
     if (gone.current) return;
+    let check: Awaited<ReturnType<typeof checkPairedPc>>;
+    try {
+      check = await checkPairedPc({
+        deviceId: s.keys.deviceId, vm: s.keys.vm, accountId: r.identity.accountId, desktopDeviceId: r.desktopDeviceId,
+        desktopStatic: b64(r.desktopStatic), desktopVd: b64(r.desktopVd),
+      });
+    } catch (e) {
+      return failWith(e instanceof TypeError ? 'relay' : 'handshake');
+    }
+    if (gone.current) return;
+    if (!check.ok) return failWith(check.why);
     pendingRef.current = r;
-    setPhase(mp.newDesktopWarning ? 'warn' : afterCheck(r));
+    setPhase(check.newDesktop ? 'warn' : afterCheck(r));
   }
 
   /** 계정은 완료 화면에 보여 주고 [내 계정이 아니에요]로 바로 끊는다(D08 4.2 7단계). 다른 PC로 다시 연결이면 바꿀지만 묻는다. */
@@ -146,14 +153,11 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
         pcCopy: d.pair?.desktopDeviceId === r.desktopDeviceId ? d.pcCopy : undefined,
         pair: {
           pairId: r.pairId, desktopStatic: b64(r.desktopStatic), desktopVd: b64(r.desktopVd), desktopDeviceId: r.desktopDeviceId,
-          accountEmail: r.identity.account.email, desktopName: r.identity.desktopName,
-          kvPub: b64(r.kvPub), aikPub: b64(r.aikPub), cert: r.cert, certNotAfter: r.certNotAfter, mbxId: r.mbxId, tokRead: r.tokRead,
-            tokWrite: r.tokWrite,
+          accountId: r.identity.accountId, desktopName: r.identity.desktopName,
+          kvPub: b64(r.kvPub), mbxId: r.mbxId, tokRead: r.tokRead, tokWrite: r.tokWrite,
           mbxEpoch: r.mbxEpoch, relayHost: r.relayHost, pairedAt: Date.now(),
         },
-        deviceList: r.deviceList,
         qbundleSeq: 0,
-        seenListVersion: Math.max(d.seenListVersion, r.deviceList.listVersion),
       })));
     } catch {
       await s.update((d) => ({ ...d, pair: null, px: undefined })).catch(() => undefined);
@@ -391,7 +395,7 @@ function PairedScene({ onStart, onNotMine, account, pcName }: { onStart: () => v
           {onNotMine && <Button testID="pair-not-mine" kind="quiet" label="내 계정이 아니에요" onPress={onNotMine} />}
         </View>
       }
-      art={<LinkedArt active pcName={lines.pc} account={lines.account} />}
+      art={<LinkedArt active pcName={lines.pc} account={lines.account ?? undefined} />}
     />
   );
 }
