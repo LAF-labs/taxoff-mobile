@@ -185,7 +185,7 @@ function ListView({ list, query: q0 = '', onOpen, onAdd, sheet }: { list: Custom
     <Screen title="거래처" shell gap={space.s2} testID="customers" cta={!t ? <Button label="거래처 추가" onPress={() => onAdd({})} testID="customers-add" /> : undefined}>
       <View style={{ flexDirection: 'row', gap: space.s2, alignItems: 'center' }}>
         <View style={{ flex: 1 }}>
-          <SearchField value={query} onChange={setQuery} placeholder="상호, 번호, 대표자로 찾기" label="거래처 찾기" testID="customers-search" />
+          <SearchField value={query} onChange={setQuery} placeholder="상호, 번호, 대표자" label="거래처 찾기" testID="customers-search" />
         </View>
         {!t && <TextButton label={SORTS.find((o) => o.value === sort)!.label} onPress={() => setPicking(true)} testID="customers-sort" />}
       </View>
