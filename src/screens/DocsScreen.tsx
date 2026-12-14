@@ -4,6 +4,7 @@ import * as Sharing from 'expo-sharing';
 import type { File } from 'expo-file-system';
 import SaxNative from '../../modules/sax-native/src/SaxNativeModule';
 import { dropTemp, kindOf, loadIndex, onIndex, readDoc, removeDoc, saveIndex, writeTemp, type DocIndex, type DocItem, type DocKind } from '../docs/box';
+import { kstDay } from '../kst';
 import { fullDay, md } from '../money';
 import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
@@ -55,7 +56,6 @@ function Mark({ it }: { it: DocItem }) {
 
 const daysLeft = (until: string, today: string) => Math.round((Date.parse(until) - Date.parse(today)) / 86_400_000);
 
-const kstToday = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
 const shownName = (name: string) => name.replace(/\.pdf$/i, '');
 const syncedText = (iso: string) => {
   const d = new Date(iso);
@@ -147,7 +147,7 @@ export function DocsScreen({ preview, onAsk }: { preview?: DocsPreview; onAsk: (
     }
   };
 
-  const today = kstToday();
+  const today = kstDay();
   const all = index?.items ?? [];
   const q = query.trim().toLowerCase();
   const soon = all

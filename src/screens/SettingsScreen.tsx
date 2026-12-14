@@ -15,6 +15,7 @@ import { space, usePalette, type TextSize } from '../theme';
 import { deviceUnlockKey, unlockDesk } from '../unlock';
 import { Button, Group, Row, Screen, Seg, T, Toast, success, tap } from '../ui/kit';
 import { pcLine } from './HomeScreen';
+import { kstParts } from '../kst';
 import { FeedbackSheet } from './FeedbackSheet';
 import { NotifyScreen } from './NotifyScreen';
 import { useUnlockAsk } from './UnlockHost';
@@ -30,7 +31,7 @@ const open = (url: string) => () => void Linking.openURL(url).catch(() => {});
 
 /** 주간 한도가 다시 채워지는 날(한국 시간), 예: "12월 1일 월요일". */
 export function resetDay(ms: number): string {
-  const d = new Date(ms + 9 * 3600_000);
+  const d = kstParts(ms);
   return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${'일월화수목금토'[d.getUTCDay()]}요일`;
 }
 

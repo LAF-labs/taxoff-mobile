@@ -1,7 +1,7 @@
 import type { CopyRow, PhoneCopy } from '@sax/chat-core';
 import { taxOf, type Counterparty } from '../issue.ts';
+import { kstDay } from '../kst.ts';
 
-const kst = (ms: number) => new Date(ms + 9 * 3_600_000).toISOString().slice(0, 10);
 
 interface CopySource {
   asOf: number;
@@ -14,7 +14,7 @@ export function phoneCopyFrom(src: CopySource): PhoneCopy {
   const issued: CopyRow[] = [];
   for (const c of src.counterparties) {
     if (c.lastSupply === undefined || c.lastAt === undefined) continue;
-    issued.push({ counterpartyId: c.id, counterparty: c.name, date: kst(c.lastAt), total: c.lastSupply + taxOf(c.lastSupply), approvalNo: null });
+    issued.push({ counterpartyId: c.id, counterparty: c.name, date: kstDay(c.lastAt), total: c.lastSupply + taxOf(c.lastSupply), approvalNo: null });
   }
   return {
     asOf: src.asOf,

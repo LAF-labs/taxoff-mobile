@@ -4,6 +4,7 @@ import { EXPIRE_MS, type Job, type NeedPcReason } from './queue.ts';
 import { certDocByCode, type CertPortal } from '../vendor/sax-chat-core/src/cert-docs.ts';
 import { PASS_CARRIERS, STEPS, STOP_BY_CODE, simpleAppOf, type RunView, type Step } from './run.ts';
 import { joinShown, shown } from './ui/text.ts';
+import { kstDay } from './kst.ts';
 
 export interface PhoneCmd {
   cmdId: string;
@@ -94,9 +95,6 @@ export function reentrust(c: PhoneCmd, now = Date.now()): PhoneCmd {
   return { ...c, req: { ...c.req, day: kstDay(now) }, createdAt: now, queuedAt: undefined };
 }
 
-export function kstDay(now = Date.now()): string {
-  return new Date(now + 9 * 3_600_000).toISOString().slice(0, 10);
-}
 
 const issueTax = (supply: number): number => Math.floor(supply / 10);
 

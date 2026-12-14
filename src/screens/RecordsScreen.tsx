@@ -5,7 +5,7 @@ import { ulid } from '@sax/remote';
 import { fullDay } from '../money';
 import { chatCopyOf } from '../net/pcCopy';
 import { useOfflineChat, type OfflineChatView } from '../offline/useOfflineChat';
-import { kstDay } from '../phoneCmd';
+import { kstDay } from '../kst';
 import { useQueue } from '../queueStore';
 import { useSession } from '../session';
 import { usePalette } from '../theme';

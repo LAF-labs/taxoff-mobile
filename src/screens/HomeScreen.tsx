@@ -25,7 +25,7 @@ import { PhotoSlot } from '../ui/PhotoSlot';
 import { jpegUri } from '../capture/thumb';
 import { useSession } from '../session';
 import { dayLabel } from '../net/pcCopy';
-import { kstDay } from '../phoneCmd';
+import { kstDay } from '../kst';
 import type { PcStatus } from '../net/pc';
 import { MAX_FONT_SCALE, TextSizeContext, radius, size, space, textScale, type, usePalette, useReducedMotion } from '../theme';
 import { Button, Check, Chevron, Pill, T, ago, success, tap, won, type Tone } from '../ui/kit';
