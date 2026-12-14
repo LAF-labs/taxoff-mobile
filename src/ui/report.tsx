@@ -89,11 +89,11 @@ export interface TipRow {
   warn?: boolean;
 }
 
-/** 막대 말풍선(sx-tip): overlay 면, 작은 글씨로 매출, 매입 합계만(2026-11-26 대표: 총금액만 작게). */
+/** 막대 위 고정 줄: 고른 달의 매출, 매입 합계만 작게(2026-11-26 대표). 막대와 제목을 덮지 않는다. */
 export function Tip({ title, rows, testID }: { title?: string; rows: TipRow[]; testID?: string }) {
   const p = usePalette();
   return (
-    <View style={[st.tip, { backgroundColor: p.overlay, shadowColor: p.ink }]} testID={testID} accessibilityRole="summary" pointerEvents="none">
+    <View style={[st.tip, { backgroundColor: p.tint }]} testID={testID} accessibilityRole="summary">
       {title && <T v="label">{title}</T>}
       {rows.map((r) => (
         <View key={r.k} style={st.tipRow}>
@@ -131,32 +131,25 @@ export interface BarCol {
 const BARS_H = 132;
 /** 맨 위 막대 위 여유(덜 들어온 달의 점선 끝 10이 들어갈 자리) */
 const LABEL_H = 12;
-/** 말풍선 아래 끝과 막대 위 끝 사이 */
-const TIP_GAP = 6;
 /** 이만큼 밀고 떼면 달이 넘어간다 */
 const SWIPE = 48;
 
-type Box = { x: number; y: number; w: number };
 
 /**
- * 달마다 막대(rp-chart): 6칸이면 막대 12, 12칸이면 7. 축 숫자와 막대 위 숫자 없이, 누르면 그 달로(onPick) 가고 그 칸 말풍선(tip)이 뜬다.
- * 말풍선은 누른 칸의 막대 바로 위 가운데에 뜨고, 막대 영역 밖으로 나가지 않는다.
+ * 달마다 막대(rp-chart): 6칸이면 막대 12, 12칸이면 7. 축 숫자와 막대 위 숫자 없이, 누르면 그 달로(onPick) 가고 그 칸 값 줄(tip)이 바뀐다.
+ * 고른 칸의 값은 막대 위 고정 줄(tip)에 보인다.
  * 좌우로 밀면 앞 달, 다음 달로 넘긴다(step, 2026-11-26 대표: x축에 달이 다 보이지 않으니 밀어서 넘기게).
  */
 export function BarChart({ cols, onPick, tip, label, step, testID = 'report-chart', holding = null }: {
   cols: BarCol[]; onPick?: (key: string) => void; tip: (key: string) => ReactNode; label: string; testID?: string;
   /** 오른쪽으로 밀면 prev, 왼쪽으로 밀면 next. null이면 그쪽은 끝 */
   step?: { prev: (() => void) | null; next: (() => void) | null };
-  /** 처음부터 말풍선을 띄울 칸(없으면 고른 달) */
+  /** 처음부터 값을 보일 칸(없으면 고른 달) */
   holding?: string | null;
 }) {
   const p = usePalette();
   const still = useReducedMotion();
   const [held, setHeld] = useState<string | null>(holding);
-  const [width, setWidth] = useState(0);
-  const [boxes, setBoxes] = useState<Record<string, Box>>({});
-  // 누른 칸의 말풍선 크기(금액 길이가 달라 칸마다 잰다)
-  const [tipSize, setTipSize] = useState<{ key: string; w: number; h: number } | null>(null);
   const dense = cols.length > 6;
   const most = Math.max(1, ...cols.flatMap((c) => [c.a ?? 0, c.b ?? 0]));
   const h = (v: number | null) => Math.max(v ? 2 : 0, Math.round(((v && v > 0 ? v : 0) / most) * BARS_H));
@@ -189,25 +182,15 @@ export function BarChart({ cols, onPick, tip, label, step, testID = 'report-char
     }),
   ).current;
 
-  // 누른 칸, 없으면 고른 달에 말풍선이 늘 떠 있다(2026-11-28 대표: 축과 막대 위 숫자 대신 누르면 값)
+  // 누른 칸, 없으면 고른 달의 값이 늘 보인다(2026-11-28 대표: 축과 막대 위 숫자 대신 누르면 값)
   const shown = (held && cols.some((c) => c.key === held) ? held : cols.find((c) => c.on)?.key) ?? null;
-  const box = shown ? boxes[shown] : undefined;
-  const col = shown ? cols.find((c) => c.key === shown) : undefined;
-  const tipAt =
-    box && col && tipSize?.key === shown && width
-      ? {
-          // 오른쪽 끝에 닿으면 오른쪽에 붙인다(왼쪽 여백으로 밀면 남은 폭에서 줄이 바뀐다)
-          left: box.x + box.w / 2 + tipSize.w / 2 >= width ? null : Math.max(0, box.x + box.w / 2 - tipSize.w / 2),
-          top: box.y + LABEL_H + BARS_H - Math.max(h(col.a), h(col.b)) - TIP_GAP - tipSize.h,
-        }
-      : null;
-
   return (
+    <View style={st.chartBox}>
+    {shown && <View style={st.tipRowAt}>{tip(shown)}</View>}
     <View testID={testID} accessibilityLabel={label} style={st.plot} {...pan.panHandlers}>
       <View style={st.plotBody}>
       <Animated.View
         style={[st.chart, dense && { gap: space.s1 }, { transform: [{ translateX: x }] }]}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       >
         {cols.map((c) => (
           <Pressable
@@ -216,10 +199,6 @@ export function BarChart({ cols, onPick, tip, label, step, testID = 'report-char
             accessibilityRole="button"
             accessibilityLabel={c.a11y}
             accessibilityState={{ selected: !!c.on }}
-            onLayout={(e) => {
-              const { x: bx, y, width: w } = e.nativeEvent.layout;
-              setBoxes((o) => (o[c.key]?.x === bx && o[c.key]?.y === y && o[c.key]?.w === w ? o : { ...o, [c.key]: { x: bx, y, w } }));
-            }}
             onPress={() => {
               tap();
               setHeld(c.key);
@@ -245,20 +224,7 @@ export function BarChart({ cols, onPick, tip, label, step, testID = 'report-char
         ))}
       </Animated.View>
       </View>
-      {shown && (
-        // 줄은 막대 영역 폭 전부, 말풍선은 그 안에서 왼쪽 여백으로 옮긴다(오른쪽 끝 칸에서도 줄바꿈 없이 제 폭)
-        <View style={[st.tipAt, tipAt ? { top: tipAt.top } : st.tipMeasure]} pointerEvents="none">
-          <View
-            style={[st.tipBox, tipAt && (tipAt.left === null ? st.tipEnd : { marginLeft: tipAt.left })]}
-            onLayout={(e) => {
-              const { width: w, height: th } = e.nativeEvent.layout;
-              if (tipSize?.key !== shown || tipSize.w !== w || tipSize.h !== th) setTipSize({ key: shown, w, h: th });
-            }}
-          >
-            {tip(shown)}
-          </View>
-        </View>
-      )}
+    </View>
     </View>
   );
 }
@@ -441,13 +407,10 @@ const st = StyleSheet.create({
   legend: { flexDirection: 'row', gap: space.s4 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 8, height: 8, borderRadius: radius.xs - 1 },
-  tipAt: { position: 'absolute', left: 0, right: 0, zIndex: 5 },
-  // 크기를 재는 첫 그림: 보이지 않게 맨 위에
-  tipMeasure: { top: 0, opacity: 0 },
-  tipBox: { alignSelf: 'flex-start' },
-  tipEnd: { alignSelf: 'flex-end' },
-  tip: { gap: 2, paddingVertical: 6, paddingHorizontal: 10, borderRadius: radius.sm, shadowOpacity: 0.16, shadowRadius: 16, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
-  tipRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space.s3 },
+  chartBox: { gap: space.s2 },
+  tipRowAt: { alignSelf: 'stretch' },
+  tip: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.s3, paddingVertical: space.s2, paddingHorizontal: space.s3, borderRadius: radius.sm },
+  tipRow: { flexDirection: 'row', gap: space.s2 },
   plot: { flexDirection: 'row' },
   plotBody: { flex: 1, minWidth: 0 },
   chart: { flexDirection: 'row', alignItems: 'flex-end', gap: space.s2 },
