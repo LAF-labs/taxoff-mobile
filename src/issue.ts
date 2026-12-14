@@ -69,7 +69,7 @@ export function findDuplicate(today: IssuedToday[], counterpartyId: string, tota
 
 export function orderedCounterparties(all: Counterparty[]): Counterparty[] {
   return all
-    .map((c, i) => ({ c, i, day: c.lastAt ? Math.floor(c.lastAt / 86_400_000) : -1 }))
+    .map((c, i) => ({ c, i, day: c.lastAt ? Math.floor((c.lastAt + 9 * 3_600_000) / 86_400_000) : -1 }))
     .sort((a, b) => b.day - a.day || b.c.issued - a.c.issued || a.i - b.i)
     .map((x) => x.c);
 }
