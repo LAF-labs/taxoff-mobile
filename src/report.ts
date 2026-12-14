@@ -422,7 +422,7 @@ export function reportDocOf(copy: CopyReport, v: ReportView, nowMs: number): Rep
     vat: v.vat ? { title: `부가세 ${v.vat.h}기`, deadline: `${md(v.vat.dl)}${ddayText(copy.today, v.vat.dl)}`, sale: v.vat.s, purchase: v.vat.p, waiting: v.vat.waiting } : null,
     headline: headlineText(v, false),
     why: whyOf(v),
-    receivable: v.recv ? { received: v.recv.got, waiting: v.recv.left - v.recv.lateA, late: v.recv.lateA, lateCount: v.recv.lateN } : null,
+    receivable: v.recv ? { waiting: v.recv.left - v.recv.lateA, late: v.recv.lateA, lateCount: v.recv.lateN } : null,
     bankLinked: bankOn,
   };
 }
