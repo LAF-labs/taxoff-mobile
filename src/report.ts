@@ -1,5 +1,6 @@
 import { bigWon, shortWon, type CopyBankCats, type CopyLine, type CopyRank, type CopyReport, type CopyReportMonth, type ReportDoc, type ReportDocPartners, type ReportDocRank } from '@sax/remote';
 import { kstParts } from './kst.ts';
+import { josa } from './ui/josa.ts';
 import type { PcStatus } from './net/pc';
 import type { CachedPhoneCopy } from './net/pcCopy';
 
@@ -332,7 +333,8 @@ const kstText = (ms: number) => {
 };
 
 const PREV: Record<Months, string> = { 1: '지난달', 3: '앞 분기', 6: '앞 반기', 12: '작년' };
-const prevLabel = (months: Months) => `${PREV[months]}보다`;
+const than = (name: string) => `${name}보다`;
+const sameAs = (name: string) => `${josa(name, '과', '와')} 같아요`;
 export const prevName = (months: Months) => PREV[months];
 /** PC shell-report.js trendText와 같은 글 */
 export function trendText(cur: Line, prev: Line | undefined, months: Months, comparable?: boolean): string | null {
@@ -340,9 +342,9 @@ export function trendText(cur: Line, prev: Line | undefined, months: Months, com
   if (prev.amount === null || !prev.amount || comparable === false || (prev.partial && !cur.partial)) return `비교할 ${PREV[months]} 자료가 없어요`;
   const diff = cur.amount - prev.amount;
   const pct = Math.round((diff / prev.amount) * 100);
-  if (!diff) return `${prevLabel(months)} 같아요`;
+  if (!diff) return sameAs(PREV[months]);
   const sign = diff > 0 ? '+' : '−';
-  return `${prevLabel(months)} ${sign}${bigWon(Math.abs(diff))} (${sign}${Math.abs(pct)}%)`;
+  return `${than(PREV[months])} ${sign}${bigWon(Math.abs(diff))} (${sign}${Math.abs(pct)}%)`;
 }
 
 /** PC headline: "11월 매출은 563만원, 지난달보다 10% 많아요" (compare = 작년과 비교) */
@@ -350,17 +352,17 @@ export function headlineText(v: ReportView, compare: boolean): string | null {
   const total = v.sales.total.amount;
   if (total === null) return null;
   const what = `${spanText(v.month, v.months)} 매출은 ${shortWon(total)}`;
-  let base: { label: string; amount: number } | null = null;
+  let base: { name: string; amount: number } | null = null;
   if (compare) {
     const ms = v.chart.filter((c) => c.inWindow && !c.future);
     if (ms.every((c) => c.lastYear && c.lastYear.amount !== null && !c.lastYear.partial))
-      base = { label: v.months === 12 ? '작년 같은 때보다' : `작년 ${spanText(v.month, v.months)}보다`, amount: ms.reduce((a, c) => a + c.lastYear!.amount!, 0) };
+      base = { name: v.months === 12 ? '작년 같은 때' : `작년 ${spanText(v.month, v.months)}`, amount: ms.reduce((a, c) => a + c.lastYear!.amount!, 0) };
   } else if (v.prev && v.prev.comparable.sales !== false && v.prev.sales.amount && !(v.prev.sales.partial && !v.sales.total.partial)) {
-    base = { label: prevLabel(v.months), amount: v.prev.sales.amount };
+    base = { name: PREV[v.months], amount: v.prev.sales.amount };
   }
   if (!base || !base.amount) return `${what}이에요`;
   const p = Math.round(((total - base.amount) / base.amount) * 100);
-  return p === 0 ? `${what}, ${base.label} 같아요` : `${what}, ${base.label} ${Math.abs(p)}% ${p > 0 ? '많아요' : '적어요'}`;
+  return p === 0 ? `${what}, ${sameAs(base.name)}` : `${what}, ${than(base.name)} ${Math.abs(p)}% ${p > 0 ? '많아요' : '적어요'}`;
 }
 
 /** PC whyCard: 매출이 늘었으면 늘어난 셋, 줄었으면 줄어든 셋 */
