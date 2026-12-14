@@ -1,5 +1,5 @@
 repo: LAF-labs/tex
-commit: 316ad09d849b3bfbaa05b9a7bec6ea4180906e75
+commit: c5d18501bc0f8f8a2725f6508904cfe722e1d83c
 paths: poc/packages/remote/src, sovereign-ax/design/schemas/remote-envelope.schema.json, sovereign-ax/design/schemas/intent-envelope.schema.json
 
 이 폴더는 tex 정본의 사본이다. 여기서 고치지 말고 tex에서 고친 뒤 pnpm sync:remote <tex 경로> remote로 다시 맞춘다.
