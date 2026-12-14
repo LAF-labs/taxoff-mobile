@@ -64,7 +64,7 @@ export function setVatDefault(f: () => VatDefault): void {
 
 export function offlineChat(pair: PairState, keys: DeviceKeys, copy: () => PhoneCopy | null): OfflineChat | null {
   if (open?.pairId === pair.pairId) return open.chat;
-  const auth = deviceAuthFor(pair.pairId, pair.cert, keys.vm);
+  const auth = deviceAuthFor(pair.pairId, keys.deviceId, keys.vm);
   try {
     const chat = new OfflineChat({
       origin: accountOrigin(),

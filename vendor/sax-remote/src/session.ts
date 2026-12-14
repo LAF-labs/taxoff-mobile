@@ -11,14 +11,15 @@ import { attachQueue, nextFrame, type Link } from './relay.ts';
 export const PROTOCOL_VERSION = 1;
 export const SUITES: HelloBody['suites'] = ['noise-25519-chachapoly-blake2b'];
 /** v1.11: sync = run.event.rev와 gate.resolved(폰과 PC 연결 끊김에 강하게)를 받는다(폰) / 보낸다(PC). */
-export const CAP = { receipt: 'receipt.v1', receiptV2: 'receipt.v2', cash: 'cash.v1', issue: 'issue.v1', copy: 'copy.v1', share: 'share.v1', approve: 'approve.v1', sync: 'sync.v1', issued: 'issued.v1', unlock: 'unlock.v1', book: 'book.v1', amend: 'amend.v1', report: 'report.v1', docs: 'docs.v1', reportV2: 'report.v2', reportV3: 'report.v3', cpTel: 'cptel.v1', prefs: 'prefs.v1' } as const;
+export const CAP = { receipt: 'receipt.v1', receiptV2: 'receipt.v2', cash: 'cash.v1', issue: 'issue.v1', copy: 'copy.v1', share: 'share.v1', approve: 'approve.v1', sync: 'sync.v1', issued: 'issued.v1', unlock: 'unlock.v1', book: 'book.v1', amend: 'amend.v1', report: 'report.v1', docs: 'docs.v1', reportV2: 'report.v2', reportV3: 'report.v3', reportV4: 'report.v4', cpTel: 'cptel.v1', prefs: 'prefs.v1' } as const;
 const ZERO_HASH = '0'.repeat(64);
 
 export const sessionPrologue = (pairId: string): Uint8Array => concat(utf8(CTX.session), utf8(pairId));
 
 export interface HelloInfo {
   appVersion: string;
-  deviceListVersion: number;
+  /** 서버가 기기 목록을 정한 뒤로(ADR-080 결정 4) PC는 목록 판을 갖지 않아 0을 보낸다. */
+  deviceListVersion?: number;
   asyncSeqMax?: number;
   registryHeadHash?: string;
   capabilities: string[];
@@ -36,7 +37,7 @@ function helloBody(h: HelloInfo): HelloBody {
     appVersion: h.appVersion,
     protocol: PROTOCOL_VERSION,
     suites: SUITES,
-    deviceListVersion: h.deviceListVersion,
+    deviceListVersion: h.deviceListVersion ?? 0,
     asyncSeqMax: h.asyncSeqMax ?? 0,
     registryHeadHash: h.registryHeadHash ?? ZERO_HASH,
     capabilities: h.capabilities,
@@ -59,7 +60,7 @@ async function exchangeHello(ch: Channel, mine: HelloInfo, minProtocol: number, 
   return {
     channel: ch,
     peerHello: peer,
-    deviceListMismatch: peer.deviceListVersion !== mine.deviceListVersion,
+    deviceListMismatch: peer.deviceListVersion !== (mine.deviceListVersion ?? 0),
     registryMismatch: peer.registryHeadHash !== (mine.registryHeadHash ?? ZERO_HASH),
   };
 }

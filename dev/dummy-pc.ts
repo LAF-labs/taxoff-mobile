@@ -2,14 +2,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { WebSocket as WS } from 'ws';
-import { devAcctClaim } from './test-account-key.ts';
 import {
-  AIK_PURPOSES, CAP, DesktopPairing, DeviceTokenCache, ReceiveQueue, VD_PURPOSES, acceptDesktopSession, b64url, certNotAfter, deviceAuthHeaders,
-  drainQueue, ed25519Keygen, hpkeOpen, initialDeviceList, issueCert, makeQBundle, qbundleWindow, relayQueue, requestDeviceToken, sha256Hash,
+  CAP, DesktopPairing, DeviceTokenCache, ReceiveQueue, VD_PURPOSES, acceptDesktopSession, b64url, deviceAuthHeaders,
+  drainQueue, ed25519Keygen, hpkeOpen, makeQBundle, qbundleWindow, relayQueue, requestDeviceToken, sha256Hash,
   softNoiseStatic, softSigner, toHex, uuid4, wsRelayClient, x25519Keygen, docChunkBodies, docListPages,
-  type DesktopKeys, type DeviceListJson, type DocListItem, type DocWantBody, type HttpJson, type Link, type PairRecord, type WebSocketLike,
+  type DesktopKeys, type DocListItem, type DocWantBody, type HttpJson, type Link, type PairRecord, type WebSocketLike,
 } from '../vendor/sax-remote/src/index.ts';
-import { DevAuth } from './dev-auth.ts';
+import { DEV_ACCOUNT_ID, DevAuth } from './dev-auth.ts';
 import { DevRelay } from './relay-server.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -19,15 +18,15 @@ mkdirSync(join(OUT, 'received'), { recursive: true });
 
 const s = x25519Keygen();
 const vd = ed25519Keygen();
-const aik = ed25519Keygen();
 const kv = x25519Keygen();
-const keys: DesktopKeys = { noise: softNoiseStatic(s.secretKey), vd: softSigner(vd.secretKey, VD_PURPOSES), aik: softSigner(aik.secretKey, AIK_PURPOSES), kvPublic: () => kv.publicKey };
+const keys: DesktopKeys = { noise: softNoiseStatic(s.secretKey), vd: softSigner(vd.secretKey, VD_PURPOSES), kvPublic: () => kv.publicKey };
 const deviceId = uuid4();
 const registeredAt = Date.now() - (process.env.DUMMY_NEW_PC ? 3_600_000 : 30 * 86_400_000);
-let deviceList: DeviceListJson = await initialDeviceList(keys.aik, { deviceId, role: 'desktop', noisePub: keys.noise.publicKey, signPub: keys.vd.publicKey, registeredAt });
 
 const ORIGIN = `http://${HOST}`;
-const auth = new DevAuth(keys.aik.publicKey, ORIGIN);
+const auth = new DevAuth(ORIGIN);
+auth.enroll({ deviceId, role: 'desktop', platform: 'darwin', name: '더미 PC', sx: keys.noise.publicKey, vx: keys.vd.publicKey, registeredAt });
+if (process.env.DUMMY_NEW_PC) auth.enroll({ deviceId: uuid4(), role: 'desktop', platform: 'win32', name: '예전 PC', sx: x25519Keygen().publicKey, vx: ed25519Keygen().publicKey, registeredAt: Date.now() - 30 * 86_400_000 });
 const relay = new DevRelay(auth, ORIGIN);
 
 export const fetchJson: HttpJson = async (r) => {
@@ -35,8 +34,7 @@ export const fetchJson: HttpJson = async (r) => {
   const t = await res.text();
   return { status: res.status, body: t ? (JSON.parse(t) as unknown) : null };
 };
-const deskCert = await issueCert(keys.aik, { device_id: deviceId, role: 'desktop', Sx: keys.noise.publicKey, Vx: keys.vd.publicKey, not_after: certNotAfter() });
-const tokens = new DeviceTokenCache(() => requestDeviceToken(fetchJson, ORIGIN, deskCert, keys.vd));
+const tokens = new DeviceTokenCache(() => requestDeviceToken(fetchJson, ORIGIN, deviceId, keys.vd));
 const client = wsRelayClient({
   host: HOST, insecureLocal: true,
   open: (url, headers) => new WS(url, { headers }) as unknown as WebSocketLike,
@@ -87,13 +85,9 @@ async function startPairing(): Promise<string> {
   if (pairing && qr && pairing.state === 'waiting_phone' && !pairing.expired) return qr.text;
   pairing?.cancel();
   const p = new DesktopPairing({
-    keys, deviceList, relayHost: HOST,
-    enrollPhone: async () => {},
-    accountClaim: async () => devAcctClaim(keys.aik.publicKey, 'owner@example.test'),
+    keys, deviceId, accountId: DEV_ACCOUNT_ID, relayHost: HOST,
+    enrollPhone: async (ph) => auth.enroll({ deviceId: ph.deviceId, role: 'mobile', platform: ph.platform, name: ph.name, sx: ph.Sm, vx: ph.Vm, registeredAt: Date.now() }),
     desktopName: '더미 PC',
-    publishDeviceList: async (l) => {
-      deviceList = l;
-    },
     registerMailbox: async (id, r, w) => relay.registerMailbox(b64url(id), toHex(sha256Hash(r)), toHex(sha256Hash(w))),
   });
   pairing = p;
@@ -136,7 +130,7 @@ async function serveMailbox(rec: PairRecord, mbxId: Uint8Array, tok: { read: Uin
     }
     while (!link.closed) {
       const sess = await acceptDesktopSession(link, {
-        noise: keys.noise, pair: rec, hello: { appVersion: 'dummy-pc', deviceListVersion: deviceList.listVersion, capabilities: [CAP.receipt, CAP.receiptV2, CAP.cash, CAP.docs, CAP.copy] },
+        noise: keys.noise, pair: rec, hello: { appVersion: 'dummy-pc', capabilities: [CAP.receipt, CAP.receiptV2, CAP.cash, CAP.docs, CAP.copy] },
         persistTs: async () => {},
       });
       if (!sess) continue;
@@ -188,6 +182,11 @@ const server = createServer(async (req, res) => {
       const dp = req.headers.dpop;
       const r = auth.issue(body, Array.isArray(dp) ? undefined : dp);
       log('device-token', r.status);
+      return send(r.status, JSON.stringify(r.body));
+    }
+    if (req.method === 'GET' && req.url === '/v1/devices') {
+      const dp = req.headers.dpop;
+      const r = auth.list(req.headers.authorization, Array.isArray(dp) ? undefined : dp, `${ORIGIN}/v1/devices`);
       return send(r.status, JSON.stringify(r.body));
     }
     if (req.method === 'GET' && req.url === '/dev/qr') return send(200, await startPairing(), 'text/plain');

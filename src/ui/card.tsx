@@ -331,7 +331,7 @@ export function TotalPick<K extends string>({ options, value, onChange, testID }
               tap();
               onChange(o.key);
             }}
-            style={({ pressed }) => [st.total, { backgroundColor: on ? p.accentSoft : pressed ? p.sunken : p.canvas, borderColor: on ? p.accent : 'transparent' }]}
+            style={({ pressed }) => [st.total, { backgroundColor: pressed && !on ? p.sunken : p.canvas, borderColor: on ? p.ink : 'transparent' }]}
           >
             <T v="meta" c="ink2" lines={1}>
               {o.label}
@@ -392,7 +392,7 @@ const st = StyleSheet.create({
   itemLine: { flexDirection: 'row', alignItems: 'center', gap: space.s3 },
   doneBar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space.s4, minHeight: 44, alignItems: 'center' },
   doneBtn: { paddingHorizontal: space.s2, minHeight: 44, justifyContent: 'center' },
-  total: { flex: 1, minWidth: 0, minHeight: 72, justifyContent: 'center', gap: 2, paddingHorizontal: space.s3, borderRadius: radius.md, borderWidth: 2 },
+  total: { flex: 1, minWidth: 0, minHeight: 72, justifyContent: 'center', gap: 2, paddingHorizontal: space.s3, borderRadius: radius.md, borderWidth: 1.5 },
   choice: { minHeight: size.row, borderRadius: radius.md, paddingHorizontal: space.s4, flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   choiceBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.s3 },
 });

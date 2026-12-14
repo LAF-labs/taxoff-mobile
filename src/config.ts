@@ -15,8 +15,6 @@ export const DEV_RELAY_HOST: string = DEV.devRelayHost;
 
 export const PUBLIC_ORIGIN: string = 'https://tax.laf-co.com';
 
-export const accountKeys = (): readonly string[] => DEV.accountKeys;
-
 export const relayAllowlist = (): readonly string[] => DEV.relayAllowlist;
 
 export const LOCK_AFTER_MS = 30_000;

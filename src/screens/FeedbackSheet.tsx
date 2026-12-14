@@ -32,7 +32,7 @@ export function FeedbackSheet({ onClose, onSent }: { onClose: () => void; onSent
     setBusy(true);
     const v = SaxNative?.appVersion?.();
     const appVersion = v?.version ? `${v.version}${v.build ? ` (${v.build})` : ''}` : 'unknown';
-    const r = await sendFeedback(fetchJson, accountOrigin(), deviceAuthFor(pair.pairId, pair.cert, s.keys.vm), { appVersion, note: text, withShot }).catch((): FeedbackResult => 'failed');
+    const r = await sendFeedback(fetchJson, accountOrigin(), deviceAuthFor(pair.pairId, s.keys.deviceId, s.keys.vm), { appVersion, note: text, withShot }).catch((): FeedbackResult => 'failed');
     setBusy(false);
     if (r === 'sent') onSent(DONE.sent);
     else setBad(DONE[r]);

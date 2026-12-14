@@ -138,7 +138,7 @@ export function MoneyScreen({ go }: { go: (to: HomeRoute) => void }) {
  * 세금계산서가 한 장도 없으면 0원 대신 아직 모른다고 한다(PC 받을 돈 빈 화면과 같은 글).
  * 홈택스 자료를 한 번도 받지 않았으면 모른다, 받았으면 없다. 사본에 그 줄이 없는 PC면 null(그대로 보인다)
  */
-function nothingYet(copy: PhoneCopyBody, side: 'recv' | 'pay'): { title: string; sub: string } | null {
+function nothingYet(copy: PhoneCopyBody, side: 'recv' | 'pay'): { title: string; sub?: string } | null {
   const s = side === 'recv' ? copy.money?.receivable : copy.money?.payable;
   const r = copy.report;
   if (!s || !r || s.unpaidCount || s.reviewCount) return null;
@@ -146,8 +146,8 @@ function nothingYet(copy: PhoneCopyBody, side: 'recv' | 'pay'): { title: string;
   if (any === undefined || any) return null;
   if (r.hometaxTo === null || r.hometaxTo === undefined) {
     return side === 'recv'
-      ? { title: '아직 받을 돈을 몰라요', sub: '홈택스에서 발급한 세금계산서를 가져오면 받을 돈이 여기에 모여요.' }
-      : { title: '아직 낼 돈을 몰라요', sub: '홈택스에서 매입 세금계산서를 가져오면 낼 돈이 여기에 모여요.' };
+      ? { title: '홈택스 자료를 받으면 받을 돈이 보여요' }
+      : { title: '홈택스 자료를 받으면 낼 돈이 보여요' };
   }
   return side === 'recv'
     ? { title: '발급한 세금계산서가 없어요', sub: '세금계산서를 발급하면 받을 날과 입금을 여기서 챙겨요.' }
@@ -243,7 +243,7 @@ function MonthLine({ label, n, strong }: { label: string; n: number | null; stro
   );
 }
 
-function SideCard({ title, s, unpaidWord, onPress, none, testID }: { title: string; s: PayableSummary; unpaidWord: string; onPress?: () => void; none?: { title: string; sub: string } | null; testID?: string }) {
+function SideCard({ title, s, unpaidWord, onPress, none, testID }: { title: string; s: PayableSummary; unpaidWord: string; onPress?: () => void; none?: { title: string; sub?: string } | null; testID?: string }) {
   const p = usePalette();
   if (none) {
     return (
@@ -251,9 +251,11 @@ function SideCard({ title, s, unpaidWord, onPress, none, testID }: { title: stri
         <T v="subStrong">{title}</T>
         <View style={{ gap: space.s0 }}>
           <T v="strong">{none.title}</T>
-          <T v="sub" c="ink2">
-            {none.sub}
-          </T>
+          {none.sub && (
+            <T v="sub" c="ink2">
+              {none.sub}
+            </T>
+          )}
         </View>
       </View>
     );

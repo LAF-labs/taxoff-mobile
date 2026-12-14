@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { shortWon, vatWaitingLine, type CopyReport } from '@sax/remote';
+import { clock } from '../chat';
 import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
 import { Kv, KvRow, Section } from '../ui/card';
@@ -298,8 +299,7 @@ function TotalCard({ title, total, prev, comparable, months, days, gone, trend, 
 }
 const updatedText = (at: number) => {
   const t = new Date(at);
-  const hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
-  return t.toDateString() === new Date().toDateString() ? `오늘 ${hm}` : `${t.getMonth() + 1}월 ${t.getDate()}일 ${hm}`;
+  return `${t.toDateString() === new Date().toDateString() ? '오늘' : `${t.getMonth() + 1}월 ${t.getDate()}일`} ${clock(at)}`;
 };
 const ddayLeft = (today: string, day: string) => Math.round((Date.parse(day) - Date.parse(today)) / 86_400_000);
 

@@ -26,10 +26,6 @@ declare class SaxNativeModule extends NativeModule<Record<string, never>> {
   closePreview?(): Promise<void>;
   /** 월 리포트: HTML을 A4 쪽으로 나눈 PDF로 uri에 쓴다(iOS만). */
   htmlToPdf?(html: string, uri: string): Promise<void>;
-  uxPublic?(tag: string): Promise<string | null>;
-  uxCreate?(tag: string): Promise<string>;
-  uxDelete?(tag: string): Promise<void>;
-  uxGrant?(tag: string, eB64: string, txPubB64: string, aadB64: string, prompt: string): Promise<{ enc: string; ct: string } | null>;
   recognizeTextBoxes?(uri: string): Promise<Array<{ text: string; x: number; y: number; w: number; h: number; conf: number }>>;
 }
 
