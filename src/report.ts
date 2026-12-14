@@ -1,4 +1,5 @@
 import { bigWon, shortWon, type CopyBankCats, type CopyLine, type CopyRank, type CopyReport, type CopyReportMonth, type ReportDoc, type ReportDocPartners, type ReportDocRank } from '@sax/remote';
+import { kstParts } from './kst.ts';
 import type { PcStatus } from './net/pc';
 import type { CachedPhoneCopy } from './net/pcCopy';
 
@@ -326,7 +327,7 @@ export function periodText(month: string, months: Months): string {
 export const reportFileName = (month: string, months: Months) => `택스오프 리포트 ${periodText(month, months)}.pdf`;
 
 const kstText = (ms: number) => {
-  const d = new Date(ms + 9 * 3_600_000);
+  const d = kstParts(ms);
   return `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 };
 

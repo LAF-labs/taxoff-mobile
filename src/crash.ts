@@ -2,13 +2,13 @@ import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { crashReport, type CrashKind, type CrashReport } from '@sax/redaction';
 import { APP_VERSION, BETA_BUILD, PUBLIC_ORIGIN } from './config';
+import { kstDay } from './kst';
 
 const INSTALL = new File(Paths.cache, 'crash-install.json');
 const PENDING = new File(Paths.cache, 'crash-pending.json');
 const PER_LAUNCH = 20;
 const seen = new Set<string>();
 
-const kstDay = (ms: number) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
 
 function readJson<T>(f: File): T | null {
   try {
