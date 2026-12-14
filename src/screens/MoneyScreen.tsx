@@ -104,7 +104,7 @@ export function MoneyScreen({ go }: { go: (to: HomeRoute) => void }) {
       <SideCard
         testID="money-recv"
         title="받을 돈"
-        s={{ unpaidCount: summary.unpaidCount, unpaidTotal: summary.unpaidTotal, overdueCount: summary.overdueCount, overdueTotal: summary.overdueTotal, dueSoonCount: recvSoon.count, dueSoonTotal: recvSoon.total, reviewCount: summary.reviewCount }}
+        s={{ unpaidCount: summary.unpaidCount, unpaidTotal: summary.unpaidTotal, overdueCount: summary.overdueCount, overdueTotal: summary.overdueTotal, dueSoonCount: recvSoon.count, dueSoonTotal: recvSoon.total, reviewCount: summary.reviewCount, unconfirmedCount: summary.unconfirmedCount, unconfirmedTotal: summary.unconfirmedTotal }}
         unpaidWord="안 받음"
         onPress={() => go('recv')}
       />
@@ -141,7 +141,7 @@ export function MoneyScreen({ go }: { go: (to: HomeRoute) => void }) {
 function nothingYet(copy: PhoneCopyBody, side: 'recv' | 'pay'): { title: string; sub?: string } | null {
   const s = side === 'recv' ? copy.money?.receivable : copy.money?.payable;
   const r = copy.report;
-  if (!s || !r || s.unpaidCount || s.reviewCount) return null;
+  if (!s || !r || s.unpaidCount || s.reviewCount || s.unconfirmedCount) return null;
   const any = side === 'recv' ? copy.issued?.length : r.months.some((m) => !!m.purchase.inv.a);
   if (any === undefined || any) return null;
   if (r.hometaxTo === null || r.hometaxTo === undefined) {
@@ -283,7 +283,8 @@ function SideCard({ title, s, unpaidWord, onPress, none, testID }: { title: stri
       <View style={[st.sep, { backgroundColor: p.line }]} />
       {s.overdueCount > 0 && <Line label="기한 지남" n={s.overdueTotal} count={s.overdueCount} ink="late" />}
       {s.dueSoonCount > 0 && <Line label="7일 안" n={s.dueSoonTotal} count={s.dueSoonCount} />}
-      {s.overdueCount === 0 && s.dueSoonCount === 0 && (
+      {s.unconfirmedCount ? <Line label="입금 확인 전" n={s.unconfirmedTotal ?? 0} count={s.unconfirmedCount} /> : null}
+      {s.overdueCount === 0 && s.dueSoonCount === 0 && !s.unconfirmedCount && (
         <T v="sub" c="ink3" testID={testID && `${testID}-calm`}>
           {s.unpaidCount === 0 ? `남은 것이 없어요` : `기한 지난 것도, 7일 안에 올 것도 없어요`}
         </T>
