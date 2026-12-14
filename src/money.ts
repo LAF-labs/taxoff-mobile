@@ -28,6 +28,8 @@ export interface ReceivableView {
 export interface PayableSummary {
   unpaidCount: number;
   unpaidTotal: number;
+  unconfirmedCount?: number;
+  unconfirmedTotal?: number;
   overdueCount: number;
   overdueTotal: number;
   dueSoonCount: number;
@@ -42,6 +44,8 @@ export interface BankSummary {
   hasAccounts: boolean;
   unpaidCount: number;
   unpaidTotal: number;
+  unconfirmedCount?: number;
+  unconfirmedTotal?: number;
   overdueCount: number;
   overdueTotal: number;
   oldestOverdue: { cpName: string | null; writtenOn: string; daysOver: number } | null;
