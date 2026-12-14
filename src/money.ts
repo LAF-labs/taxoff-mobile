@@ -1,6 +1,6 @@
 import { bigWon } from '@sax/remote';
 
-export type ReceivableStatus = 'unpaid' | 'unknown' | 'partial' | 'waiting' | 'received' | 'excluded';
+export type ReceivableStatus = 'unpaid' | 'unknown' | 'partial' | 'waiting' | 'arrived' | 'received' | 'excluded';
 export type AllocMethod = 'account' | 'cash' | 'other_account' | 'offset' | 'other' | 'fee';
 
 export interface ReceivableView {
@@ -149,15 +149,14 @@ export function dueSoon(list: ReceivableView[]): { count: number; total: number 
   return { count: xs.length, total: xs.reduce((a, v) => a + v.remaining, 0) };
 }
 
-const isOpen = (v: ReceivableView) => v.status === 'unpaid' || v.status === 'unknown' || v.status === 'partial';
+const isOpen = (v: ReceivableView) => v.status === 'unpaid' || v.status === 'partial' || v.status === 'waiting';
 
 export function sortOpen(list: ReceivableView[]): ReceivableView[] {
-  const rank = (v: ReceivableView) => (v.status === 'unknown' ? 3 : v.overdue ? 0 : v.dueIn !== null ? 1 : 2);
+  const rank = (v: ReceivableView) => (v.overdue ? 0 : v.dueIn !== null ? 1 : 2);
   return list.filter(isOpen).sort((a, b) => rank(a) - rank(b) || (a.dueIn ?? 0) - (b.dueIn ?? 0) || a.writtenOn.localeCompare(b.writtenOn));
 }
 
 export function dueLine(v: ReceivableView, kind: 'recv' | 'pay'): string {
-  if (v.status === 'unknown') return '거래내역이 오래돼 입금을 확인하지 못했어요';
   if (v.overdue && v.dueIn !== null) return `기한${NB}${-v.dueIn}일${NB}지남`;
   if (v.dueIn === 0) return '오늘까지';
   if (v.dueIn !== null) return `${v.dueIn}일${NB}남음`;

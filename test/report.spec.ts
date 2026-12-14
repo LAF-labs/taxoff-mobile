@@ -74,6 +74,8 @@ describe('폰 월 리포트 사본 읽기(tex ADR-068 결정 8)', () => {
     assert.deepEqual(three.bankIn.map((x) => x.label), ['받을 돈', '이자']);
     // 3분기(7월부터 9월)에는 9월에만 계좌가 있다. 2분기는 계좌가 하나도 없어 통장은 null(0으로 보이지 않는다)
     assert.equal(reportView(COPY, '2026-05', 3).bank, null);
+    const blank = { ...COPY, months: COPY.months.map((m, i) => (i === 11 ? { ...m, sales: { inv: L(null), cr: L(null), card: L(null), cash: L(null) } } : m)) };
+    assert.deepEqual(reportView(blank, '2026-11', 1).sales.total, { amount: null, partial: false }, '받은 칸이 하나도 없는 달은 0원이 아니라 모름');
   });
 
   it('막대는 6칸(1년이면 12칸), 고른 기간 밖은 흐리게, 고른 달 표시', () => {

@@ -20,6 +20,7 @@ const light = {
   onAccent: '#FFFFFF',
   attention: '#8A5A0B',
   attentionSoft: '#FBF3E4',
+  late: '#C8281C',
   /** 취소 아이콘(동그라미 X)에만 쓴다(v3.0 확정 기준). 글자, 면, 단추에는 쓰지 않는다. */
   danger: '#D92D20',
   scrim: '#11111233',
@@ -59,6 +60,7 @@ const dark: typeof light = {
   onAccent: '#0B1226',
   attention: '#E0AE55',
   attentionSoft: '#2E2410',
+  late: '#FF6B5E',
   danger: '#FF6B5E',
   scrim: '#00000080',
   dim: '#000000B8',
@@ -79,7 +81,7 @@ const dark: typeof light = {
   dataBuySoft: '#5C2C2F',
 };
 export type Palette = typeof light;
-export type Ink = 'ink' | 'ink2' | 'ink3' | 'ink4' | 'onInk' | 'accent' | 'attention' | 'onCamera';
+export type Ink = 'ink' | 'ink2' | 'ink3' | 'ink4' | 'onInk' | 'accent' | 'attention' | 'late' | 'onCamera';
 
 export const space = { s0: 2, s1: 4, s2: 8, s3: 12, s4: 16, s5: 20, s6: 28, s7: 40 } as const;
 /** tip = 말풍선(기준판 sx-tip, 리포트 막대를 누르고 있을 때) */

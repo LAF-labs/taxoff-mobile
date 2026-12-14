@@ -141,7 +141,10 @@ const optional = (ls: CopyLine[]): Line => {
   const known = ls.filter((l) => l.a !== null);
   return { amount: known.length ? known.reduce((s, l) => s + l.a!, 0) : null, partial: false };
 };
-const totalOf = (all: Line[], strict: Line[]): Line => ({ amount: all.reduce((s, l) => s + (l.amount ?? 0), 0), partial: strict.some((l) => l.amount === null || l.partial) });
+const totalOf = (all: Line[], strict: Line[]): Line =>
+  strict.every((l) => l.amount === null) && all.every((l) => !l.amount)
+    ? { amount: null, partial: false }
+    : { amount: all.reduce((s, l) => s + (l.amount ?? 0), 0), partial: strict.some((l) => l.amount === null || l.partial) };
 
 function salesOf(ms: CopyReportMonth[]): ReportSales {
   const inv = line(ms.map((m) => m.sales.inv));

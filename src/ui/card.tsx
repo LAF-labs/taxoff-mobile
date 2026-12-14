@@ -121,16 +121,17 @@ export function Kv({ children, testID }: { children: ReactNode; testID?: string 
  * 라벨과 값 한 줄. total은 합계(굵게). onPress가 있으면 고를 수 있는 값(값 뒤 꺾쇠), edit이면 눌러서 그 자리에서 고치는 값(꺾쇠 없음).
  * children은 값 자리에 다른 것을 둘 때.
  */
-export function KvRow({ label, value, total, onPress, edit, children, quiet, warn, testID }: {
+export function KvRow({ label, value, total, onPress, edit, children, quiet, warn, late, testID }: {
   label: string; value?: string; total?: boolean; onPress?: () => void; edit?: boolean; children?: ReactNode; quiet?: boolean;
   /** 확인 못 한 값, 기간 일부만 받은 값(attention 글자, 리포트) */
   warn?: boolean;
+  late?: boolean;
   testID?: string;
 }) {
   const p = usePalette();
   if (children == null && shown(value) === null) return null;
   const v = children ?? (
-    <T v={total ? 'subFigure' : 'subValue'} c={warn ? 'attention' : quiet ? 'ink4' : 'ink'} style={st.kvV} testID={testID}>
+    <T v={total ? 'subFigure' : 'subValue'} c={warn ? 'attention' : late ? 'late' : quiet ? 'ink4' : 'ink'} style={st.kvV} testID={testID}>
       {value}
     </T>
   );
@@ -330,7 +331,7 @@ export function TotalPick<K extends string>({ options, value, onChange, testID }
               tap();
               onChange(o.key);
             }}
-            style={({ pressed }) => [st.total, { backgroundColor: on ? p.accentSoft : pressed ? p.sunken : p.canvas, borderColor: on ? p.accent : 'transparent' }]}
+            style={({ pressed }) => [st.total, { backgroundColor: pressed && !on ? p.sunken : p.canvas, borderColor: on ? p.ink : 'transparent' }]}
           >
             <T v="meta" c="ink2" lines={1}>
               {o.label}
@@ -391,7 +392,7 @@ const st = StyleSheet.create({
   itemLine: { flexDirection: 'row', alignItems: 'center', gap: space.s3 },
   doneBar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space.s4, minHeight: 44, alignItems: 'center' },
   doneBtn: { paddingHorizontal: space.s2, minHeight: 44, justifyContent: 'center' },
-  total: { flex: 1, minWidth: 0, minHeight: 72, justifyContent: 'center', gap: 2, paddingHorizontal: space.s3, borderRadius: radius.md, borderWidth: 2 },
+  total: { flex: 1, minWidth: 0, minHeight: 72, justifyContent: 'center', gap: 2, paddingHorizontal: space.s3, borderRadius: radius.md, borderWidth: 1.5 },
   choice: { minHeight: size.row, borderRadius: radius.md, paddingHorizontal: space.s4, flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   choiceBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.s3 },
 });

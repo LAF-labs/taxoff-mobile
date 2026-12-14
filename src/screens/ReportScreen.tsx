@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { shortWon, vatWaitingLine, type CopyReport } from '@sax/remote';
+import { clock } from '../chat';
 import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
 import { Kv, KvRow, Section } from '../ui/card';
-import { bigWon, Button, Empty, Group, Notice, Row, Screen, Seg, T, TextButton } from '../ui/kit';
+import { bigWon, Button, Empty, Group, josa, Notice, Row, Screen, Seg, T, TextButton } from '../ui/kit';
 import { BarChart, Donut, InfoMark, Legend, midColor, MonthStep, RankRows, Stack, Tip, Trend, type BarCol, type RankItem } from '../ui/report';
 import { Sheet } from '../ui/sheet';
 import { averageOf, clampMonth, ddayText, headlineText, partnerMonths, periodText, prevName, trendText, whyOf, reportView, reportWait, shiftMonth, spanText, topOf, WINDOWS, type ChartCol, type Line, type Months, type Rank, type RankRow, type ReportWait } from '../report';
@@ -136,7 +137,7 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
 
       {missing.length > 0 && (
         <Notice icon testID="report-missing">
-          {`${missing.join(', ')}${missing.at(-1) === '통장' ? '은' : '는'} 아직 몰라요`}
+          {`${josa(missing.join(', '), '은', '는')} 아직 몰라요`}
         </Notice>
       )}
 
@@ -219,12 +220,18 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
 
       {v.recv && (
         <Section title="받을 돈" testID="report-receivable">
-          <Stack parts={[{ share: v.recv.got, color: p.dataSale }, { share: v.recv.left - v.recv.lateA, color: p.dataSaleMuted }, { share: v.recv.lateA, color: p.attention }]} />
-          <Kv>
-            <KvRow label="받은 돈" value={won(v.recv.got)} />
-            <KvRow label="기다리는 돈" value={won(v.recv.left - v.recv.lateA)} />
-            {v.recv.lateN > 0 && <KvRow label={`기한 지남 ${v.recv.lateN.toLocaleString('ko-KR')}건`} value={won(v.recv.lateA)} warn />}
-          </Kv>
+          {v.bank ? (
+            <>
+              <Stack parts={[{ share: v.recv.left - v.recv.lateA, color: p.lineStrong }, { share: v.recv.lateA, color: p.late }]} />
+              <Kv>
+                <KvRow label="기다리는 돈" value={won(v.recv.left - v.recv.lateA)} />
+                {v.recv.lateN > 0 && <KvRow label={`기한 지남 ${v.recv.lateN.toLocaleString('ko-KR')}건`} value={won(v.recv.lateA)} late />}
+                <KvRow label="남은 돈" value={won(v.recv.left)} total />
+              </Kv>
+            </>
+          ) : (
+            <T v="sub" c="ink3">통장을 연결하면 보여요</T>
+          )}
           <TextButton label="받을 돈 보기" onPress={onMoney} testID="report-receivable-money" />
         </Section>
       )}
@@ -292,8 +299,7 @@ function TotalCard({ title, total, prev, comparable, months, days, gone, trend, 
 }
 const updatedText = (at: number) => {
   const t = new Date(at);
-  const hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
-  return t.toDateString() === new Date().toDateString() ? `오늘 ${hm}` : `${t.getMonth() + 1}월 ${t.getDate()}일 ${hm}`;
+  return `${t.toDateString() === new Date().toDateString() ? '오늘' : `${t.getMonth() + 1}월 ${t.getDate()}일`} ${clock(at)}`;
 };
 const ddayLeft = (today: string, day: string) => Math.round((Date.parse(day) - Date.parse(today)) / 86_400_000);
 
@@ -379,7 +385,7 @@ function PartnerSheet({ copy, span, side, row, onClose, onMoney }: { copy: CopyR
       <Kv>
         <KvRow label={`${span} ${what}`} value={won(row.amount)} />
         {row.left !== undefined && <KvRow label={owed} value={won(row.left)} />}
-        {!!row.late && <KvRow label="기한 지남" value={won(row.late)} warn />}
+        {!!row.late && <KvRow label="기한 지남" value={won(row.late)} late />}
         {row.pm && row.pm.d !== null && <KvRow label={sale ? '받기까지' : '내기까지'} value={`평균 ${row.pm.d}일`} />}
       </Kv>
       {row.pm && (
