@@ -10,6 +10,7 @@ import { checkPairedPc } from '../net/devauth';
 import { identityLines } from '../pairing/identity';
 import { confirmLeaveThisPhone } from './leavePhone';
 import { leavePc, relayFor } from '../net/pc';
+import { carryToNewPc } from '../net/pcSwitch';
 import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
 import { Button, Notice, Screen, StatusDot, T, success } from '../ui/kit';
@@ -148,8 +149,7 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
     if (gone.current) return;
     try {
       await inflight(() => s.update((d) => ({
-        ...d,
-        pcCopy: d.pair?.desktopDeviceId === r.desktopDeviceId ? d.pcCopy : undefined,
+        ...(d.pair?.desktopDeviceId === r.desktopDeviceId ? d : carryToNewPc(d)),
         pair: {
           pairId: r.pairId, desktopStatic: b64(r.desktopStatic), desktopVd: b64(r.desktopVd), desktopDeviceId: r.desktopDeviceId,
           accountId: r.identity.accountId, desktopName: r.identity.desktopName,
