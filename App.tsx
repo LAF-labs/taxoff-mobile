@@ -31,7 +31,7 @@ import { TextSizeHost } from './src/ui/TextSizeHost';
 import { BizRegScreen } from './src/screens/BizRegScreen';
 import { RunScreen } from './src/screens/RunScreen';
 import { SessionProvider } from './src/session';
-import { emptyData, loadData, type AppData } from './src/storage/state';
+import { loadData, type AppData } from './src/storage/state';
 import { usePalette } from './src/theme';
 import { T } from './src/ui/kit';
 
@@ -93,11 +93,14 @@ export default function App() {
   const onUnlocked = async (keys: DeviceKeys, created = false) => {
     await settling.current;
     keysRef.current = keys;
-    let data = emptyData();
+    let data: AppData;
     try {
       data = await loadData(keys.fileKey);
     } catch {
-      // 상태 파일 봉인이 깨졌으면 빈 상태로 시작한다(페어링을 다시 한다)
+      forget(keys);
+      keysRef.current = null;
+      setBootErr(true);
+      return;
     }
     setBoot({ hasDevice: true, onboarded: true });
     if (created && !data.pair) {
