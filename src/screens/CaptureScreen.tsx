@@ -14,6 +14,7 @@ import { FIELD_KEY, editInvoiceForm, emptyInvoiceForm, formFrom, invoiceOf, type
 import { ocrEngine } from '../capture/ocr';
 import { PDF_LINE, pickPhoto } from '../capture/pick';
 import { parseReceipt, validBizNo } from '../capture/parser';
+import { kstDay } from '../kst';
 import { useSession } from '../session';
 import { deleteQuietly, sweepCaptureTemps } from '../storage/files';
 import { radius, space, usePalette } from '../theme';
@@ -170,7 +171,8 @@ export function CaptureScreen({ onDone, preview }: { onDone: () => void; preview
       c.amount = n;
     }
     if (f.issuedOn) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(f.issuedOn) || Number.isNaN(Date.parse(`${f.issuedOn}T00:00:00Z`))) return '날짜는 2026-11-05처럼 적어 주세요.';
+      const at = Date.parse(`${f.issuedOn}T00:00:00Z`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f.issuedOn) || !Number.isFinite(at) || kstDay(at) !== f.issuedOn) return '날짜는 2026-11-05처럼 적어 주세요.';
       c.issuedOn = f.issuedOn;
     }
     if (f.merchant.trim()) c.merchant = f.merchant.trim().slice(0, 80);
