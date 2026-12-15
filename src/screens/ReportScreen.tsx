@@ -8,7 +8,7 @@ import { Kv, KvRow, Section } from '../ui/card';
 import { bigWon, Button, Empty, Group, josa, Notice, Row, Screen, Seg, T, TextButton } from '../ui/kit';
 import { BarChart, Donut, InfoMark, Legend, midColor, MonthStep, RankRows, Stack, Tip, Trend, type BarCol, type RankItem } from '../ui/report';
 import { Sheet } from '../ui/sheet';
-import { averageOf, clampMonth, ddayText, headlineText, partnerMonths, periodText, prevName, trendText, whyOf, reportView, reportWait, shiftMonth, spanText, topOf, WINDOWS, type ChartCol, type Line, type Months, type Rank, type RankRow, type ReportWait } from '../report';
+import { averageOf, clampMonth, ddayText, headlineText, partnerMonths, periodText, prevName, trendText, vatDueOf, vatTitle, whyOf, reportView, reportWait, shiftMonth, spanText, topOf, WINDOWS, type ChartCol, type Line, type Months, type Rank, type RankRow, type ReportWait } from '../report';
 import { canReportPdf, shareReportPdf } from '../reportPdf';
 import type { HomeRoute } from './HomeScreen';
 
@@ -106,7 +106,7 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
   // 매출은 어디서, 매입은 어디로: 거래처별(2026-11-28 대표: 계산서인지 카드인지보다 어디인지가 궁금하다). 계산서가 없는 매출과 매입은 한 조각
   const saleSlices = slicesOf(v.ranks?.ps, [v.sales.card, v.sales.cr, v.sales.cash], '카드와 현금 손님', [p.dataSale, midColor(p.dataSale, p.dataSaleMuted), p.dataSaleMuted], [p.ink4, p.ink3], (row) => setOpen({ kind: 'partner', side: 'sale', row }));
   const buySlices = slicesOf(v.ranks?.pp, [v.purchase.card, v.purchase.cr, v.purchase.rcpt, v.purchase.pay], '카드, 영수증, 급여', [p.dataBuy, midColor(p.dataBuy, p.dataBuyMuted), p.dataBuyMuted], [p.ink4, p.ink3], (row) => setOpen({ kind: 'partner', side: 'purchase', row }));
-  const vatDue = v.vat && v.vat.s !== null && v.vat.p !== null ? v.vat.s - v.vat.p : null;
+  const vatDue = v.vat ? vatDueOf(v.vat) : null;
   const headline = headlineText(v, v.chart.some((c) => !!c.lastYear?.amount));
   const why = whyOf(v);
   const savePdf = async () => {
@@ -145,7 +145,7 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
       <TotalCard title="매입" testID="report-purchase" total={v.purchase.total} prev={v.prev?.purchase} comparable={v.prev?.comparable.purchase} months={months} days={v.days} gone={v.gone} trend={<Trend values={v.chart.map((c) => (c.future ? null : c.purchase.total.amount))} labels={[v.chart[0]!.label, v.chart.at(-1)!.label]} color={p.dataBuy} testID="report-purchase-trend" />} />
       {v.vat && (
         <Section
-          title={`부가세 ${v.vat.h}기`}
+          title={vatTitle(v.vat)}
           testID="report-vat"
           side={
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2 }}>
