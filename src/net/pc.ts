@@ -251,7 +251,7 @@ async function viaLive(d: SyncDeps, pair: Pair): Promise<SyncResult | { why: str
     if (copy) await onCopy(copy);
     const px = await enrollPx(early, s.peerHello.capabilities, { pairId: pair.pairId, deviceId: d.keys.deviceId, vm: d.keys.vm, px: d.px ?? null, onCopy }).catch(() => null);
     if (px) await d.update((x) => ({ ...x, px }));
-    const flushed = await flushOutbox(early, d.outbox);
+    const flushed = await flushOutbox(tapping(early, held, new Set(['phone.copy'])), d.outbox);
     if (flushed.sent.length) {
       const sent = new Set(flushed.sent);
       await d.update((x) => ({
