@@ -28,6 +28,7 @@ export interface Job {
   gate?: PhoneGate;
   run?: RunView;
   pcOnly?: boolean;
+  sent?: boolean;
   wait?: 'pcBusy' | 'newDay';
   /** 증명서 발급(ADR-074 결정 3): 카드에 보일 사용 용도, 제출처, 주민번호 공개 */
   cert?: Array<{ label: string; value: string }>;
@@ -56,6 +57,7 @@ const STATE_ACTION: Record<JobState, { key: JobAction; label: string } | null> =
 };
 
 export function actionFor(job: Job, state: JobState): { key: JobAction; label: string } | null {
+  if (state === 'entrusted' && job.sent) return null;
   if (state === 'needPc' && job.pcOnly && job.run) return { key: 'dismiss', label: '치우기' };
   if (job.wait === 'newDay') return { key: 'redate', label: '오늘 날짜로 맡기기' };
   return STATE_ACTION[state];

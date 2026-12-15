@@ -349,7 +349,7 @@ export function jobOf(c: PhoneCmd): Job {
   if (needsRedate(c)) return { ...base, state: 'phoneWaiting', wait: 'newDay', waitDay: c.req.day };
   if (busyWaiting(c)) return { ...base, state: 'phoneWaiting', wait: 'pcBusy' };
   const run = runViewOf(c);
-  if (!run) return { ...base, state: 'entrusted' };
+  if (!run) return { ...base, state: 'entrusted', ...(c.sentAt || c.queuedAt ? { sent: true } : {}) };
   const gate = c.phase === 'approve' ? openGate(c) : null;
   if (gate && run.kind === 'running') return { ...base, state: 'approval', run, gate };
   const reason = c.phase === 'approve' && c.code ? PC_CODE_REASON[c.code] : undefined;
