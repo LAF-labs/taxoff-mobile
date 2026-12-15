@@ -66,7 +66,7 @@ export function deviceApprovalKey(native: Partial<PxNative> | null | undefined, 
       try {
         der = await n.pxSign(tag, b64(concat(utf8(ctx), bytes)), PX_PROMPT);
       } catch (e) {
-        if (/px_sign_failed|px_missing/.test(String((e as Error)?.message ?? e))) await n.pxDelete(tag).catch(() => undefined);
+        if (/px_missing|px_sign_failed:-(25293|25300)$/.test(String((e as Error)?.message ?? e))) await n.pxDelete(tag).catch(() => undefined);
         return null;
       }
       if (der === null) return null;
