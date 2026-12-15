@@ -1,5 +1,4 @@
 import type { Thumb } from '../capture/thumb';
-import type { MoneySnapshot } from '../money';
 import type { PhoneCmd } from '../phoneCmd';
 import type { BookCmd } from '../book';
 import type { VatPref } from '../prefs';
@@ -71,7 +70,6 @@ export interface AppData {
   recent: RecentRecord[];
   queueSeq: number;
   qbundleSeq: number;
-  money?: MoneySnapshot | null;
   pcCopy?: CachedPhoneCopy | null;
   cmds?: PhoneCmd[];
   /** 폰에서 넣거나 고친 거래처. PC가 받아 사본에 실을 때까지 둔다(tex ADR-066). */

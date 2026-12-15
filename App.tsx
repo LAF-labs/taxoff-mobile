@@ -29,9 +29,6 @@ import { installWakeTap } from './src/notify/push';
 import { showCard } from './src/cardFocus';
 import { TextSizeHost } from './src/ui/TextSizeHost';
 import { BizRegScreen } from './src/screens/BizRegScreen';
-import { MoneyListScreen } from './src/screens/MoneyListScreen';
-import { MarkReceivedScreen } from './src/screens/MarkReceivedScreen';
-import { MoneyProvider } from './src/moneyStore';
 import { RunScreen } from './src/screens/RunScreen';
 import { SessionProvider } from './src/session';
 import { emptyData, loadData, type AppData } from './src/storage/state';
@@ -142,7 +139,6 @@ export default function App() {
         <TextSizeHost>
         <QueueProvider>
         {}
-        <MoneyProvider status={unlocked.data.money ? 'ready' : 'none'} snap={unlocked.data.money ?? null}>
         {(route === 'tabs' || (route === 'pair' && !firstPair)) && <MainScreen tab={tab} onTab={setTab} go={go} />}
         {route === 'pair' && (
           <View style={firstPair ? { flex: 1 } : StyleSheet.absoluteFill}>
@@ -180,9 +176,6 @@ export default function App() {
             }}
           />
         )}
-        {route === 'recv' && <MoneyListScreen kind="recv" onDone={back} onMark={() => go('mark')} />}
-        {route === 'pay' && <MoneyListScreen kind="pay" onDone={back} onMark={() => go('mark')} />}
-        {route === 'mark' && <MarkReceivedScreen onDone={back} />}
         {route === 'bizreg' && <BizRegScreen onDone={back} onSaved={back} onUseExisting={back} />}
         {route === 'devices' && (
           <DevicesScreen
@@ -213,7 +206,6 @@ export default function App() {
             setStack(['tabs']);
           }}
         />
-        </MoneyProvider>
         </QueueProvider>
         </TextSizeHost>
       </SessionProvider>

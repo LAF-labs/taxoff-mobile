@@ -31,7 +31,7 @@ import { MAX_FONT_SCALE, TextSizeContext, radius, size, space, textScale, type, 
 import { Button, Check, Chevron, Pill, T, ago, success, tap, won, type Tone } from '../ui/kit';
 import { CAPSULE_SIDE, Capsule, DOWN_GAP, DownButton, FloatPill, ShellTop, TOP_SPACE, useKeyboardShown } from '../ui/float';
 
-export type HomeRoute = 'pair' | 'capture' | 'cash' | 'settings' | 'devices' | 'issue' | 'queue' | 'inbox' | 'run' | 'bizreg' | 'recv' | 'pay' | 'mark';
+export type HomeRoute = 'pair' | 'capture' | 'cash' | 'settings' | 'devices' | 'issue' | 'queue' | 'inbox' | 'run' | 'bizreg';
 
 export function pcLine(pc: PcStatus, lastSeen: number | null): { tone: Tone; label: string; sub?: string; busy?: boolean } {
   switch (pc) {
