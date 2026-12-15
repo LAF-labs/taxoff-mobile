@@ -4,8 +4,8 @@ import type { Counterparty } from '../issue.ts';
 import { phoneCopyFrom } from '../offline/copy.ts';
 import { customersOf, type BookCmd, type Customer } from '../book.ts';
 
-/** reportCap: 이 사본을 보낸 PC가 report.v1을 알렸는지(리포트가 없을 때 옛 PC인지, PC가 만들지 못했는지 가른다) */
-export type CachedPhoneCopy = PhoneCopyBody & { ownerDesktopDeviceId?: string; reportCap?: boolean };
+/** reportCap: 이 사본을 보낸 PC가 report.v1을 알렸는지(리포트가 없을 때 옛 PC인지, PC가 만들지 못했는지 가른다). reportAsOf: 리포트를 새 사본이 아니라 옛 사본에서 이어받았을 때 그 옛 사본의 시각 */
+export type CachedPhoneCopy = PhoneCopyBody & { ownerDesktopDeviceId?: string; reportCap?: boolean; reportAsOf?: number };
 
 export const PHONE_CAPS: readonly string[] = [CAP.copy, CAP.issue, CAP.sync, CAP.issued, CAP.book, CAP.amend, CAP.report, CAP.docs, CAP.reportV2, CAP.reportV3, CAP.moneyV2, CAP.cpTel, CAP.prefs];
 
@@ -31,7 +31,8 @@ export function newerCopy(have: CachedPhoneCopy | null | undefined, got: CachedP
   if (have && have.asOf >= got.asOf) return have;
   const same = !!have?.ownerDesktopDeviceId && have.ownerDesktopDeviceId === got.ownerDesktopDeviceId;
   if (!same) return got;
-  return { ...got, ...(!got.money && have!.money ? { money: have!.money } : {}), ...(!got.report && have!.report ? { report: have!.report } : {}) };
+  const keepReport = !got.report && have!.report;
+  return { ...got, ...(!got.money && have!.money ? { money: have!.money } : {}), ...(keepReport ? { report: have!.report, reportAsOf: have!.reportAsOf ?? have!.asOf } : {}) };
 }
 
 /** '2026-11-03' → '11월 3일'. */

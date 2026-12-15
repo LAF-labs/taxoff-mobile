@@ -67,7 +67,7 @@ export function ReportScreen({ go, onMoney, onAsk, preview }: { go: (to: HomeRou
       </Screen>
     );
   }
-  return <Report copy={copy} copyAt={s.data.pcCopy?.asOf ?? null} onMoney={onMoney} onAsk={onAsk} preview={preview} />;
+  return <Report copy={copy} copyAt={s.data.pcCopy?.reportAsOf ?? s.data.pcCopy?.asOf ?? null} onMoney={onMoney} onAsk={onAsk} preview={preview} />;
 }
 
 function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; copyAt: number | null; onMoney: () => void; onAsk?: (text: string) => void; preview?: ReportPreview }) {
