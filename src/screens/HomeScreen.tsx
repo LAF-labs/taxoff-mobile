@@ -31,7 +31,7 @@ import { MAX_FONT_SCALE, TextSizeContext, radius, size, space, textScale, type, 
 import { Button, Check, Chevron, Pill, T, ago, success, tap, won, type Tone } from '../ui/kit';
 import { CAPSULE_SIDE, Capsule, DOWN_GAP, DownButton, FloatPill, ShellTop, TOP_SPACE, useKeyboardShown } from '../ui/float';
 
-export type HomeRoute = 'pair' | 'capture' | 'cash' | 'connection' | 'settings' | 'devices' | 'issue' | 'queue' | 'inbox' | 'run' | 'bizreg' | 'recv' | 'pay' | 'mark';
+export type HomeRoute = 'pair' | 'capture' | 'cash' | 'settings' | 'devices' | 'issue' | 'queue' | 'inbox' | 'run' | 'bizreg' | 'recv' | 'pay' | 'mark';
 
 export function pcLine(pc: PcStatus, lastSeen: number | null): { tone: Tone; label: string; sub?: string; busy?: boolean } {
   switch (pc) {
@@ -807,12 +807,7 @@ function Starter({ phoneAnswers, partner, onPick }: { phoneAnswers: boolean; par
   const examples = phoneAnswers ? ['지난주에 발급한 것 보여 줘', '받을 돈 알려 줘', issue] : [issue, '이번 달 매출이 얼마야?', '받을 돈 알려 줘'];
   return (
     <View style={st.starter} testID="chat-starter">
-      <View style={{ gap: space.s1 }}>
-        <T v="strong">{phoneAnswers ? 'PC가 꺼져 있어도 물어볼 수 있어요' : '말로 시키면 PC가 해요'}</T>
-        <T v="sub" c="ink2">
-          {phoneAnswers ? 'PC가 넘겨 둔 기록으로 폰이 답해요. 발급은 PC를 켜면 시작해요.' : '평소 말하듯 적어 주세요. 예를 들면 이렇게요.'}
-        </T>
-      </View>
+      <T v="strong">{phoneAnswers ? 'PC가 꺼져 있어도 물어볼 수 있어요' : '말로 시키면 PC가 해요'}</T>
       <View style={st.examples}>
         {examples.map((x) => (
           <Chip key={x} label={x} onPress={() => onPick(x)} testID="chat-example" />
@@ -971,12 +966,9 @@ function MenuRow({ label, hint, onPress, testID }: { label: string; hint: string
       }}
       style={({ pressed }) => [st.menuRow, pressed && { backgroundColor: p.sunken }]}
     >
-      <View style={{ flex: 1, gap: 2 }}>
-        <T v="subStrong">{label}</T>
-        <T v="meta" c="ink3">
-          {hint}
-        </T>
-      </View>
+      <T v="body" style={{ flex: 1 }}>
+        {label}
+      </T>
       <Chevron color={p.ink4} />
     </Pressable>
   );

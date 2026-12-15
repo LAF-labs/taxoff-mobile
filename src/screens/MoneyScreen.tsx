@@ -7,6 +7,8 @@ import { useMoney } from '../moneyStore';
 import { useSession } from '../session';
 import { radius, space, usePalette, type Ink } from '../theme';
 import { Button, Chevron, Empty, Notice, Screen, T } from '../ui/kit';
+import { Kv, KvRow, Section } from '../ui/card';
+import { Stack } from '../ui/report';
 import type { HomeRoute } from './HomeScreen';
 
 type MoneyWait = 'off' | 'loading' | 'not_made';
@@ -27,7 +29,7 @@ export function MoneyScreen({ go }: { go: (to: HomeRoute) => void }) {
   if (!paired) {
     return (
       <Screen title="받을 돈" shell scroll={false} testID="money">
-        <Empty testID="money-unpaired" title="PC와 연결하면 돈 흐름이 보여요" sub="먼저 이 폰을 PC와 연결해 주세요." action={<Button label="PC와 연결" onPress={() => go('pair')} />} />
+        <Empty testID="money-unpaired" title="PC와 연결하면 돈 흐름이 보여요" action={<Button label="PC와 연결" onPress={() => go('pair')} />} />
       </Screen>
     );
   }
@@ -52,8 +54,7 @@ export function MoneyScreen({ go }: { go: (to: HomeRoute) => void }) {
         <Empty
           testID={`money-none-${wait}`}
           title={WAIT_TEXT[wait]}
-          sub={wait === 'not_made' ? undefined : '한 번 받으면 PC가 꺼져 있어도 마지막 값을 보여 드려요.'}
-          action={wait === 'off' ? <Button kind="secondary" label="연결한 PC 보기" onPress={() => go('connection')} /> : undefined}
+          action={wait === 'off' ? <Button kind="secondary" label="연결한 PC 보기" onPress={() => go('devices')} /> : undefined}
         />
       </Screen>
     );
@@ -155,74 +156,82 @@ function nothingYet(copy: PhoneCopyBody, side: 'recv' | 'pay'): { title: string;
 }
 
 function CopyMoney({ money, copy }: { money: NonNullable<PhoneCopyBody['money']>; copy: PhoneCopyBody }) {
-  const p = usePalette();
   const cf = money.cashflow;
   const noAcct = money.accounts === 0;
   const alert = cf?.alerts?.[0];
-  const unsure = cf && (!cf.complete || cf.inTotal == null || cf.outTotal == null || cf.net == null);
+  const unsure = !!cf && (!cf.complete || cf.inTotal == null || cf.outTotal == null || cf.net == null);
   const missing = cf?.missing?.filter(Boolean) ?? [];
-  const unsureText = `확인하지 못했어요. ${missing.length ? `${missing.slice(0, 2).join(', ')}${missing.length > 2 ? ` 외 ${missing.length - 2}개` : ''} 계좌` : '일부 계좌'} 거래내역이 이 달을 다 덮지 못해요`;
+  const unsureText = `${missing.length ? `${missing.slice(0, 2).join(', ')}${missing.length > 2 ? ` 외 ${missing.length - 2}개` : ''} 계좌` : '일부 계좌'} 거래내역이 이 달을 다 덮지 못해요`;
   const monthNo = cf ? Number(cf.month.slice(5, 7)) : null;
   const n30 = cf && (cf.in30 != null || cf.out30 != null);
   return (
-    <Screen title="받을 돈" shell testID="money">
+    <Screen title="받을 돈" shell gap={space.s4} testID="money">
+      <T v="meta" c="ink3" style={{ textAlign: 'right' }} testID="money-basis">
+        {`${relWhen(money.asOf)} 기준`}
+      </T>
       {alert && <Notice testID={`money-alert-${alert.kind}`}>{alert.text}</Notice>}
 
-      <View style={{ gap: space.s2 }}>
-        {noAcct || !cf ? (
-          <View style={[st.card, { backgroundColor: p.tint }]} testID="money-no-account">
-            <T v="subStrong">{noAcct ? '연결된 계좌가 아직 없어요' : '이번 달 흐름은 아직 못 받았어요'}</T>
-            <T v="sub" c="ink2">
-              {noAcct ? '연결하면 들어온 돈과 나간 돈이 보여요. 지금 받을 돈은 세금계산서 기준이에요.' : '받을 돈과 낼 돈 요약만 먼저 보여 드려요.'}
-            </T>
-          </View>
-        ) : (
-          <View style={[st.card, { backgroundColor: p.tint }]} testID="money-month">
-            <T v="label" c="ink3">
-              {monthNo}월
-            </T>
-            <MonthLine label="들어온 돈" n={unsure && !cf.complete ? null : cf.inTotal ?? null} />
-            <MonthLine label="나간 돈" n={unsure && !cf.complete ? null : cf.outTotal ?? null} />
-            <MonthLine label="남은 돈" n={unsure && !cf.complete ? null : cf.net ?? null} strong />
-            {unsure && (
-              <T v="meta" c="attention" testID="money-unsure">
-                {unsureText}
-              </T>
-            )}
-          </View>
-        )}
-        <T v="meta" c="ink3" style={{ paddingHorizontal: space.s1 }} testID="money-basis">
-          {`${relWhen(money.asOf)}에 PC에서 받은 값이에요${money.accounts ? `. 계좌${NB}${money.accounts}개를 봤어요` : ''}`}
-        </T>
-      </View>
+      <SideSection testID="money-recv" title="받을 돈" s={money.receivable} none={nothingYet(copy, 'recv')} />
+      <SideSection testID="money-pay" title="낼 돈" s={money.payable} none={nothingYet(copy, 'pay')} />
 
-      <SideCard testID="money-recv" title="받을 돈" s={money.receivable} unpaidWord="안 받음" none={nothingYet(copy, 'recv')} />
-      <SideCard testID="money-pay" title="낼 돈" s={money.payable} unpaidWord="안 냄" none={nothingYet(copy, 'pay')} />
-      <T v="meta" c="ink3" style={{ paddingHorizontal: space.s1 }} testID="money-list-on-pc">
-        건별 목록은 아직 폰에서 볼 수 없어요
-      </T>
+      <Section title={noAcct || !cf ? '통장' : `${monthNo}월 통장`} testID={noAcct || !cf ? 'money-no-account' : 'money-month'}>
+        {noAcct || !cf ? (
+          <T v="sub" c="ink3">{noAcct ? '계좌를 연결하면 들어온 돈과 나간 돈이 보여요' : '이번 달 흐름은 아직 못 받았어요'}</T>
+        ) : (
+          <Kv>
+            <KvRow label="들어온 돈" value={unsure && !cf.complete ? '확인 못 함' : moneyText(cf.inTotal)} warn={unsure && !cf.complete} />
+            <KvRow label="나간 돈" value={unsure && !cf.complete ? '확인 못 함' : moneyText(cf.outTotal)} warn={unsure && !cf.complete} />
+            <KvRow label="남은 돈" value={unsure && !cf.complete ? '확인 못 함' : moneyText(cf.net)} warn={unsure && !cf.complete} total />
+          </Kv>
+        )}
+        {unsure && (
+          <T v="meta" c="attention" testID="money-unsure">
+            {unsureText}
+          </T>
+        )}
+      </Section>
 
       {!noAcct && n30 && (
-        <View style={{ gap: space.s2 }}>
-          <T v="label" c="ink3" style={{ paddingHorizontal: space.s1 }}>
-            앞으로 30일
-          </T>
-          <View style={[st.card, { backgroundColor: p.tint }]} testID="money-next30">
-            <MonthLine label="들어올 돈" n={cf.in30 ?? null} />
-            <MonthLine label="나갈 돈" n={cf.out30 ?? null} />
-          </View>
-          {!!cf.noDueOutCount && (
-            <T v="meta" c="ink3" style={{ paddingHorizontal: space.s1 }} testID="money-nodue">
-              {`기한 없는 낼 돈 ${cf.noDueOutCount}건은 넣지 않았어요`}
-            </T>
-          )}
-        </View>
+        <Section title="앞으로 30일" testID="money-next30">
+          <Kv>
+            <KvRow label="들어올 돈" value={moneyText(cf.in30)} />
+            <KvRow label="나갈 돈" value={moneyText(cf.out30)} />
+            {!!cf.noDueOutCount && <KvRow label="기한 없는 낼 돈" value={`${cf.noDueOutCount}건, 빼고 셈`} quiet testID="money-nodue" />}
+          </Kv>
+        </Section>
       )}
-
-      <T v="meta" c="ink4" style={{ paddingHorizontal: space.s1 }}>
-        PC가 계산한 값이에요. 세무나 회계 의견이 아니에요.
-      </T>
     </Screen>
+  );
+}
+
+const moneyText = (n: number | null | undefined) => (typeof n === 'number' ? (Math.abs(n) >= 100_000_000 ? shortWon(n) : exactWon(n)) : '확인 못 함');
+
+/** 받을 돈, 낼 돈 섹션(리포트 받을 돈과 PC 받을 돈과 같은 말): 남은 돈 한 줄 답, 막대, 기한 지남, 기다리는 돈, 입금 확인 전 */
+function SideSection({ title, s, none, testID }: { title: string; s: PayableSummary; none?: { title: string; sub?: string } | null; testID: string }) {
+  const p = usePalette();
+  if (none) {
+    return (
+      <Section title={title} testID={`${testID}-none`}>
+        <T v="sub" c="ink3">{none.title}</T>
+      </Section>
+    );
+  }
+  const waiting = s.unpaidTotal - s.overdueTotal;
+  return (
+    <Section title={title} testID={testID}>
+      <View style={{ gap: 2 }}>
+        <Amount n={s.unpaidTotal} v="figure" />
+        <T v="sub" c="ink2">{s.unpaidCount ? `${s.unpaidCount}건 남았어요` : '남은 것이 없어요'}</T>
+      </View>
+      {s.unpaidTotal > 0 && <Stack parts={[{ share: waiting, color: p.lineStrong }, { share: s.overdueTotal, color: p.late }]} />}
+      {(s.unpaidCount > 0 || !!s.unconfirmedCount) && (
+        <Kv>
+          {s.overdueCount > 0 && <KvRow label={`기한 지남 ${s.overdueCount}건`} value={moneyText(s.overdueTotal)} late />}
+          {s.unpaidCount > 0 && <KvRow label="기다리는 돈" value={moneyText(waiting)} />}
+          {!!s.unconfirmedCount && <KvRow label={`입금 확인 전 ${s.unconfirmedCount}건`} value={moneyText(s.unconfirmedTotal ?? 0)} />}
+        </Kv>
+      )}
+    </Section>
   );
 }
 

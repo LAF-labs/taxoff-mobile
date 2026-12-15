@@ -1,6 +1,5 @@
-import * as Clipboard from 'expo-clipboard';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { BackHandler, Pressable, TextInput, View } from 'react-native';
+import { BackHandler, TextInput, View } from 'react-native';
 import { byName, byRecent, findCustomer, searchCustomers, type Customer } from '../book';
 import { validBizNo } from '../capture/parser';
 import { useCustomers } from '../customers';
@@ -11,7 +10,7 @@ import { useSession } from '../session';
 import { space, usePalette } from '../theme';
 import { BigInput, FormField, SearchField } from '../ui/form';
 import { Glyph } from '../ui/glyph';
-import { Button, Empty, Group, josa, Notice, Row, Screen, T, TextButton, success, bigWon } from '../ui/kit';
+import { Button, Empty, Group, josa, Notice, Row, Screen, T, TextButton, bigWon } from '../ui/kit';
 import { masked } from '../ui/mask';
 import { PickRows, Sheet } from '../ui/sheet';
 import type { HomeRoute } from './HomeScreen';
@@ -191,24 +190,19 @@ function ListView({ list, query: q0 = '', onOpen, onAdd, sheet }: { list: Custom
       </View>
       {t ? (
         found.length ? (
-          <>
-            <Section label={`${found.length}곳`} />
-            <Group testID="customers-found">{found.map((c) => row(c, `found-${c.id}`, t))}</Group>
-          </>
+          <Group title={`${found.length}곳`} testID="customers-found">
+            {found.map((c) => row(c, `found-${c.id}`, t))}
+          </Group>
         ) : (
-          <>
-            <Section label="찾는 거래처가 없어요" />
-            <Group>
-              <Row label={`${t} 추가`} icon={<Glyph kind="plus" color={p.ink2} />} onPress={startAdd} testID="customers-add-query" />
-            </Group>
-          </>
+          <Group title="찾는 거래처가 없어요">
+            <Row label={`${t} 추가`} icon={<Glyph kind="plus" color={p.ink2} />} onPress={startAdd} testID="customers-add-query" />
+          </Group>
         )
       ) : (
         groups.map((g) => (
-          <View key={g.label} style={{ gap: space.s2 }}>
-            <Section label={g.label} />
-            <Group testID="customers-all">{g.items.map((c) => row(c, c.id))}</Group>
-          </View>
+          <Group key={g.label} title={g.label} testID="customers-all">
+            {g.items.map((c) => row(c, c.id))}
+          </Group>
         ))
       )}
     </Screen>
@@ -222,20 +216,9 @@ function ListView({ list, query: q0 = '', onOpen, onAdd, sheet }: { list: Custom
   );
 }
 
-function Section({ label }: { label: string }) {
-  return (
-    <View style={{ paddingTop: space.s2, paddingBottom: space.s1, paddingHorizontal: space.s1 }}>
-      <T v="label" c="ink3">
-        {label}
-      </T>
-    </View>
-  );
-}
-
 function DetailView({
   c, issued, canEdit, onBack, onEdit, onIssue,
 }: { c: Customer; issued: Array<{ day: string; total: number | null }>; canEdit: boolean; onBack: () => void; onEdit: () => void; onIssue: () => void }) {
-  const p = usePalette();
   const [more, setMore] = useState(false);
   const shown = more ? issued : issued.slice(0, RECENT);
   return (
@@ -266,11 +249,6 @@ function DetailView({
             label="등록번호"
             value={c.bizNo}
             a11y={`등록번호 ${c.bizNo}`}
-            accessory={
-              <Pressable onPress={() => void Clipboard.setStringAsync(digits(c.bizNo)).then(success)} hitSlop={6} accessibilityRole="button" accessibilityLabel="등록번호 복사" style={{ width: 32, height: 32, marginRight: -space.s2, alignItems: 'center', justifyContent: 'center' }} testID="customer-copy">
-                <Glyph kind="copy" color={p.ink3} />
-              </Pressable>
-            }
           />
         ) : null}
         {c.rep ? <Row label="대표자" value={c.rep} /> : null}
@@ -278,19 +256,12 @@ function DetailView({
         {c.item ? <Row label="품목" value={c.item} /> : null}
       </Group>
       {issued.length > 0 && (
-        <>
-          <View style={{ paddingTop: space.s4 - space.s2, paddingBottom: space.s1, paddingHorizontal: space.s1 }}>
-            <T v="label" c="ink3">
-              최근 발급
-            </T>
-          </View>
-          <Group testID="customer-issued">
+          <Group title="최근 발급" testID="customer-issued">
             {shown.map((r, i) => (
               <Row key={`${r.day}-${i}`} label={dayLabel(r.day)} value={r.total === null ? undefined : bigWon(r.total)} valueInk="ink" />
             ))}
             {!more && issued.length > RECENT ? <Row label="모두 보기" value={`${issued.length}장`} onPress={() => setMore(true)} testID="customer-issued-all" /> : null}
           </Group>
-        </>
       )}
     </Screen>
   );

@@ -14,7 +14,6 @@ import { sweepCaptureTemps } from './src/storage/files';
 import { sweepTemps as sweepDocTemps } from './src/docs/box';
 import { CaptureScreen } from './src/screens/CaptureScreen';
 import { CashScreen } from './src/screens/CashScreen';
-import { ConnectionScreen } from './src/screens/ConnectionScreen';
 import { DevicesScreen } from './src/screens/DevicesScreen';
 import { LockScreen } from './src/screens/LockScreen';
 import { ONBOARDING_LAST, OnboardingScreen } from './src/screens/OnboardingScreen';
@@ -167,7 +166,7 @@ export default function App() {
         )}
         {route === 'capture' && <CaptureScreen onDone={back} />}
         {route === 'cash' && <CashScreen onDone={back} />}
-        {route === 'queue' && <QueueScreen onDone={back} onConnection={() => go('connection')} onOpen={(j) => (j.run ? go('run') : home())} />}
+        {route === 'queue' && <QueueScreen onDone={back} onConnection={() => go('devices')} onOpen={(j) => (j.run ? go('run') : home())} />}
         {route === 'run' && (
           <RunScreen
             onDone={back}
@@ -189,16 +188,6 @@ export default function App() {
           <DevicesScreen
             onDone={back}
             onPair={() => go('pair')}
-            onReset={() => {
-              lock();
-              setBoot({ hasDevice: false, onboarded: true });
-            }}
-          />
-        )}
-        {route === 'connection' && (
-          <ConnectionScreen
-            onDone={back}
-            onRepair={() => go('pair')}
             onReset={() => {
               lock();
               setBoot({ hasDevice: false, onboarded: true });

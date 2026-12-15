@@ -62,7 +62,7 @@ export function ReportScreen({ go, onMoney, onAsk, preview }: { go: (to: HomeRou
         <Empty
           testID={`report-none-${wait}`}
           title={WAIT_TEXT[wait]}
-          action={wait === 'off' ? <Button kind="secondary" label="연결한 PC 보기" onPress={() => go('connection')} /> : undefined}
+          action={wait === 'off' ? <Button kind="secondary" label="연결한 PC 보기" onPress={() => go('devices')} /> : undefined}
         />
       </Screen>
     );

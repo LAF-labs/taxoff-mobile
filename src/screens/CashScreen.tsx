@@ -79,9 +79,6 @@ export function CashScreen({ onDone }: { onDone: () => void }) {
           <Step dir="right" label="하루 뒤" onPress={() => pick(shift(day, 1))} disabled={!canNext} />
         </View>
         <View style={{ gap: space.s2 }}>
-          <T v="label" c="ink3">
-            영수증 없이 받은 현금 매출도 적어요
-          </T>
           <Pressable onPress={() => input.current?.focus()} style={[st.amount, { backgroundColor: p.tint, borderColor: err ? p.attention : 'transparent' }]}>
             <TextInput
               ref={input}
@@ -107,11 +104,11 @@ export function CashScreen({ onDone }: { onDone: () => void }) {
             <T v="meta" c="attention">
               {err}
             </T>
-          ) : (
+          ) : existing ? (
             <T v="meta" c="ink3">
-              {existing ? `이미 ${won(existing.amount)}을 적었어요. 새 숫자로 바꿔요.` : '현금 매출이 없던 날은 0을 적어요.'}
+              {`이미 ${won(existing.amount)}을 적었어요. 새 숫자로 바꿔요.`}
             </T>
-          )}
+          ) : null}
         </View>
       </View>
       {s.data.cash.length > 0 && (
