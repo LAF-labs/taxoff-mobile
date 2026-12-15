@@ -114,8 +114,8 @@ export function DevicesScreen({ onDone, onReset, onPair, preview }: { onDone: ()
             {devicesErrorText(load.code)}
           </Notice>
         )}
-        <Group title="연결한 PC" note={whyLine ?? undefined} testID="devices-pc">
-          <Row label={pair.desktopName ?? '알려 준 이름 없음'} strong value={<StatusDot tone={line.tone} label={line.sub ? `${line.label} ${line.sub}` : line.label} busy={line.busy} testID="conn-state" />} testID="conn-pc-name" />
+        <Group title="연결한 PC" testID="devices-pc">
+          <Row label={pair.desktopName ?? '알려 준 이름 없음'} strong sub={whyLine ?? undefined} value={<StatusDot tone={line.tone} label={line.sub ? `${line.label} ${line.sub}` : line.label} busy={line.busy} testID="conn-state" />} testID="conn-pc-name" />
           {pair.accountEmail && <Row label="계정" value={pair.accountEmail} testID="conn-account" />}
           <Row label="연결한 날" value={`${paired.getMonth() + 1}월 ${paired.getDate()}일`} />
           <Row label="다시 연결" onPress={onPair} testID="re-pair" />
