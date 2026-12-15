@@ -53,7 +53,7 @@ const TAP_TTL_MS = 10 * 60_000;
 
 function take(r: Notifications.NotificationResponse | null | undefined): void {
   if (!r || r.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
-  const id = r.notification.request.identifier;
+  const id = `${r.notification.request.identifier}@${r.notification.date}`;
   if (seen.has(id)) return;
   const k = tapKindOf(r.notification);
   if (!k) return;
