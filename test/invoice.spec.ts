@@ -55,7 +55,7 @@ describe('종이 세금계산서 파서', () => {
 
   it('공급자 보관용이면 매출, 승인번호가 있으면 전자세금계산서 출력물', () => {
     const boxes = paperTaxInvoice().map((b) => (b.text === '(공급받는자 보관용)' ? { ...b, text: '(공급자 보관용)' } : b));
-    boxes.push(B('승인번호 20261105-41000012-abcdefgh', 0.02, 0.07, 0.4), B('20261105-41000012-00001234', 0.3, 0.075, 0.3));
+    boxes.push(B('승인번호 20261105-41000012-0000', 0.02, 0.07, 0.4), B('20261105-41000012-00001234', 0.3, 0.075, 0.3));
     const r = parsePaperInvoice(boxes, TODAY)!;
     assert.equal(r.invoice.direction, 'sales');
     assert.equal(r.invoice.approvalNo, '20261105-41000012-00001234');
