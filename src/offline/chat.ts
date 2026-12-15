@@ -72,6 +72,7 @@ export class OfflineChat {
   private shown: Promise<Shown[]> | null = null;
   private reacts: Promise<Record<string, string>> | null = null;
   private readonly kept = new Set<() => void>();
+  private shownQueue: Promise<void> = Promise.resolve();
 
   constructor(ports: OfflinePorts) {
     this.ports = ports;
@@ -145,13 +146,18 @@ export class OfflineChat {
     for (const f of this.kept) f();
   }
 
-  async forget(ids: string[]): Promise<void> {
-    const all = (await this.loadShown()).filter((x) => !ids.includes(x.id));
-    await this.write(all);
+  forget(ids: string[]): Promise<void> {
+    return this.serialShown(async () => this.write((await this.loadShown()).filter((x) => !ids.includes(x.id))));
   }
 
-  private async remember(items: Shown[]): Promise<void> {
-    await this.write([...(await this.loadShown()).filter((x) => !items.some((n) => n.id === x.id)), ...items].slice(-SHOWN_MAX));
+  private remember(items: Shown[]): Promise<void> {
+    return this.serialShown(async () => this.write([...(await this.loadShown()).filter((x) => !items.some((n) => n.id === x.id)), ...items].slice(-SHOWN_MAX)));
+  }
+
+  private serialShown(f: () => Promise<void>): Promise<void> {
+    const run = this.shownQueue.then(f);
+    this.shownQueue = run.catch(() => undefined);
+    return run;
   }
 
   private async write(all: Shown[]): Promise<void> {
