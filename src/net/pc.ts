@@ -10,7 +10,7 @@ import type { AppData } from '../storage/state';
 import { PHONE_CAPS, newerCopy, receiveCopy } from './pcCopy';
 import { applyIncoming, driveCmds, trimCmds } from './issueLive';
 import { peerSession } from './peerSession';
-import { cmdBody, cmdsToQueue, type PhoneCmd } from '../phoneCmd';
+import { buildBodies, cmdsToQueue, inputInvalid, type PhoneCmd } from '../phoneCmd';
 import { bookRun, bookToQueue, trimBook } from '../book';
 import { prefToQueue, trimVatPref } from '../prefs';
 import { enrollPx } from './pxLive';
@@ -346,10 +346,11 @@ async function viaQueue(d: SyncDeps, pair: Pair): Promise<SyncResult> {
     if (!bundle) return { status: 'stale', why: whyCode('stale', field ? 'bundle_invalid' : 'no_bundle') };
     if (bundle.seq > d.data().qbundleSeq) await d.update((x) => ({ ...x, qbundleSeq: Math.max(x.qbundleSeq, bundle.seq) }));
     const items = await d.outbox.list();
-    const cmds = cmdsToQueue(d.data().cmds ?? [], QUEUE.ttlMs);
+    const { bodies, invalid } = buildBodies(cmdsToQueue(d.data().cmds ?? [], QUEUE.ttlMs));
+    if (invalid.size) await d.update((x) => ({ ...x, cmds: (x.cmds ?? []).map((c) => (invalid.has(c.cmdId) ? inputInvalid(c) : c)) }));
     const books = bookToQueue(d.data().book ?? [], QUEUE.ttlMs);
     const pref = prefToQueue(d.data().vatPref, QUEUE.ttlMs);
-    const need = (pref ? 1 : 0) + books.length + cmds.length + items.reduce((n, it) => n + (it.kind === 'cash' ? 1 : 1 + Math.ceil(it.offer.bytes / QUEUE.chunk)), 0);
+    const need = (pref ? 1 : 0) + books.length + bodies.length + items.reduce((n, it) => n + (it.kind === 'cash' ? 1 : 1 + Math.ceil(it.offer.bytes / QUEUE.chunk)), 0);
     if (need === 0) return { status: 'offline' };
     const start = d.data().queueSeq;
     await d.update((x) => ({ ...x, queueSeq: Math.max(x.queueSeq, start) + need }));
@@ -368,7 +369,7 @@ async function viaQueue(d: SyncDeps, pair: Pair): Promise<SyncResult> {
       await d.update((x) => ({ ...x, vatPref: x.vatPref?.cmdId === pref.cmdId ? { ...x.vatPref, queuedAt: at } : x.vatPref }));
     }
     const cmdsQueued: string[] = [];
-    for (const c of cmds) if ((await queueCmd(cmdBody(c), send).catch(() => 'failed' as const)) === 'ok') cmdsQueued.push(c.cmdId);
+    for (const c of bodies) if ((await queueCmd(c.body, send).catch(() => 'failed' as const)) === 'ok') cmdsQueued.push(c.cmdId);
     if (cmdsQueued.length) {
       const at = Date.now();
       const done = new Set(cmdsQueued);

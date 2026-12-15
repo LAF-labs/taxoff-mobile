@@ -111,6 +111,21 @@ export function cmdBody(c: PhoneCmd): CmdRunBody {
   return c.amend ? amendCmd(c.cmdId, c.amend) : issueCmd(c.cmdId, c.req);
 }
 
+export const inputInvalid = (c: PhoneCmd): PhoneCmd => ({ ...c, ack: 'rejected', reason: 'input_invalid' });
+
+export function buildBodies(cmds: readonly PhoneCmd[]): { bodies: Array<{ cmdId: string; body: CmdRunBody }>; invalid: Set<string> } {
+  const bodies: Array<{ cmdId: string; body: CmdRunBody }> = [];
+  const invalid = new Set<string>();
+  for (const c of cmds) {
+    try {
+      bodies.push({ cmdId: c.cmdId, body: cmdBody(c) });
+    } catch {
+      invalid.add(c.cmdId);
+    }
+  }
+  return { bodies, invalid };
+}
+
 const isReattach = (a: CmdAckBody): boolean => a.state === 'rejected' && a.reason === 'duplicate' && !!a.runId;
 
 export function applyAck(c: PhoneCmd, a: CmdAckBody, now = Date.now()): PhoneCmd {

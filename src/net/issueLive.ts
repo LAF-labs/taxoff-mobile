@@ -1,5 +1,5 @@
 import { CAP, vatDefaultCmd, type Channel, type CmdAckBody, type Envelope, type GateRequestBody, type GateResolvedBody, type PhoneCopyBody, type RunEventBody } from '@sax/remote';
-import { adoptGate, applyAck, cmdBody, applyEvent, applyGate, foreignGone, applyHumanRequest, applyResolved, busyWaiting, forRetry, markAnswered, offlineNeedsRedate, responseDue, retryDue, settled, type PhoneCmd } from '../phoneCmd.ts';
+import { adoptGate, applyAck, cmdBody, applyEvent, applyGate, foreignGone, applyHumanRequest, applyResolved, busyWaiting, forRetry, inputInvalid, markAnswered, offlineNeedsRedate, responseDue, retryDue, settled, type PhoneCmd } from '../phoneCmd.ts';
 import { applyBookAck, bookOpen, bookReady, bookRun, linkBook, type BookCmd } from '../book.ts';
 import { applyPrefAck, prefOpen, type VatPref } from '../prefs.ts';
 
@@ -82,7 +82,7 @@ export async function driveCmds(ch: Ch, peerCaps: readonly string[], io: CmdIo, 
     try {
       body = cmdBody(c);
     } catch {
-      await io.save((cs) => cs.map((x) => (x.cmdId === c.cmdId ? { ...x, ack: 'rejected', reason: 'input_invalid' } : x)));
+      await io.save((cs) => cs.map((x) => (x.cmdId === c.cmdId ? inputInvalid(x) : x)));
       return;
     }
     ch.send('cmd.run', body);
