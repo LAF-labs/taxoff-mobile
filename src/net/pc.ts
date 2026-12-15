@@ -77,7 +77,7 @@ export async function syncWithPc(d: SyncDeps): Promise<SyncResult> {
     return { status: 'unpaired' };
   }
   // 붙잡아 둔 연결로 PC가 없는 줄 이미 알면 3초 기다리지 않고 바로 큐에 맡긴다(맡기고 곧장 앱을 닫아도 가게).
-  const live = pcAway() ? { why: whyCode('peer', 'away') } : await viaLive(d, pair);
+  const live = pcAway(pair.mbxId) ? { why: whyCode('peer', 'away') } : await viaLive(d, pair);
   if ('status' in live) return live;
   if (d.alive && !d.alive()) return { status: 'offline', why: live.why };
   const q = await viaQueue(d, pair);
@@ -99,6 +99,7 @@ function joinMailbox(relay: ReturnType<typeof relayFor>, pair: Pair): Promise<Li
 /** PC가 우편함에 들어오고 나가는 것. 'lost'는 붙잡아 둔 연결 자체가 끊긴 것이다. */
 export type Presence = 'up' | 'down' | 'lost';
 let held: Link | null = null;
+let heldMbx: string | null = null;
 let heldDown = false;
 let presence: ((p: Presence) => void) | null = null;
 
@@ -108,13 +109,14 @@ export function onPresence(cb: ((p: Presence) => void) | null): void {
 }
 
 /** 붙잡아 둔 연결이 열려 있고 그 너머에 PC가 없다. */
-export function pcAway(): boolean {
-  return !!held && !held.closed && heldDown;
+export function pcAway(mbxId: string): boolean {
+  return !!held && heldMbx === mbxId && !held.closed && heldDown;
 }
 
-function hold(link: Link, afterSync: boolean): boolean {
+function hold(link: Link, afterSync: boolean, mbxId: string): boolean {
   dropHeld();
   held = link;
+  heldMbx = mbxId;
   heldDown = true;
   let joining = afterSync;
   link.onPeerGone?.(() => {
@@ -177,7 +179,7 @@ function watchPresence(pair: Pair, auth: ReturnType<typeof deviceAuthFor>, alive
       link.close();
       return;
     }
-    if (!hold(link, true)) presence?.('down');
+    if (!hold(link, true, pair.mbxId)) presence?.('down');
   }
   timer = setTimeout(() => void connect(1), 0);
 }
@@ -207,7 +209,7 @@ async function viaLive(d: SyncDeps, pair: Pair): Promise<SyncResult | { why: str
     if (!(await waitPeer(link, PEER_WAIT_MS))) {
       const why = whyCode('peer', link.closed ? 'closed' : 'timeout');
       if (!link.closed && (!d.alive || d.alive())) {
-        hold(link, false);
+        hold(link, false, pair.mbxId);
         link = null;
       }
       return { why };
@@ -286,7 +288,7 @@ async function viaLive(d: SyncDeps, pair: Pair): Promise<SyncResult | { why: str
     channel?.close();
     noise.destroy();
     if (link && sessionLink?.closed && !link.closed && (!d.alive || d.alive())) {
-      hold(link, false);
+      hold(link, false, pair.mbxId);
       link = null;
     }
     if (link) {
