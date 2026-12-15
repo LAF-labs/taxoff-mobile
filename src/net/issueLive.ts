@@ -94,7 +94,7 @@ export async function driveCmds(ch: Ch, peerCaps: readonly string[], io: CmdIo, 
     const fresh = io.cmds().find((x) => x.cmdId === c.cmdId);
     if (fresh) await send(fresh);
   };
-  for (const c of io.cmds().filter((x) => !settled(x, now()))) {
+  for (const c of io.cmds().filter((x) => canDrive(x, now()))) {
     if (busyWaiting(c, now())) {
       if (retryDue(c, now())) await retry(c);
       else ids.add(c.cmdId);
