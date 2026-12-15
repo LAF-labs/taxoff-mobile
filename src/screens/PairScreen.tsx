@@ -146,7 +146,6 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
   async function save(r: MobilePairResult) {
     pendingRef.current = null;
     if (gone.current) return;
-    if (prev && prev.desktopDeviceId !== r.desktopDeviceId) await leavePc({ keys: s.keys, data: () => s.data, update: s.update }, prev);
     try {
       await inflight(() => s.update((d) => ({
         ...d,
@@ -163,6 +162,7 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
       await s.update((d) => ({ ...d, pair: null, px: undefined })).catch(() => undefined);
       return failWith('save');
     }
+    if (prev && prev.desktopDeviceId !== r.desktopDeviceId) void leavePc({ keys: s.keys, data: () => s.data, update: s.update }, prev);
     setPhase('done');
   }
 
