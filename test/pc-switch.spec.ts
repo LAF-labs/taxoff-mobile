@@ -17,7 +17,10 @@ registerHooks({
 const { carryToNewPc } = await import('../src/net/pcSwitch.ts');
 const { bookToQueue } = await import('../src/book.ts');
 const { prefToQueue } = await import('../src/prefs.ts');
+const { cmdsToQueue, issueRequest, jobOf, settled } = await import('../src/phoneCmd.ts');
+const { actionFor, isClosedJob } = await import('../src/queue.ts');
 type Data = import('../src/storage/state.ts').AppData;
+type Cmd = import('../src/phoneCmd.ts').PhoneCmd;
 
 const DAY = 86_400_000;
 const base: Data = { v: 1, pair: null, ikTs: 0, lastSeenPc: null, cash: [], recent: [], queueSeq: 0, qbundleSeq: 0 };
@@ -45,5 +48,40 @@ describe('PC를 바꿀 때', () => {
   it('옛 PC의 사본은 새 PC 것이 올 때까지 쓰지 않는다', () => {
     const copy = { asOf: 1, counterparties: [], ownerDesktopDeviceId: 'old' } as unknown as Data['pcCopy'];
     assert.equal(carryToNewPc({ ...base, pcCopy: copy }).pcCopy, undefined);
+  });
+
+  it('옛 PC에 이미 보낸 발급은 결과를 못 받는 일로 끝내 치울 수 있게 하고, 아직 안 보낸 발급은 새 PC로 간다', () => {
+    const t0 = Date.now() - 3_600_000;
+    const mk = (cmdId: string, o: Partial<Cmd> = {}): Cmd => ({
+      cmdId,
+      req: issueRequest({ target: { counterpartyRef: 'cp_old' }, supply: 1000, item: 'a', now: t0 }),
+      cpName: '가나',
+      total: 1100,
+      createdAt: t0,
+      ...o,
+    });
+    const running = mk('A', { sentAt: t0 + 1000, ack: 'accepted', runId: 'r1', phase: 'issue' });
+    const queued = mk('B', { queuedAt: t0 + 1000 });
+    const unsent = mk('C');
+    const done = mk('D', { sentAt: t0 + 1000, ack: 'accepted', runId: 'r2', phase: 'done', result: { approvalNo: '1' } as Cmd['result'] });
+    const fromPcAsked = mk('E', { fromPc: true, phase: 'approve' });
+    const fromPcApproved = mk('F', { fromPc: true, phase: 'approve', answer: { reqId: 'q', stepId: 's', decision: 'approve', actionHash: 'h', sig: 'g', exp: t0 + 1e6, sentAt: t0 + 5 } });
+    const before = [running, queued, unsent, done];
+    assert.deepEqual(before.map((c) => jobOf(c).state), ['running', 'entrusted', 'entrusted', 'done']);
+    assert.equal(settled(running, t0 + 30 * 86_400_000), false);
+
+    const next = carryToNewPc({ ...base, cmds: [running, queued, unsent, done, fromPcAsked, fromPcApproved] }).cmds!;
+    assert.deepEqual(next.map((c) => c.cmdId), ['A', 'B', 'C', 'D', 'F']);
+    const byId = Object.fromEntries(next.map((c) => [c.cmdId, c]));
+    for (const id of ['A', 'B', 'F']) {
+      const job = jobOf(byId[id]!);
+      assert.equal(job.state, 'verify', id);
+      assert.deepEqual(actionFor(job, job.state), { key: 'dismiss', label: '치우기' }, id);
+      assert.equal(isClosedJob(job, job.state), false, id);
+      assert.equal(settled(byId[id]!), true, id);
+    }
+    assert.deepEqual(cmdsToQueue(next, DAY).map((c) => c.cmdId), ['C']);
+    assert.equal(jobOf(byId.C!).state, 'entrusted');
+    assert.equal(byId.D!.pcSwitched, undefined);
   });
 });
