@@ -344,14 +344,14 @@ function changeOf(cur: number, prev: number): { diff: number; pct: number | null
   const diff = cur - prev;
   const ratio = (diff / prev) * 100;
   const pct = prev > 0 && cur >= 0 ? Math.sign(ratio) * Math.round(Math.abs(ratio)) : null;
-  return { diff, pct: pct !== null && pct < PCT_MAX ? pct : null };
+  return { diff, pct: pct !== null && pct !== 0 && pct < PCT_MAX ? pct : null };
 }
 /** PC shell-report.js trendText와 같은 글 */
 export function trendText(cur: Line, prev: Line | undefined, months: Months, comparable?: boolean): string | null {
   if (cur.amount === null || !prev) return null;
   if (prev.amount === null || comparable === false || (prev.partial && !cur.partial)) return `비교할 ${PREV[months]} 자료가 없어요`;
   const { diff, pct } = changeOf(cur.amount, prev.amount);
-  if (!diff || pct === 0) return sameAs(PREV[months]);
+  if (!diff) return sameAs(PREV[months]);
   const sign = diff > 0 ? '+' : '−';
   return `${than(PREV[months])} ${sign}${bigWon(Math.abs(diff))}${pct === null ? '' : ` (${sign}${Math.abs(pct)}%)`}`;
 }
@@ -371,7 +371,7 @@ export function headlineText(v: ReportView, compare: boolean): string | null {
   }
   if (!base) return `${what}이에요`;
   const { diff, pct } = changeOf(total, base.amount);
-  if (!diff || pct === 0) return `${what}, ${sameAs(base.name)}`;
+  if (!diff) return `${what}, ${sameAs(base.name)}`;
   return `${what}, ${than(base.name)} ${pct === null ? shortWon(Math.abs(diff)) : `${Math.abs(pct)}%`} ${diff > 0 ? '많아요' : '적어요'}`;
 }
 
