@@ -139,6 +139,7 @@ async function serveMailbox(rec: PairRecord, mbxId: Uint8Array, tok: { read: Uin
       if (sess.peerHello.capabilities.includes(CAP.docs)) for (const page of docListPages([...docs.values()].map((d) => d.item).reverse(), Date.now())) sess.channel.send('doc.list', page);
       while (!sess.channel.closed) {
         const env = await sess.channel.recv(30_000);
+        if (env?.type === 'close') break;
         if (env?.type === 'doc.want') void sendDoc(sess.channel, env.body as DocWantBody);
         else if (env) await q.handle(sess.channel, env);
       }

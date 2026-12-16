@@ -135,7 +135,7 @@ export function QueueProvider({
         }
         if (action === 'cancel' && id.startsWith('cmd-')) {
           const cmdId = id.slice(4);
-          void sess?.update((d) => ({ ...d, cmds: (d.cmds ?? []).filter((c) => c.cmdId !== cmdId || (!!c.sentAt && !busyWaiting(c) && !needsRedate(c))) }));
+          void sess?.update((d) => ({ ...d, cmds: (d.cmds ?? []).filter((c) => c.cmdId !== cmdId || ((!!c.sentAt || !!c.queuedAt) && !busyWaiting(c) && !needsRedate(c))) }));
           return;
         }
         if (action === 'cancel') timers.clear(id);

@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { clock } from '../chat';
 import { pcTurnOf, type RefuseReason, type RunView, type Step } from '../run';
-import { actionFor, groupJobs, type Job, type JobAction, type JobState, type NeedPcReason } from '../queue';
+import { actionFor, groupJobs, isClosedJob, type Job, type JobAction, type JobState, type NeedPcReason } from '../queue';
 import { useQueue } from '../queueStore';
 import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
@@ -61,6 +61,7 @@ const PLAIN: Record<JobState, string> = {
 
 function statusLine(job: Job, state: JobState): string {
   const r: RunView | undefined = job.run;
+  if (job.lost) return 'PC를 바꿔서 결과를 받지 못했어요. 홈택스에서 발급됐는지 확인해 주세요';
   if (job.wait === 'pcBusy') return '다른 일이 끝나면 할게요';
   if (job.wait === 'newDay' && job.waitDay) return `${Number(job.waitDay.slice(5, 7))}월 ${Number(job.waitDay.slice(8, 10))}일로 맡긴 일이에요. 오늘 날짜로 바꿔야 발급할 수 있어요`;
   if (r?.kind === 'refused') return REFUSED[r.reason];
@@ -72,7 +73,6 @@ function statusLine(job: Job, state: JobState): string {
   return PLAIN[state];
 }
 
-const closed = (j: Job, state: JobState) => actionFor(j, state)?.key === 'dismiss';
 
 export function QueueScreen({ onDone, onConnection, onOpen, now = Date.now() }: { onDone: () => void; onConnection: () => void; onOpen: (job: Job, action: JobAction) => void; now?: number }) {
   const s = useSession();
@@ -82,7 +82,7 @@ export function QueueScreen({ onDone, onConnection, onOpen, now = Date.now() }: 
   const confirm = groups.find((g) => g.state === 'confirmStart');
   const pending = s.pending.receipts + s.pending.cash;
   const empty = groups.length === 0 && pending === 0;
-  const done = groups.flatMap((g) => g.jobs.filter((j) => closed(j, g.state)).map((job) => ({ job, state: g.state })));
+  const done = groups.flatMap((g) => g.jobs.filter((j) => isClosedJob(j, g.state)).map((job) => ({ job, state: g.state })));
   const act = (j: Job, a: JobAction) => {
     if (a === 'cancel' || a === 'retry' || a === 'dismiss' || a === 'redate') return q.act(j.id, a);
     if (a === 'approve' && j.gate) return q.openSheet(j.id);
@@ -107,7 +107,7 @@ export function QueueScreen({ onDone, onConnection, onOpen, now = Date.now() }: 
       ) : (
         <>
           {groups.map((g) => {
-            const open = g.jobs.filter((j) => !closed(j, g.state));
+            const open = g.jobs.filter((j) => !isClosedJob(j, g.state));
             if (!open.length) return null;
             return (
               <Section key={g.state} title={`${SECTION[g.state]} ${open.length}건`} testID={`queue-${g.state}`}>
@@ -180,7 +180,7 @@ function Section({ title, note, right, children, testID }: { title: string; note
 
 function JobCard({ job, state, onAction }: { job: Job; state: JobState; onAction: (a: JobAction) => void }) {
   const action = actionFor(job, state);
-  const isClosed = action?.key === 'dismiss';
+  const isClosed = isClosedJob(job, state);
   const line = statusLine(job, state);
   const attention = state === 'verify' || job.run?.kind === 'myTurn';
   const dim = state === 'expired' || isClosed;

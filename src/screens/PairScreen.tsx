@@ -10,6 +10,7 @@ import { checkPairedPc } from '../net/devauth';
 import { identityLines } from '../pairing/identity';
 import { confirmLeaveThisPhone } from './leavePhone';
 import { leavePc, relayFor } from '../net/pc';
+import { carryToNewPc } from '../net/pcSwitch';
 import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
 import { Button, Notice, Screen, StatusDot, T, success } from '../ui/kit';
@@ -28,8 +29,8 @@ const FAIL: Record<MobilePairFailure | 'account_mismatch' | 'desktop_unknown' | 
   handshake: 'PC와 연결하지 못했어요. PC에서 [새 QR]을 눌러 다시 해 주세요.',
   pair_ok_invalid: 'PC가 보낸 연결 정보가 맞지 않아 멈췄어요. PC에서 [새 QR]을 눌러 다시 해 주세요.',
   account_mismatch: '폰과 PC의 계정이 서로 달라 멈췄어요. PC에서 [새 QR]을 눌러 다시 해 주세요.',
-  timeout: '시간이 지났어요. PC에서 다시 시작해 주세요.',
-  relay: '인터넷에 연결되지 않았어요. 와이파이나 데이터를 켜고 다시 해 주세요.',
+  timeout: '시간이 지났거나 숫자가 맞지 않아 PC가 멈췄어요. PC에서 [새 QR]을 눌러 다시 해 주세요.',
+  relay: 'PC에 닿지 못했어요. 인터넷을 확인하고, 그래도 안 되면 PC에서 [새 QR]을 눌러 주세요.',
   save: '연결 정보를 이 폰에 저장하지 못했어요. PC에서 [새 QR]을 눌러 다시 연결해 주세요.',
 };
 
@@ -148,8 +149,7 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
     if (gone.current) return;
     try {
       await inflight(() => s.update((d) => ({
-        ...d,
-        pcCopy: d.pair?.desktopDeviceId === r.desktopDeviceId ? d.pcCopy : undefined,
+        ...(d.pair?.desktopDeviceId === r.desktopDeviceId ? d : carryToNewPc(d)),
         pair: {
           pairId: r.pairId, desktopStatic: b64(r.desktopStatic), desktopVd: b64(r.desktopVd), desktopDeviceId: r.desktopDeviceId,
           accountId: r.identity.accountId, desktopName: r.identity.desktopName,

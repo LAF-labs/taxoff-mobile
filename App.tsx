@@ -111,7 +111,7 @@ export default function App() {
   };
 
   let body;
-  if (bootErr) body = <View style={st.center}><T c="attention">보호된 저장 공간을 열 수 없어요. 앱을 다시 설치해 주세요.</T></View>;
+  if (bootErr) body = <View style={st.center}><T c="attention">저장된 내용을 열지 못했어요. 앱을 완전히 끝낸 뒤 다시 열어 주세요.</T></View>;
   else if (!boot) body = <View style={[st.fill, { backgroundColor: p.canvas }]} />;
   else if (review)
     body = <OnboardingScreen start={ONBOARDING_LAST} onDone={() => setReview(false)} />;
