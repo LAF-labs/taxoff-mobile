@@ -27,6 +27,7 @@ export interface PhoneCmd {
   runId?: string;
   reason?: CmdRejectReason | 'issue_date_stale';
   pcOld?: boolean;
+  pcSwitched?: true;
   phase?: RunPhase;
   at?: number;
   code?: string;
@@ -109,6 +110,21 @@ export function issueRequest(p: { target: IssueTarget; supply: number; item: str
 export function cmdBody(c: PhoneCmd): CmdRunBody {
   if (c.cert) return certCmd(c.cmdId, c.cert);
   return c.amend ? amendCmd(c.cmdId, c.amend) : issueCmd(c.cmdId, c.req);
+}
+
+export const inputInvalid = (c: PhoneCmd): PhoneCmd => ({ ...c, ack: 'rejected', reason: 'input_invalid' });
+
+export function buildBodies(cmds: readonly PhoneCmd[]): { bodies: Array<{ cmdId: string; body: CmdRunBody }>; invalid: Set<string> } {
+  const bodies: Array<{ cmdId: string; body: CmdRunBody }> = [];
+  const invalid = new Set<string>();
+  for (const c of cmds) {
+    try {
+      bodies.push({ cmdId: c.cmdId, body: cmdBody(c) });
+    } catch {
+      invalid.add(c.cmdId);
+    }
+  }
+  return { bodies, invalid };
 }
 
 const isReattach = (a: CmdAckBody): boolean => a.state === 'rejected' && a.reason === 'duplicate' && !!a.runId;
@@ -239,7 +255,7 @@ export function askRefresh(c: PhoneCmd, now = Date.now()): PhoneCmd {
 export const deniedByPhone = (c: PhoneCmd): boolean => c.answer?.decision === 'deny' && !!c.answer.sentAt;
 
 export function settled(c: PhoneCmd, now = Date.now()): boolean {
-  if (c.pcOld) return true;
+  if (c.pcOld || c.pcSwitched) return true;
   if (busyWaiting(c, now) || offlineNeedsRedate(c, now)) return false;
   if (c.ack === 'rejected') return true;
   if (deniedByPhone(c)) return true;
@@ -263,6 +279,7 @@ export const portalOf = (c: Pick<PhoneCmd, 'cert'>): CertPortal => (c.cert && ce
 export function runViewOf(c: PhoneCmd): RunView | null {
   const startedAt = c.sentAt ?? c.createdAt;
   if (c.pcOld) return { kind: 'refused', reason: 'pc_old', startedAt };
+  if (c.pcSwitched) return { kind: 'verify', startedAt };
   if (c.ack === 'rejected') return { kind: 'refused', reason: !c.reason || c.reason === 'issue_date_stale' ? 'input_invalid' : c.reason, startedAt };
   if (!c.ack) return c.sentAt ? { kind: 'running', step: 'prepare', startedAt, pcApproval: true } : null;
   if (c.turn && (c.resumeAt !== undefined || c.simpleOut !== undefined)) return { kind: 'running', step: 'login', startedAt, pcApproval: true };
@@ -334,13 +351,13 @@ export function jobOf(c: PhoneCmd): Job {
   if (needsRedate(c)) return { ...base, state: 'phoneWaiting', wait: 'newDay', waitDay: c.req.day };
   if (busyWaiting(c)) return { ...base, state: 'phoneWaiting', wait: 'pcBusy' };
   const run = runViewOf(c);
-  if (!run) return { ...base, state: 'entrusted' };
+  if (!run) return { ...base, state: 'entrusted', ...(c.sentAt || c.queuedAt ? { sent: true } : {}) };
   const gate = c.phase === 'approve' ? openGate(c) : null;
   if (gate && run.kind === 'running') return { ...base, state: 'approval', run, gate };
   const reason = c.phase === 'approve' && c.code ? PC_CODE_REASON[c.code] : undefined;
   if (reason && run.kind === 'running') return { ...base, state: 'running', run, reason };
   const state: Job['state'] = run.kind === 'done' ? 'done' : run.kind === 'verify' ? 'verify' : run.kind === 'refused' || run.kind === 'stopped' ? 'needPc' : 'running';
-  return { ...base, state, run };
+  return { ...base, state, run, ...(c.pcSwitched ? { lost: true } : {}) };
 }
 
 /** PC가 꺼져 있을 때 큐에 맡길 발급: 아직 PC에 닿지 않았고 큐에도 넣지 않은 것. 큐가 24시간 뒤 지우면 다시 넣는다. */

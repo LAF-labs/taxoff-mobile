@@ -81,17 +81,19 @@ export async function syncDocs<E extends Env>(o: {
     dropAll();
     have = null;
   }
-  const listed = new Set(list.map((it) => it.docId));
-  const kept = (have?.items ?? []).filter((it) => {
-    const keep = listed.has(it.docId) && list.find((x) => x.docId === it.docId)!.sha256 === it.sha256 && hasDoc(it.docId);
-    if (!keep) {
-      removeDoc(it.docId);
-      if (!listed.has(it.docId)) out.removed++;
-    }
-    return keep;
-  });
+  const listed = new Map(list.map((it) => [it.docId, it]));
+  const kept = (have?.items ?? [])
+    .filter((it) => {
+      const keep = listed.get(it.docId)?.sha256 === it.sha256 && hasDoc(it.docId);
+      if (!keep) {
+        removeDoc(it.docId);
+        if (!listed.has(it.docId)) out.removed++;
+      }
+      return keep;
+    })
+    .map((it) => itemOf(listed.get(it.docId)!));
   const index: DocIndex = { v: 2, pairId: o.pairId, items: kept, ...(have?.syncedAt ? { syncedAt: have.syncedAt } : {}) };
-  if (out.removed || !have) await saveIndex(o.fileKey, index);
+  if (!have || JSON.stringify(kept) !== JSON.stringify(have.items)) await saveIndex(o.fileKey, index);
   const missing = list.filter((it) => !kept.some((k) => k.docId === it.docId));
   const started = Date.now();
   for (const it of missing) {

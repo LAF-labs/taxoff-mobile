@@ -1,4 +1,5 @@
 import { bigWon } from '@sax/remote';
+import { kstDay } from './kst.ts';
 
 export interface PayableSummary {
   unpaidCount: number;
@@ -33,5 +34,5 @@ export function md(day: string): string {
 
 export function fullDay(day: string): string {
   const y = Number(day.slice(0, 4));
-  return y === new Date().getFullYear() ? md(day) : `${y}년${NB}${md(day)}`;
+  return y === Number(kstDay().slice(0, 4)) ? md(day) : `${y}년${NB}${md(day)}`;
 }

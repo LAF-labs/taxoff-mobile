@@ -42,10 +42,12 @@ export function prefToQueue(p: VatPref | null | undefined, ttlMs: number, now = 
 }
 
 const FROM_NOW_ON = /앞으로|이제부터|다음부터|기본|항상|늘|매번/;
+const VAT_REQUEST = /(?:부가세|VAT)\s*(포함|별도)(?:으로|로)?\s*(?:만\s*)?(?:$|[.!~]|해|하|쳐|처리|계산|잡|봐|볼|써|적용|바꿔|바꾸|맞춰|기본)/i;
+const NOT_A_REQUEST = /[?？]|말고|아니|지\s?(?:마|말|않|못)|안\s?(?:해|돼)/;
 
 export function vatDefaultSaid(text: string): VatDefault | null {
-  const m = /(?:부가세|VAT)\s*(포함|별도)/i.exec(text);
-  if (!m || !FROM_NOW_ON.test(text) || /\d/.test(text)) return null;
+  const m = VAT_REQUEST.exec(text);
+  if (!m || !FROM_NOW_ON.test(text) || /\d/.test(text) || NOT_A_REQUEST.test(text)) return null;
   return m[1] === '포함' ? 'included' : 'separate';
 }
 

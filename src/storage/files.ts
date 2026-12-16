@@ -53,11 +53,13 @@ async function ensureDir(d: Directory): Promise<Directory> {
 
 export async function writeProtected(f: File, bytes: Uint8Array): Promise<void> {
   await ensureDir(f.parentDirectory);
-  f.write(bytes);
+  const tmp = new File(f.parentDirectory, `${f.name}.tmp`);
+  tmp.write(bytes);
   try {
-    await protect(f.uri);
+    await protect(tmp.uri);
+    await tmp.move(f, { overwrite: true });
   } catch (e) {
-    f.delete();
+    deleteQuietly(tmp.uri);
     throw e;
   }
 }

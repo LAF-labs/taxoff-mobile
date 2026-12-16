@@ -1,24 +1,22 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { enqueueCash, makeCashEntry } from '@sax/remote';
+import { kstDay } from '../kst';
 import { useSession } from '../session';
 import { MAX_FONT_SCALE, radius, space, type, usePalette } from '../theme';
 import { masked } from '../ui/field';
 import { Button, Chevron, Group, Row, Screen, T, success, won } from '../ui/kit';
 
-export function localDay(d = new Date()): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 function shift(day: string, n: number): string {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number];
-  return localDay(new Date(y, m - 1, d + n));
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
 const label = (day: string, today: string) => (day === today ? '오늘' : day === shift(today, -1) ? '어제' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`);
 
 export function CashScreen({ onDone }: { onDone: () => void }) {
   const s = useSession();
   const p = usePalette();
-  const today = localDay();
+  const today = kstDay();
   const [day, setDay] = useState(today);
   const existing = s.data.cash.find((c) => c.day === day);
   const [text, setText] = useState(existing ? masked('won', String(existing.amount)) : '');

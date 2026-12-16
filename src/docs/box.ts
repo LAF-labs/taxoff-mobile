@@ -38,7 +38,7 @@ export function onIndex(cb: (d: DocIndex) => void): () => void {
 }
 
 export const itemOf = (it: DocListItem): DocItem => ({
-  docId: it.docId, name: it.name, docType: it.docType, issuedOn: it.issuedOn ?? null, expiresOn: it.expiresOn ?? null, bytes: it.bytes, sha256: it.sha256,
+  docId: it.docId, name: it.name.normalize('NFC'), docType: it.docType, issuedOn: it.issuedOn ?? null, expiresOn: it.expiresOn ?? null, bytes: it.bytes, sha256: it.sha256,
 });
 
 export async function loadIndex(fileKey: Uint8Array): Promise<DocIndex | null> {

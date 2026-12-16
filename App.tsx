@@ -31,7 +31,7 @@ import { TextSizeHost } from './src/ui/TextSizeHost';
 import { BizRegScreen } from './src/screens/BizRegScreen';
 import { RunScreen } from './src/screens/RunScreen';
 import { SessionProvider } from './src/session';
-import { emptyData, loadData, type AppData } from './src/storage/state';
+import { loadData, type AppData } from './src/storage/state';
 import { usePalette } from './src/theme';
 import { T } from './src/ui/kit';
 
@@ -93,11 +93,14 @@ export default function App() {
   const onUnlocked = async (keys: DeviceKeys, created = false) => {
     await settling.current;
     keysRef.current = keys;
-    let data = emptyData();
+    let data: AppData;
     try {
       data = await loadData(keys.fileKey);
     } catch {
-      // 상태 파일 봉인이 깨졌으면 빈 상태로 시작한다(페어링을 다시 한다)
+      forget(keys);
+      keysRef.current = null;
+      setBootErr(true);
+      return;
     }
     setBoot({ hasDevice: true, onboarded: true });
     if (created && !data.pair) {
@@ -108,7 +111,7 @@ export default function App() {
   };
 
   let body;
-  if (bootErr) body = <View style={st.center}><T c="attention">보호된 저장 공간을 열 수 없어요. 앱을 다시 설치해 주세요.</T></View>;
+  if (bootErr) body = <View style={st.center}><T c="attention">저장된 내용을 열지 못했어요. 앱을 완전히 끝낸 뒤 다시 열어 주세요.</T></View>;
   else if (!boot) body = <View style={[st.fill, { backgroundColor: p.canvas }]} />;
   else if (review)
     body = <OnboardingScreen start={ONBOARDING_LAST} onDone={() => setReview(false)} />;

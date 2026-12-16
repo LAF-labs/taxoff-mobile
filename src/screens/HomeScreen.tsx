@@ -928,7 +928,7 @@ function DraftCard({ card, draft, onIssue, cp, stale, edited, onEdit }: { card: 
         </>
       )}
       <AmountEdit label="품목">
-        <CardInput testID="card-item" label="품목" plain value={val.item} onChange={(item) => set({ item })} placeholder="없음" />
+        <CardInput testID="card-item" label="품목" plain value={val.item} onChange={(item) => set({ item })} placeholder="품목" />
       </AmountEdit>
       <Kv>
         <KvRow label="작성일" value={dayLabel(kstDay())} testID="card-day" />
@@ -945,7 +945,7 @@ function DraftCard({ card, draft, onIssue, cp, stale, edited, onEdit }: { card: 
         </T>
       )}
       <Actions>
-        <Button testID="card-issue" label={a.supply <= 0 ? '발급하기' : closed ? `그래도 ${won(a.total)} 발급` : `${won(a.total)} 발급하기`} onPress={() => void issue()} busy={busy} disabled={busy || stale || a.supply <= 0} />
+        <Button testID="card-issue" label={a.supply <= 0 ? '발급하기' : closed ? `그래도 ${won(a.total)} 발급` : `${won(a.total)} 발급하기`} onPress={() => void issue()} busy={busy} disabled={busy || stale || a.supply <= 0 || !val.item.trim()} />
       </Actions>
       {typing && <KeyboardDone />}
     </ShownCard>
