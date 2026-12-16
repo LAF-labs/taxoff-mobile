@@ -267,6 +267,9 @@ export function reportView(copy: CopyReport, month: string, months: Months): Rep
   };
 }
 
+export const vatTitle = (v: NonNullable<CopyReport['vat']>) => `부가세 ${v.h}기${v.f === false ? ' 예정' : ''}`;
+export const vatDueOf = (v: NonNullable<CopyReport['vat']>): number | null => (v.d !== undefined ? v.d : v.s !== null && v.p !== null && v.s >= v.p ? v.s - v.p : null);
+
 /** 과세기간 첫 달부터 마지막 달까지, 매출이나 매입 세금계산서를 다 받지 못한 달. 한 달 줄은 받지 못했으면 값이 없거나 일부만이다 */
 function vatWaiting(v: NonNullable<CopyReport['vat']>, at: Map<string, CopyReportMonth>): string[] {
   const out: string[] = [];
@@ -336,15 +339,21 @@ const PREV: Record<Months, string> = { 1: '지난달', 3: '앞 분기', 6: '앞 
 const than = (name: string) => `${name}보다`;
 const sameAs = (name: string) => `${josa(name, '과', '와')} 같아요`;
 export const prevName = (months: Months) => PREV[months];
+const PCT_MAX = 1000;
+function changeOf(cur: number, prev: number): { diff: number; pct: number | null } {
+  const diff = cur - prev;
+  const ratio = (diff / prev) * 100;
+  const pct = prev > 0 && cur >= 0 ? Math.sign(ratio) * Math.round(Math.abs(ratio)) : null;
+  return { diff, pct: pct !== null && pct < PCT_MAX ? pct : null };
+}
 /** PC shell-report.js trendText와 같은 글 */
 export function trendText(cur: Line, prev: Line | undefined, months: Months, comparable?: boolean): string | null {
   if (cur.amount === null || !prev) return null;
-  if (prev.amount === null || !prev.amount || comparable === false || (prev.partial && !cur.partial)) return `비교할 ${PREV[months]} 자료가 없어요`;
-  const diff = cur.amount - prev.amount;
-  const pct = Math.round((diff / prev.amount) * 100);
-  if (!diff) return sameAs(PREV[months]);
+  if (prev.amount === null || comparable === false || (prev.partial && !cur.partial)) return `비교할 ${PREV[months]} 자료가 없어요`;
+  const { diff, pct } = changeOf(cur.amount, prev.amount);
+  if (!diff || pct === 0) return sameAs(PREV[months]);
   const sign = diff > 0 ? '+' : '−';
-  return `${than(PREV[months])} ${sign}${bigWon(Math.abs(diff))} (${sign}${Math.abs(pct)}%)`;
+  return `${than(PREV[months])} ${sign}${bigWon(Math.abs(diff))}${pct === null ? '' : ` (${sign}${Math.abs(pct)}%)`}`;
 }
 
 /** PC headline: "11월 매출은 563만원, 지난달보다 10% 많아요" (compare = 작년과 비교) */
@@ -357,12 +366,13 @@ export function headlineText(v: ReportView, compare: boolean): string | null {
     const ms = v.chart.filter((c) => c.inWindow && !c.future);
     if (ms.every((c) => c.lastYear && c.lastYear.amount !== null && !c.lastYear.partial))
       base = { name: v.months === 12 ? '작년 같은 때' : `작년 ${spanText(v.month, v.months)}`, amount: ms.reduce((a, c) => a + c.lastYear!.amount!, 0) };
-  } else if (v.prev && v.prev.comparable.sales !== false && v.prev.sales.amount && !(v.prev.sales.partial && !v.sales.total.partial)) {
+  } else if (v.prev && v.prev.comparable.sales !== false && v.prev.sales.amount !== null && !(v.prev.sales.partial && !v.sales.total.partial)) {
     base = { name: PREV[v.months], amount: v.prev.sales.amount };
   }
-  if (!base || !base.amount) return `${what}이에요`;
-  const p = Math.round(((total - base.amount) / base.amount) * 100);
-  return p === 0 ? `${what}, ${sameAs(base.name)}` : `${what}, ${than(base.name)} ${Math.abs(p)}% ${p > 0 ? '많아요' : '적어요'}`;
+  if (!base) return `${what}이에요`;
+  const { diff, pct } = changeOf(total, base.amount);
+  if (!diff || pct === 0) return `${what}, ${sameAs(base.name)}`;
+  return `${what}, ${than(base.name)} ${pct === null ? shortWon(Math.abs(diff)) : `${Math.abs(pct)}%`} ${diff > 0 ? '많아요' : '적어요'}`;
 }
 
 /** PC whyCard: 매출이 늘었으면 늘어난 셋, 줄었으면 줄어든 셋 */
@@ -413,7 +423,7 @@ export function reportDocOf(copy: CopyReport, v: ReportView, nowMs: number): Rep
     months: v.chart.map((c) => ({ label: `${monthNo(c.month)}월`, on: c.inWindow, sales: c.sales.total.amount, purchase: c.purchase.total.amount, in: c.bank?.in ?? 0, out: c.bank?.out ?? 0 })),
     partnersSale: v.ranks ? partners(v.ranks.ps) : null,
     partnersPurchase: v.ranks ? partners(v.ranks.pp) : null,
-    itemsSale: v.ranks ? v.ranks.is.rows.map((x) => ({ name: x.name, count: x.n, amount: x.amount })) : null,
+    itemsSale: v.ranks ? v.ranks.is.rows.map((x) => ({ name: x.name, count: x.n, amount: x.amount, share: x.share })) : null,
     bankOut: v.bankOut.map(({ label, amount }) => ({ label, amount })),
     bankIn: v.bankIn.map(({ label, amount }) => ({ label, amount })),
     balances: v.balances.map(({ label, amount }) => ({ label, amount })),
@@ -422,7 +432,7 @@ export function reportDocOf(copy: CopyReport, v: ReportView, nowMs: number): Rep
     purchaseTrend: trendText(p.total, v.prev?.purchase, v.months, v.prev?.comparable.purchase),
     salesRows: summaryRows(s.total, v.prev?.sales, v.prev?.comparable.sales, v),
     purchaseRows: summaryRows(p.total, v.prev?.purchase, v.prev?.comparable.purchase, v),
-    vat: v.vat ? { title: `부가세 ${v.vat.h}기`, deadline: `${md(v.vat.dl)}${ddayText(copy.today, v.vat.dl)}`, sale: v.vat.s, purchase: v.vat.p, waiting: v.vat.waiting } : null,
+    vat: v.vat ? { title: vatTitle(v.vat), deadline: `${md(v.vat.dl)}${ddayText(copy.today, v.vat.dl)}`, sale: v.vat.s, purchase: v.vat.p, due: vatDueOf(v.vat), waiting: v.vat.waiting } : null,
     headline: headlineText(v, false),
     why: whyOf(v),
     receivable: v.recv ? { waiting: v.recv.left - v.recv.lateA, late: v.recv.lateA, lateCount: v.recv.lateN } : null,
