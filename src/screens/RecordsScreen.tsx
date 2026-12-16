@@ -65,7 +65,7 @@ export function RecordsScreen({ go, onHome, onDocs, phone }: { go: (to: HomeRout
     const amendable = !!src && !src.cancelled && !src.replaced && !!chat.update;
     return (
       <Screen title="발급한 세금계산서" shell testID="records">
-        <Group title="발급한 세금계산서" testID="records-list">
+        <Group testID="records-list">
           {recs.map((r) => (
             <Row
               key={r.key}
@@ -132,7 +132,6 @@ export function RecordsScreen({ go, onHome, onDocs, phone }: { go: (to: HomeRout
       <Empty
         testID="records-empty"
         title="아직 발급한 게 없어요"
-        sub={paired ? '폰이나 PC에서 발급한 세금계산서가 여기에 모여요.' : '먼저 이 폰을 PC와 연결해 주세요.'}
         action={paired ? <Button label="세금계산서 발급" onPress={() => go('issue')} testID="records-issue" /> : <Button label="PC와 연결" onPress={() => go('pair')} />}
       />
     </Screen>

@@ -34,8 +34,8 @@ export function resetDay(ms: number): string {
 }
 
 export function SettingsScreen({
-  onDone, onConnection, onPair, onDevices, bioPreview, permPreview, usagePreview, sub: initialSub = null,
-}: { onDone?: () => void; onConnection: () => void; onPair: () => void; onDevices: () => void; bioPreview?: BioInfo; permPreview?: Permission; usagePreview?: { percent: number; resetAt: number }; sub?: 'notify' | null }) {
+  onDone, onPair, onDevices, bioPreview, permPreview, usagePreview, sub: initialSub = null,
+}: { onDone?: () => void; onPair: () => void; onDevices: () => void; bioPreview?: BioInfo; permPreview?: Permission; usagePreview?: { percent: number; resetAt: number }; sub?: 'notify' | null }) {
   const s = useSession();
   const bio = useBioInfo(bioPreview);
   const version = useMemo(() => {
@@ -65,6 +65,7 @@ export function SettingsScreen({
   if (sub === 'notify') return <NotifyScreen onDone={() => setSub(null)} permPreview={permPreview} />;
 
   const pair = s.data.pair;
+  const biz = s.data.pcCopy?.report?.biz ?? null;
   const line = pcLine(s.pc, s.data.lastSeenPc);
   const prefs = s.data.notify ?? DEFAULT_PREFS;
   const anyOn = prefs.run || prefs.money || wakeOn(prefs);
@@ -74,82 +75,68 @@ export function SettingsScreen({
   return (
     <View style={{ flex: 1 }}>
       <Screen title="설정" onBack={onDone} shell={!onDone} testID="settings">
-        <Group title="연결">
-          {pair ? (
-            <Row
-              testID="settings-pc"
-              label={pair.desktopName ?? '내 PC'}
-              value={line.label}
-              valueInk={line.tone === 'attention' ? 'attention' : 'ink2'}
-              onPress={onConnection}
-              chevron
-            />
-          ) : (
-            <Row testID="settings-pair" label="PC와 연결" sub="아직 연결한 PC가 없어요" onPress={onPair} />
-          )}
-          {pair?.accountEmail && <Row testID="settings-account" label="계정" value={pair.accountEmail} />}
-          <Row testID="settings-devices" label="연결된 기기" onPress={onDevices} />
-        </Group>
-
-        {usage && (
-          <Group title="대화">
-            <Row testID="settings-usage" label="이번 주 남은 대화" value={`${100 - usage.percent}%`} />
-            <Row testID="settings-usage-reset" label="다시 채워지는 날" value={resetDay(usage.resetAt)} />
+        {(biz || pair) && (
+          <Group title="내 사업장" testID="settings-biz">
+            {biz && <Row testID="settings-biz-name" label={biz.name} value={biz.bizNo ?? undefined} />}
+            {pair && (
+              <Row
+                testID="settings-vat"
+                label="기본 부가세"
+                sub={s.data.vatPref?.failed ? '바꾸지 못했어요' : undefined}
+                subInk="attention"
+                accessory={
+                  <Seg<VatDefault>
+                    testID="settings-vat-seg"
+                    options={[
+                      { key: 'separate', label: '별도' },
+                      { key: 'included', label: '포함' },
+                    ]}
+                    value={vatDefaultOf(s.data.vatPref, s.data.pcCopy)}
+                    onChange={(k) => void s.update((d) => ({ ...d, vatPref: changeVatPref(d.vatPref, d.pcCopy, k, ulid()) })).then(() => s.sync())}
+                  />
+                }
+              />
+            )}
           </Group>
         )}
 
-        <Group title="알림">
-          <Row testID="settings-notify" label="알림" value={perm === null ? '' : notifyValue} valueInk={perm === 'denied' ? 'attention' : 'ink2'} onPress={() => setSub('notify')} />
+        <Group title="기기">
+          {pair ? (
+            <Row testID="settings-pc" label={pair.desktopName ?? '내 PC'} value={line.label} valueInk={line.tone === 'attention' ? 'attention' : 'ink2'} onPress={onDevices} chevron />
+          ) : (
+            <Row testID="settings-pair" label="PC와 연결" onPress={onPair} />
+          )}
         </Group>
 
-        <View style={{ gap: space.s2 }} testID="settings-text-size">
-          <T v="label" c="ink3" style={{ paddingHorizontal: space.s1 }}>
-            글자 크기
-          </T>
-          <Seg<TextSize>
-            testID="text-size"
-            options={[
-              { key: 'small', label: '작게' },
-              { key: 'medium', label: '중간' },
-              { key: 'large', label: '크게' },
-            ]}
-            value={s.data.textSize ?? 'medium'}
-            onChange={(k) => void s.update((d) => ({ ...d, textSize: k }))}
-          />
-        </View>
-
-        <Group title="보안">
+        <Group title="일반">
+          <Row testID="settings-notify" label="알림" value={perm === null ? '' : notifyValue} valueInk={perm === 'denied' ? 'attention' : 'ink2'} onPress={() => setSub('notify')} />
           <Row label="앱 잠금" value={lockValue} testID="settings-lock" />
+          <Row
+            testID="settings-text-size"
+            label="글자 크기"
+            accessory={
+              <Seg<TextSize>
+                testID="text-size"
+                options={[
+                  { key: 'small', label: '작게' },
+                  { key: 'medium', label: '중간' },
+                  { key: 'large', label: '크게' },
+                ]}
+                value={s.data.textSize ?? 'medium'}
+                onChange={(k) => void s.update((d) => ({ ...d, textSize: k }))}
+              />
+            }
+          />
+          {usage && <Row testID="settings-usage" label="이번 주 남은 대화" value={`${100 - usage.percent}%`} />}
+          {usage && <Row testID="settings-usage-reset" label="다시 채워지는 날" value={resetDay(usage.resetAt)} />}
         </Group>
 
         <Group title="도움말">
           <Row testID="settings-guide" label="사용 안내" onPress={open(HELP.guide)} />
-          <Row testID="settings-mail" label="문의하기" sub="contact@laf-co.com" onPress={open(HELP.mail)} />
-        </Group>
-
-        <Group title="일반">
-          {pair && (
-            <Row
-              testID="settings-vat"
-              label="기본 부가세"
-              sub={s.data.vatPref?.failed ? '바꾸지 못했어요' : undefined}
-              subInk="attention"
-              accessory={
-                <Seg<VatDefault>
-                  testID="settings-vat-seg"
-                  options={[
-                    { key: 'separate', label: '별도' },
-                    { key: 'included', label: '포함' },
-                  ]}
-                  value={vatDefaultOf(s.data.vatPref, s.data.pcCopy)}
-                  onChange={(k) => void s.update((d) => ({ ...d, vatPref: changeVatPref(d.vatPref, d.pcCopy, k, ulid()) })).then(() => s.sync())}
-                />
-              }
-            />
-          )}
-          <Row testID="settings-privacy" label="개인정보 처리방침" onPress={open(HELP.privacy)} />
-          <Row testID="settings-terms" label="이용약관" onPress={open(HELP.terms)} />
+          <Row testID="settings-mail" label="문의하기" onPress={open(HELP.mail)} />
           <Row testID="settings-feedback" label="의견 보내기" onPress={() => setFeedback(true)} />
+          <Row testID="settings-terms" label="이용약관" onPress={open(HELP.terms)} />
+          <Row testID="settings-privacy" label="개인정보 처리방침" onPress={open(HELP.privacy)} />
         </Group>
         {version ? (
           <View style={{ paddingHorizontal: space.s1, paddingTop: space.s2 }}>

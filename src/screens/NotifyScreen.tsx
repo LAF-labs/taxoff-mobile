@@ -35,16 +35,14 @@ export function NotifyScreen({ onDone, permPreview }: { onDone: () => void; perm
       thumbColor={p.canvas}
       {...(Platform.OS === 'web' ? { activeThumbColor: p.canvas } : {})}
       ios_backgroundColor={p.sunken}
-      accessibilityLabel={k === 'run' ? '발급 진행 알림' : k === 'wake' ? '승인할 일과 맡긴 일 소식 알림' : '돈 기한 알림'}
+      accessibilityLabel={k === 'run' ? '발급 진행 알림' : k === 'wake' ? '승인할 일과 맡긴 일 알림' : '받을 돈, 낼 돈 기한 알림'}
     />
   );
 
   const off = perm === 'denied';
   return (
     <Screen title="알림" onBack={onDone} testID="notify-settings">
-      <Group
-        title="이 폰"
-      >
+      <Group>
         <Row
           testID="notify-permission"
           label="폰 알림"
@@ -52,18 +50,13 @@ export function NotifyScreen({ onDone, permPreview }: { onDone: () => void; perm
           valueInk={off ? 'attention' : 'ink2'}
           onPress={off ? () => void Linking.openSettings() : undefined}
         />
+        <Row label="승인할 일과 맡긴 일" accessory={sw('wake')} />
+        <Row label="발급 진행" accessory={sw('run')} />
+        <Row label="받을 돈, 낼 돈 기한" accessory={sw('money')} />
       </Group>
       {perm === 'undetermined' && (
         <Button kind="secondary" label="알림 허용하기" onPress={() => void askPermission().then(setPerm)} testID="notify-ask" />
       )}
-
-      <Group
-        title="받을 알림"
-      >
-        <Row label="승인할 일과 맡긴 일 소식" sub="앱을 닫아 둬도 알려요" accessory={sw('wake')} />
-        <Row label="발급 진행" sub="앱을 쓰는 중에 내 차례가 오거나 발급이 끝나면" accessory={sw('run')} />
-        <Row label="돈 기한" sub="받을 돈, 낼 돈 기한이 다가오면 아침 9시에" accessory={sw('money')} />
-      </Group>
     </Screen>
   );
 }

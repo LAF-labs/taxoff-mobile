@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, View } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import type { File } from 'expo-file-system';
 import SaxNative from '../../modules/sax-native/src/SaxNativeModule';
@@ -174,7 +174,9 @@ export function DocsScreen({ preview, onAsk }: { preview?: DocsPreview; onAsk: (
     <Screen title="문서함" shell testID="docs">
       <View style={{ gap: space.s3 }}>
         <SearchField value={query} onChange={setQuery} placeholder="문서 찾기" label="문서 찾기" testID="docs-search" />
-        <Seg options={FILTERS} value={filter} onChange={setFilter} testID="docs-filter" />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.s5 }} contentContainerStyle={{ paddingHorizontal: space.s5 }}>
+          <Seg options={FILTERS} value={filter} onChange={setFilter} testID="docs-filter" />
+        </ScrollView>
       </View>
       {soon && (
         <Card kind="check" tone="attention" title={`${josa(shownName(soon.name), '이', '가')} ${soonLeft === 0 ? '오늘' : `${soonLeft}일 뒤`} 끝나요`} testID="docs-soon">

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { dueSoon } from '../money';
 import { useQueue } from '../queueStore';
 import { useSession } from '../session';
 import type { AppData } from '../storage/state';
@@ -15,10 +14,6 @@ import type { Job } from '../queue';
 const SHOW_MS = 6000;
 
 function moneyCounts(d: AppData): MoneyCounts | null {
-  if (d.money) {
-    const s = d.money.summary;
-    return { recvOverdue: s.overdueCount, recvSoon: dueSoon(d.money.receivables).count, payOverdue: s.payable.overdueCount, paySoon: s.payable.dueSoonCount };
-  }
   const m = d.pcCopy?.money;
   if (m) return { recvOverdue: m.receivable.overdueCount, recvSoon: m.receivable.dueSoonCount, payOverdue: m.payable.overdueCount, paySoon: m.payable.dueSoonCount };
   return null;

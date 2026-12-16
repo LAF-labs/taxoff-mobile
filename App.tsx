@@ -14,7 +14,6 @@ import { sweepCaptureTemps } from './src/storage/files';
 import { sweepTemps as sweepDocTemps } from './src/docs/box';
 import { CaptureScreen } from './src/screens/CaptureScreen';
 import { CashScreen } from './src/screens/CashScreen';
-import { ConnectionScreen } from './src/screens/ConnectionScreen';
 import { DevicesScreen } from './src/screens/DevicesScreen';
 import { LockScreen } from './src/screens/LockScreen';
 import { ONBOARDING_LAST, OnboardingScreen } from './src/screens/OnboardingScreen';
@@ -30,9 +29,6 @@ import { installWakeTap } from './src/notify/push';
 import { showCard } from './src/cardFocus';
 import { TextSizeHost } from './src/ui/TextSizeHost';
 import { BizRegScreen } from './src/screens/BizRegScreen';
-import { MoneyListScreen } from './src/screens/MoneyListScreen';
-import { MarkReceivedScreen } from './src/screens/MarkReceivedScreen';
-import { MoneyProvider } from './src/moneyStore';
 import { RunScreen } from './src/screens/RunScreen';
 import { SessionProvider } from './src/session';
 import { emptyData, loadData, type AppData } from './src/storage/state';
@@ -143,7 +139,6 @@ export default function App() {
         <TextSizeHost>
         <QueueProvider>
         {}
-        <MoneyProvider status={unlocked.data.money ? 'ready' : 'none'} snap={unlocked.data.money ?? null}>
         {(route === 'tabs' || (route === 'pair' && !firstPair)) && <MainScreen tab={tab} onTab={setTab} go={go} />}
         {route === 'pair' && (
           <View style={firstPair ? { flex: 1 } : StyleSheet.absoluteFill}>
@@ -167,7 +162,7 @@ export default function App() {
         )}
         {route === 'capture' && <CaptureScreen onDone={back} />}
         {route === 'cash' && <CashScreen onDone={back} />}
-        {route === 'queue' && <QueueScreen onDone={back} onConnection={() => go('connection')} onOpen={(j) => (j.run ? go('run') : home())} />}
+        {route === 'queue' && <QueueScreen onDone={back} onConnection={() => go('devices')} onOpen={(j) => (j.run ? go('run') : home())} />}
         {route === 'run' && (
           <RunScreen
             onDone={back}
@@ -181,24 +176,11 @@ export default function App() {
             }}
           />
         )}
-        {route === 'recv' && <MoneyListScreen kind="recv" onDone={back} onMark={() => go('mark')} />}
-        {route === 'pay' && <MoneyListScreen kind="pay" onDone={back} onMark={() => go('mark')} />}
-        {route === 'mark' && <MarkReceivedScreen onDone={back} />}
         {route === 'bizreg' && <BizRegScreen onDone={back} onSaved={back} onUseExisting={back} />}
         {route === 'devices' && (
           <DevicesScreen
             onDone={back}
             onPair={() => go('pair')}
-            onReset={() => {
-              lock();
-              setBoot({ hasDevice: false, onboarded: true });
-            }}
-          />
-        )}
-        {route === 'connection' && (
-          <ConnectionScreen
-            onDone={back}
-            onRepair={() => go('pair')}
             onReset={() => {
               lock();
               setBoot({ hasDevice: false, onboarded: true });
@@ -224,7 +206,6 @@ export default function App() {
             setStack(['tabs']);
           }}
         />
-        </MoneyProvider>
         </QueueProvider>
         </TextSizeHost>
       </SessionProvider>

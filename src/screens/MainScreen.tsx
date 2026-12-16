@@ -30,12 +30,11 @@ export type MainRoute = HomeRoute;
 
 const NAV: Array<{ key: Tab; label: string; icon: GlyphKind }> = [
   { key: 'home', label: '대화', icon: 'chat' },
-  { key: 'money', label: '받을 돈', icon: 'money' },
-  // 월 리포트(tex ADR-068 결정 1): 받을 돈 아래. 받을 돈과 낼 돈은 할 일, 리포트는 보는 것
-  { key: 'report', label: '리포트', icon: 'chart' },
+  { key: 'docs', label: '문서함', icon: 'folder' },
   { key: 'records', label: '발급한 세금계산서', icon: 'doc' },
   { key: 'customers', label: '거래처', icon: 'building' },
-  { key: 'docs', label: '문서함', icon: 'folder' },
+  { key: 'money', label: '받을 돈', icon: 'money' },
+  { key: 'report', label: '리포트', icon: 'chart' },
 ];
 
 export function MainScreen({
@@ -78,7 +77,7 @@ export function MainScreen({
     setDrawer(false);
     if (t !== tab) onTab(t);
   };
-  const right = s.data.pair ? <PcPill pc={s.pc} lastSeen={s.data.lastSeenPc} onPress={() => go('connection')} /> : null;
+  const right = s.data.pair ? <PcPill pc={s.pc} lastSeen={s.data.lastSeenPc} onPress={() => go('devices')} /> : null;
   const shell = useMemo<ShellValue>(() => ({ onMenu: () => void captureScreen().finally(() => setDrawer(true)), badge: unread > 0, right }), [unread, s.pc, s.data.lastSeenPc, !!s.data.pair]);
 
   const scene =
@@ -118,7 +117,7 @@ export function MainScreen({
         onMoney={() => onTab('money')}
       />
     ) : (
-      <SettingsScreen onConnection={() => go('connection')} onPair={() => go('pair')} onDevices={() => go('devices')} />
+      <SettingsScreen onPair={() => go('pair')} onDevices={() => go('devices')} />
     );
 
   const nav = (
