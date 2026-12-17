@@ -1,4 +1,4 @@
-repo: LAF-labs/taxoff
+repo: LAF-labs/tex
 commit: 55d89fe5ac95e2c1317698053a62271a39a22c2a
 paths: poc/packages/remote/src, sovereign-ax/design/schemas/remote-envelope.schema.json, sovereign-ax/design/schemas/intent-envelope.schema.json
 
