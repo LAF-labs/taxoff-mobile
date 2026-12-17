@@ -17,8 +17,7 @@ import { useQueue } from '../queueStore';
 import { useSession } from '../session';
 import { vatDefaultOf } from '../prefs';
 import { useCustomers } from '../customers';
-import { unreadCount } from '../notify/inbox';
-import { showCard } from '../cardFocus';
+import { unreadNotices } from '../notify/inbox';
 import type { Counterparty } from '../issue';
 import { Shell, type ShellValue } from '../ui/float';
 import { Drawer, NavGap, NavPush, NavRow } from '../ui/drawer';
@@ -55,7 +54,7 @@ export function MainScreen({
   useEffect(() => {
     if (tab !== 'home') setAsk(null);
   }, [tab]);
-  const unread = unreadCount(s.data.inbox, s.data.inboxSeenAt);
+  const unread = unreadNotices(s.data.pcCopy, s.data.inboxGone, s.data.noticeOff, s.data.inboxSeenAt);
   const goMain = (to: MainRoute) => {
     if (to === 'settings' || to === 'inbox') return onTab(to);
     if (to !== 'issue') return go(to);
@@ -109,12 +108,14 @@ export function MainScreen({
     ) : tab === 'inbox' ? (
       <InboxScreen
         onQueue={() => go('queue')}
-        onRun={() => go('run')}
-        onCard={(id) => {
+        onNotice={(n) => {
+          if (n.kind === 'doc') return onTab('docs');
+          if (n.kind !== 'invoice') return onTab('money');
+          const cp = customers.counterparties.find((c) => c.id === n.cp);
+          if (!cp) return;
           onTab('home');
-          showCard(id);
+          q.addCard(issueCard({ cp }, n.amount ? { amount: n.amount, vat: n.vat ?? 'separate', item: n.item ?? null } : null, vat));
         }}
-        onMoney={() => onTab('money')}
       />
     ) : (
       <SettingsScreen onPair={() => go('pair')} onDevices={() => go('devices')} />

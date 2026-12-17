@@ -57,7 +57,7 @@ export const PC_TURN: Readonly<Record<string, { line: string; short: string }>> 
 const PC_TURN_DEFAULT = { line: '홈택스에서 예상하지 못한 화면이 나와 멈춰 있어요', short: '예상 밖 화면에서 멈췄어요' };
 export const pcTurnOf = (code?: string) => (code && Object.hasOwn(PC_TURN, code) ? PC_TURN[code]! : PC_TURN_DEFAULT);
 
-export type StopReason = 'blocked' | 'unknownScreen' | 'dateMismatch' | 'inputMismatch' | 'totalMismatch' | 'otherLogin' | 'passwordError' | 'pcStopped' | 'appOld' | 'gov24Blocked' | 'gov24Limit' | 'issuedToday';
+export type StopReason = 'blocked' | 'unknownScreen' | 'dateMismatch' | 'inputMismatch' | 'totalMismatch' | 'otherLogin' | 'passwordError' | 'pcStopped' | 'appOld' | 'gov24Blocked' | 'gov24Limit' | 'issuedToday' | 'notIssued' | 'notIssuedAmend';
 
 export type RunAction = 'retryPrepare' | 'reserveOnPc' | 'resendAuth' | 'retryCert' | 'simpleAuth' | 'simpleInfo' | 'authDone' | 'docs' | 'stop' | 'close' | 'openApp';
 
@@ -74,6 +74,8 @@ export const STOP_COPY: Record<StopReason, { line: string; action: 'retryPrepare
   gov24Blocked: { line: '정부24가 접속을 막아 멈췄어요. 아무것도 발급하지 않았어요. 내일 다시 해 주세요.', action: null },
   gov24Limit: { line: '오늘 할 수 있는 정부24 발급을 다 해서 멈췄어요. 아무것도 발급하지 않았어요. 내일 다시 할 수 있어요.', action: null },
   issuedToday: { line: '오늘 이미 발급한 서류라 아무것도 발급하지 않았어요.', action: 'docs' },
+  notIssued: { line: '발급되지 않았어요.', action: 'retryPrepare' },
+  notIssuedAmend: { line: '발급되지 않았어요.', action: null },
 };
 export const STOP_BY_CODE: Readonly<Record<string, StopReason>> = {
   app_old: 'appOld',
@@ -144,7 +146,7 @@ export function chipOf(r: RunView): { label: string; tone: 'quiet' | 'attention'
     case 'refused':
       return { label: '시작 못 함', tone: 'quiet' };
     case 'inDoubt':
-      return { label: '확인 중', tone: 'attention', busy: true };
+      return { label: '확인 중', tone: 'quiet', busy: true };
     case 'verify':
       return { label: '확인 필요', tone: 'attention' };
     case 'done':
