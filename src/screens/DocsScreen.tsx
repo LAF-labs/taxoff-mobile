@@ -7,7 +7,7 @@ import { dropTemp, kindOf, loadIndex, onIndex, readDoc, removeDoc, saveIndex, wr
 import { fullDay } from '../money';
 import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
-import { Empty, Group, Ring, Row, Screen, Seg, T } from '../ui/kit';
+import { Empty, Group, Ring, Row, Screen, Seg } from '../ui/kit';
 import hometaxLogo from '../../assets/issuer-hometax.png';
 import wetaxLogo from '../../assets/issuer-wetax.png';
 import { SearchField } from '../ui/form';
@@ -52,11 +52,6 @@ function Mark({ it }: { it: DocItem }) {
 }
 
 const shownName = (name: string) => name.replace(/\.pdf$/i, '');
-const syncedText = (iso: string) => {
-  const d = new Date(iso);
-  const today = new Date().toDateString() === d.toDateString();
-  return new Intl.DateTimeFormat('ko-KR', today ? { hour: 'numeric', minute: '2-digit' } : { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(d);
-};
 
 const lineOf = (it: DocItem) => [kindOf(it.docType) === 'other' ? '직접 올림' : issuerOf(it), it.issuedOn ? fullDay(it.issuedOn) : null].filter(Boolean).join(', ');
 
@@ -160,11 +155,6 @@ export function DocsScreen({ preview }: { preview?: DocsPreview }) {
           <Seg options={FILTERS} value={filter} onChange={setFilter} testID="docs-filter" />
         </ScrollView>
       </View>
-      {index?.syncedAt && (
-        <T v="label" c="ink3" style={{ alignSelf: 'flex-end', paddingHorizontal: space.s1 }} testID="docs-synced">
-          {syncedText(index.syncedAt)}에 받음
-        </T>
-      )}
       {shown.length ? (
         groups(shown, filter).map((g) => (
           <Group key={g.title ?? 'none'} title={g.title} testID="docs-group">
