@@ -173,7 +173,9 @@ describe('폰 월 리포트 사본 읽기(tex ADR-068 결정 8)', () => {
     const v = reportView(copy, '2026-11', 1);
     assert.equal(v.chart.at(-1)!.lastYear?.amount, 10_000_000);
     assert.equal(v.chart.at(-2)!.lastYear, null, '작년 값이 없는 달은 모름');
-    assert.equal(headlineText(v, true), '11월 매출은 1,204만원, 작년 11월보다 20% 많아요');
+    assert.equal(headlineText(v, true), '11월 매출은 1,204만원이에요', '달이 덜 끝났는데 같은 날까지의 작년 값(lys)이 없으면 작년 달 전체와 비교하지 않는다');
+    const v6 = reportView({ ...copy, windows: [{ ...w1, lys: L(10_000_000) }, ...COPY.windows.slice(1)] }, '2026-11', 1);
+    assert.equal(headlineText(v6, true), '11월 매출은 1,204만원, 작년 11월 같은 날보다 20% 많아요');
     const why = whyOf(v)!;
     assert.equal(why.title, '11월 매출이 왜 늘었을까');
     assert.deepEqual(why.rows.map((r) => r.label), ['거래처1', '거래처2']);
