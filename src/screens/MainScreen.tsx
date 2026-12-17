@@ -99,13 +99,7 @@ export function MainScreen({
         }}
       />
     ) : tab === 'docs' ? (
-      <DocsScreen
-        preview={docs}
-        onAsk={(text) => {
-          setAsk(text);
-          onTab('home');
-        }}
-      />
+      <DocsScreen preview={docs} />
     ) : tab === 'inbox' ? (
       <InboxScreen
         onQueue={() => go('queue')}

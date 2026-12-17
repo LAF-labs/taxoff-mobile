@@ -4,12 +4,10 @@ import * as Sharing from 'expo-sharing';
 import type { File } from 'expo-file-system';
 import SaxNative from '../../modules/sax-native/src/SaxNativeModule';
 import { dropTemp, kindOf, loadIndex, onIndex, readDoc, removeDoc, saveIndex, writeTemp, type DocIndex, type DocItem, type DocKind } from '../docs/box';
-import { kstDay } from '../kst';
-import { fullDay, md } from '../money';
+import { fullDay } from '../money';
 import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
-import { Button, Empty, Group, josa, Ring, Row, Screen, Seg, T } from '../ui/kit';
-import { Actions, Card } from '../ui/card';
+import { Empty, Group, Ring, Row, Screen, Seg, T } from '../ui/kit';
 import hometaxLogo from '../../assets/issuer-hometax.png';
 import wetaxLogo from '../../assets/issuer-wetax.png';
 import { SearchField } from '../ui/form';
@@ -36,7 +34,6 @@ const KIND_GROUP: Array<{ kind: DocKind; title: string }> = [
   { kind: 'invoice', title: '세금계산서' },
 ];
 const LOGO: Record<string, number> = { 홈택스: hometaxLogo, 위택스: wetaxLogo };
-const SOON_DAYS = 7;
 
 /** 증명서를 낸 곳. 지방세는 위택스, 나머지 앱이 떼는 증명서는 홈택스다. */
 const issuerOf = (it: DocItem): string => (/지방세/.test(it.name) ? '위택스' : /주민등록/.test(it.name) ? '정부24' : '홈택스');
@@ -54,8 +51,6 @@ function Mark({ it }: { it: DocItem }) {
   );
 }
 
-const daysLeft = (until: string, today: string) => Math.round((Date.parse(until) - Date.parse(today)) / 86_400_000);
-
 const shownName = (name: string) => name.replace(/\.pdf$/i, '');
 const syncedText = (iso: string) => {
   const d = new Date(iso);
@@ -63,15 +58,7 @@ const syncedText = (iso: string) => {
   return new Intl.DateTimeFormat('ko-KR', today ? { hour: 'numeric', minute: '2-digit' } : { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(d);
 };
 
-/** 줄 아래 글: 낸 곳, 발급일, 기한(이레 안이면 남은 날, 지났으면 지났다고). */
-function lineOf(it: DocItem, today: string): { text?: string; late: boolean } {
-  const parts = [kindOf(it.docType) === 'other' ? '직접 올림' : issuerOf(it), it.issuedOn ? fullDay(it.issuedOn) : null];
-  if (!it.expiresOn) return { text: parts.filter(Boolean).join(', '), late: false };
-  const n = daysLeft(it.expiresOn, today);
-  const late = n <= SOON_DAYS;
-  parts.push(n < 0 ? '기한이 지났어요' : n === 0 ? '오늘까지' : late ? `${n}일 남음` : `${md(it.expiresOn)}까지`);
-  return { text: parts.filter(Boolean).join(', '), late };
-}
+const lineOf = (it: DocItem) => [kindOf(it.docType) === 'other' ? '직접 올림' : issuerOf(it), it.issuedOn ? fullDay(it.issuedOn) : null].filter(Boolean).join(', ');
 
 /** 발급일의 달로 묶는다. 올해가 아니면 해를 붙인다. 날짜가 없는 문서는 맨 아래 제목 없는 묶음. */
 function groups(items: DocItem[], filter: Filter): Array<{ title?: string; items: DocItem[] }> {
@@ -95,7 +82,7 @@ function groups(items: DocItem[], filter: Filter): Array<{ title?: string; items
   return out;
 }
 
-export function DocsScreen({ preview, onAsk }: { preview?: DocsPreview; onAsk: (text: string) => void }) {
+export function DocsScreen({ preview }: { preview?: DocsPreview }) {
   const p = usePalette();
   const s = useSession();
   const pairId = s.data.pair?.pairId ?? null;
@@ -147,13 +134,8 @@ export function DocsScreen({ preview, onAsk }: { preview?: DocsPreview; onAsk: (
     }
   };
 
-  const today = kstDay();
   const all = index?.items ?? [];
   const q = query.trim().toLowerCase();
-  const soon = all
-    .filter((it) => kindOf(it.docType) === 'cert' && it.expiresOn && daysLeft(it.expiresOn, today) >= 0 && daysLeft(it.expiresOn, today) <= SOON_DAYS)
-    .sort((a, b) => (a.expiresOn ?? '').localeCompare(b.expiresOn ?? ''))[0];
-  const soonLeft = soon?.expiresOn ? daysLeft(soon.expiresOn, today) : 0;
   const shown = all.filter((it) => (filter === 'all' || kindOf(it.docType) === filter) && (!q || it.name.toLowerCase().includes(q)));
 
   if (!all.length) {
@@ -178,13 +160,6 @@ export function DocsScreen({ preview, onAsk }: { preview?: DocsPreview; onAsk: (
           <Seg options={FILTERS} value={filter} onChange={setFilter} testID="docs-filter" />
         </ScrollView>
       </View>
-      {soon && (
-        <Card kind="check" tone="attention" title={`${josa(shownName(soon.name), '이', '가')} ${soonLeft === 0 ? '오늘' : `${soonLeft}일 뒤`} 끝나요`} testID="docs-soon">
-          <Actions>
-            <Button label="다시 발급" onPress={() => onAsk(`${shownName(soon.name)} 발급해 줘`)} testID="docs-soon-again" />
-          </Actions>
-        </Card>
-      )}
       {index?.syncedAt && (
         <T v="label" c="ink3" style={{ alignSelf: 'flex-end', paddingHorizontal: space.s1 }} testID="docs-synced">
           {syncedText(index.syncedAt)}에 받음
@@ -194,7 +169,6 @@ export function DocsScreen({ preview, onAsk }: { preview?: DocsPreview; onAsk: (
         groups(shown, filter).map((g) => (
           <Group key={g.title ?? 'none'} title={g.title} testID="docs-group">
             {g.items.map((it) => {
-              const line = lineOf(it, today);
               const on = busy === it.docId;
               return (
                 <Row
@@ -203,8 +177,7 @@ export function DocsScreen({ preview, onAsk }: { preview?: DocsPreview; onAsk: (
                   icon={<Mark it={it} />}
                   label={shownName(it.name)}
                   lines={2}
-                  sub={line.text}
-                  subInk={line.late ? 'attention' : 'ink3'}
+                  sub={lineOf(it)}
                   active={on}
                   chevron={!on}
                   accessory={on ? <Ring label="여는 중" testID="doc-opening" /> : undefined}
