@@ -114,7 +114,7 @@ export function MainScreen({
           const cp = customers.counterparties.find((c) => c.id === n.cp);
           if (!cp) return;
           onTab('home');
-          q.addCard(issueCard({ cp }, n.supply ? { amount: n.supply, vat: 'separate', item: n.item ?? null } : null, vat));
+          q.addCard(issueCard({ cp }, n.amount ? { amount: n.amount, vat: n.vat ?? 'separate', item: n.item ?? null } : null, vat));
         }}
       />
     ) : (

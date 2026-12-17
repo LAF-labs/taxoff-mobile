@@ -1,17 +1,8 @@
+import type { CopyNotice, PhoneCopyBody } from '@sax/remote';
 import { kstDay } from '../kst';
 
-export type NoticeKind = 'invoice' | 'doc' | 'recv' | 'deposit' | 'bank';
-
-export interface CopyNotice {
-  id: string;
-  kind: NoticeKind;
-  text: string;
-  at: number;
-  tone?: 'late' | 'attention';
-  cp?: string;
-  supply?: number;
-  item?: string;
-}
+export type { CopyNotice };
+export type NoticeKind = CopyNotice['kind'];
 
 export const NOTICE_TITLE: Record<NoticeKind, string> = {
   invoice: '세금계산서',
@@ -61,7 +52,7 @@ export function whenLabel(at: number, now: number): string {
   return `${m}월 ${d}일`;
 }
 
-export const noticesOf = (copy: object | null | undefined): CopyNotice[] => (copy as { notices?: CopyNotice[] } | null | undefined)?.notices ?? [];
+export const noticesOf = (copy: PhoneCopyBody | null | undefined): CopyNotice[] => copy?.notices ?? [];
 
-export const unreadNotices = (copy: object | null | undefined, gone: readonly string[] | undefined, off: readonly NoticeKind[] | undefined, seenAt: number | undefined): number =>
+export const unreadNotices = (copy: PhoneCopyBody | null | undefined, gone: readonly string[] | undefined, off: readonly NoticeKind[] | undefined, seenAt: number | undefined): number =>
   shownNotices(noticesOf(copy), gone, off).filter((n) => n.at > (seenAt ?? 0)).length;
