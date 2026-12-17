@@ -9,6 +9,7 @@ import { bubbleGroup, chatFromData, clockRange, stampBefore, stateOf, type ChatC
 import { useOfflineChat, type OfflineChatView, type ReplyTo } from '../offline/useOfflineChat';
 import type { PhoneScreen, ReactionId } from '@sax/chat-core';
 import { BRAND } from '../config';
+import { useRedraft } from './IssueSheet';
 import { useQueue, type DraftEdit } from '../queueStore';
 import { RunCard } from './RunCard';
 import { Actions, AmountEdit, Card as ShownCard, CardInput, KeyboardDone, Kv, KvRow, TotalPick } from '../ui/card';
@@ -577,6 +578,7 @@ function Intro({ onPair }: { onPair: () => void }) {
 
 function RunItem({ jobId, go, onDocs }: { jobId: string; go: (to: HomeRoute) => void; onDocs?: () => void }) {
   const q = useQueue();
+  const redraft = useRedraft();
   const job = q.jobs.find((j) => j.id === jobId);
   if (!job?.run) return null;
   const open = (to: 'run') => {
@@ -588,7 +590,7 @@ function RunItem({ jobId, go, onDocs }: { jobId: string; go: (to: HomeRoute) => 
       job={job}
       compact
       onOpen={() => open('run')}
-      onAction={(a) => q.runAction(job.id, a)}
+      onAction={(a) => (a === 'retryPrepare' && job.pcOnly ? redraft(job.id) : q.runAction(job.id, a))}
       onApprove={() => q.openSheet(job.id)}
       onDocs={onDocs}
     />

@@ -85,7 +85,7 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
                 </T>
               ))}
           </View>
-          {r.kind !== 'refused' && !(r.kind === 'stopped' && (r.reason === 'pcStopped' || r.reason === 'appOld')) && (compact ? <FoldSteps id={job.id} r={r} portal={job.portal} /> : <StepBar r={r} portal={job.portal} />)}
+          {r.kind !== 'refused' && !(r.kind === 'stopped' && (r.reason === 'pcStopped' || r.reason === 'appOld' || r.reason === 'notIssued' || r.reason === 'notIssuedAmend')) && (compact ? <FoldSteps id={job.id} r={r} portal={job.portal} /> : <StepBar r={r} portal={job.portal} />)}
           <StateLines r={r} portal={job.portal} />
         </>
       )}
@@ -96,7 +96,7 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
           </Actions>
         )
       ) : (
-        compact && (!job.pcOnly || pcTurn(r) || r.kind === 'done' || (r.kind === 'stopped' && STOP_COPY[r.reason].action === 'docs')) && <CardActions r={r} now={now} onAction={(a) => (a === 'docs' ? onDocs?.() : onAction?.(a))} onOpen={onOpen} />
+        compact && (!job.pcOnly || pcTurn(r) || r.kind === 'done' || (r.kind === 'stopped' && (STOP_COPY[r.reason].action === 'docs' || r.reason === 'notIssued'))) && <CardActions r={r} now={now} onAction={(a) => (a === 'docs' ? onDocs?.() : onAction?.(a))} onOpen={onOpen} />
       )}
     </Card>
   );
@@ -207,7 +207,7 @@ function StateLines({ r, portal }: { r: RunView; portal?: CertPortal }) {
     case 'inDoubt':
       return (
         <View style={{ gap: space.s1 }} testID="run-in-doubt">
-          <T v="sub" c="attention">
+          <T v="sub" c="ink2">
             발급됐는지 확인하고 있어요
           </T>
         </View>

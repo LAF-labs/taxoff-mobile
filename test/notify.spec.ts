@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { moneyReminder, nextMorning, runEvents } from '../src/notify/events.ts';
+import { runEvents } from '../src/notify/events.ts';
 import type { Job } from '../src/queue.ts';
 import type { RunView } from '../src/run.ts';
 
@@ -51,20 +51,5 @@ describe('알림 거리', () => {
       const os = `${e.os.title} ${e.os.body}`;
       assert.doesNotMatch(os, /가나식자재|1,353,000|원/);
     }
-  });
-
-  it('돈 아침 알림: 건수만, 없으면 null', () => {
-    assert.equal(moneyReminder({ recvOverdue: 0, recvSoon: 0, payOverdue: 0, paySoon: 0 }), null);
-    const m = moneyReminder({ recvOverdue: 2, recvSoon: 1, payOverdue: 0, paySoon: 3 });
-    assert.equal(m?.title, '기한 지난 돈이 있어요');
-    assert.match(m?.body ?? '', /기한 지난 받을 돈 2건, 7일 안에 받을 돈 1건 외 1가지/);
-    assert.equal(moneyReminder({ recvOverdue: 0, recvSoon: 1, payOverdue: 0, paySoon: 0 })?.title, '이번 주 오갈 돈이 있어요');
-  });
-
-  it('다음 오전 9시: 9시 전이면 오늘, 지났으면 내일', () => {
-    const before = new Date(2026, 10, 19, 8, 30).getTime();
-    const after = new Date(2026, 10, 19, 9, 0).getTime();
-    assert.equal(nextMorning(before), new Date(2026, 10, 19, 9, 0).getTime());
-    assert.equal(nextMorning(after), new Date(2026, 10, 20, 9, 0).getTime());
   });
 });

@@ -52,21 +52,6 @@ export async function notifyNow(c: { title: string; body: string }, data: Record
   }
 }
 
-export async function scheduleMoney(c: { title: string; body: string } | null, at: number): Promise<void> {
-  if (!native) return;
-  try {
-    await Notifications.cancelScheduledNotificationAsync(MONEY_ID).catch(() => {});
-    if (!c || (await permission()) !== 'granted') return;
-    await Notifications.scheduleNotificationAsync({
-      identifier: MONEY_ID,
-      content: { title: c.title, body: c.body, data: { open: 'money' } },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at), ...(Platform.OS === 'android' ? { channelId: ANDROID_CHANNEL } : {}) },
-    });
-  } catch {
-    // 위와 같다
-  }
-}
-
 export async function cancelMoney(): Promise<void> {
   if (!native) return;
   await Notifications.cancelScheduledNotificationAsync(MONEY_ID).catch(() => {});

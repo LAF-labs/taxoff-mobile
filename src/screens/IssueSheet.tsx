@@ -3,7 +3,9 @@ import { Animated, Easing, Keyboard, Platform, ScrollView, StyleSheet, TextInput
 import type { ChatItem } from '../chat';
 import { findByBizNo, orderedCounterparties, searchCounterparties, type Counterparty } from '../issue';
 import { useCustomers } from '../customers';
-import type { IssuePrefill } from '../queueStore';
+import { useQueue, type IssuePrefill } from '../queueStore';
+import { useSession } from '../session';
+import { vatDefaultOf } from '../prefs';
 import type { VatDefault } from '@sax/remote';
 import { space } from '../theme';
 import { Actions } from '../ui/card';
@@ -39,6 +41,18 @@ export function issueCard(pick: IssuePick, pre: IssuePrefill | null = null, vat:
         phone: { name, bizNo, draftId: pre?.draftId, ...last },
       },
     },
+  };
+}
+
+/** 발급되지 않은 폰 발급을 같은 거래처, 금액, 품목으로 다시 준비한다(PC [다시 준비]와 같다). */
+export function useRedraft(): (jobId: string) => void {
+  const s = useSession();
+  const q = useQueue();
+  const { counterparties } = useCustomers();
+  return (jobId) => {
+    const c = s.data.cmds?.find((x) => `cmd-${x.cmdId}` === jobId);
+    const cp = c && counterparties.find((x) => x.id === c.req.counterpartyRef);
+    if (c && cp) q.addCard(issueCard({ cp }, { amount: c.req.supply, vat: 'separate', item: c.req.item }, vatDefaultOf(s.data.vatPref, s.data.pcCopy)));
   };
 }
 

@@ -31,6 +31,8 @@ export interface PhoneCmd {
   phase?: RunPhase;
   at?: number;
   code?: string;
+  /** PC가 발급 결과를 모른다고 한 적이 있다(in_doubt). 그 뒤 멈춤은 PC가 발급목록에서 발급 안 됨을 확인한 것이다. */
+  doubted?: true;
   turn?: boolean;
   resumeAt?: number;
   resumeSentAt?: number;
@@ -174,6 +176,7 @@ export function applyEvent(c: PhoneCmd, e: RunEventBody): PhoneCmd {
     next.resumeSentAt = undefined;
   }
   if (e.attempt !== undefined) next.attempt = e.attempt;
+  if (e.code === 'in_doubt') next.doubted = true;
   if (e.result) next.result = e.result;
   return next;
 }
@@ -291,7 +294,7 @@ export function runViewOf(c: PhoneCmd): RunView | null {
     const step = (STEPS as readonly string[]).includes(c.phase) ? (c.phase as Step) : 'login';
     return { kind: 'myTurn', step, auth: { method: 'pc', ...(c.code ? { code: c.code } : {}), ...(c.simpleReq ? { canSimple: true } : {}), ...(c.simpleFailed ? { failed: true } : {}) }, startedAt };
   }
-  if (c.code === 'in_doubt') return c.phase === 'stopped' ? { kind: 'verify', startedAt } : { kind: 'inDoubt', tries: Math.max(1, c.attempt ?? 1), startedAt };
+  if (c.code === 'in_doubt') return c.phase === 'stopped' && c.cert ? { kind: 'verify', startedAt } : { kind: 'inDoubt', tries: Math.max(1, c.attempt ?? 1), startedAt };
   switch (c.phase) {
     case undefined:
       return { kind: 'running', step: 'prepare', startedAt, pcApproval: true };
@@ -311,6 +314,7 @@ export function runViewOf(c: PhoneCmd): RunView | null {
         },
       };
     case 'stopped':
+      if (c.doubted) return { kind: 'stopped', step: 'verify', reason: c.amend ? 'notIssuedAmend' : 'notIssued', startedAt };
       return { kind: 'stopped', step: 'prepare', reason: (c.code && STOP_BY_CODE[c.code]) || 'pcStopped', startedAt };
     case 'approve':
       if (c.answer?.sentAt && c.answer.decision === 'approve') return { kind: 'running', step: 'issue', startedAt };
