@@ -8,7 +8,7 @@ import { Kv, KvRow, Section } from '../ui/card';
 import { bigWon, Button, Empty, Group, josa, Notice, Row, Screen, Seg, T, TextButton } from '../ui/kit';
 import { BarChart, Donut, InfoMark, Legend, midColor, MonthStep, RankRows, Stack, Tip, Trend, type BarCol, type RankItem } from '../ui/report';
 import { Sheet } from '../ui/sheet';
-import { averageOf, clampMonth, ddayText, headlineText, partnerMonths, periodText, prevName, trendText, vatDueOf, vatTitle, whyOf, reportView, reportWait, shiftMonth, spanText, topOf, WINDOWS, type ChartCol, type Line, type Months, type Rank, type RankRow, type ReportWait } from '../report';
+import { averageOf, clampMonth, ddayText, headlineText, partnerMonths, periodText, prevNames, trendText, vatDueOf, vatTitle, whyOf, reportView, reportWait, shiftMonth, spanText, topOf, WINDOWS, type ChartCol, type Line, type Months, type Rank, type RankRow, type ReportWait } from '../report';
 import { canReportPdf, shareReportPdf } from '../reportPdf';
 import type { HomeRoute } from './HomeScreen';
 
@@ -141,8 +141,8 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
         </Notice>
       )}
 
-      <TotalCard title="매출" testID="report-sales" total={v.sales.total} prev={v.prev?.sales} comparable={v.prev?.comparable.sales} months={months} days={v.days} gone={v.gone} trend={<Trend values={v.chart.map((c) => (c.future ? null : c.sales.total.amount))} labels={[v.chart[0]!.label, v.chart.at(-1)!.label]} color={p.dataSale} testID="report-sales-trend" />} />
-      <TotalCard title="매입" testID="report-purchase" total={v.purchase.total} prev={v.prev?.purchase} comparable={v.prev?.comparable.purchase} months={months} days={v.days} gone={v.gone} trend={<Trend values={v.chart.map((c) => (c.future ? null : c.purchase.total.amount))} labels={[v.chart[0]!.label, v.chart.at(-1)!.label]} color={p.dataBuy} testID="report-purchase-trend" />} />
+      <TotalCard title="매출" testID="report-sales" total={v.sales.total} prev={v.prev?.sales} comparable={v.prev?.comparable.sales} names={prevNames(v)} months={months} days={v.days} gone={v.gone} trend={<Trend values={v.chart.map((c) => (c.future ? null : c.sales.total.amount))} labels={[v.chart[0]!.label, v.chart.at(-1)!.label]} color={p.dataSale} tip={(i) => <MonthTip c={v.chart[i]!} side="sales" />} testID="report-sales-trend" />} />
+      <TotalCard title="매입" testID="report-purchase" total={v.purchase.total} prev={v.prev?.purchase} comparable={v.prev?.comparable.purchase} names={prevNames(v)} months={months} days={v.days} gone={v.gone} trend={<Trend values={v.chart.map((c) => (c.future ? null : c.purchase.total.amount))} labels={[v.chart[0]!.label, v.chart.at(-1)!.label]} color={p.dataBuy} tip={(i) => <MonthTip c={v.chart[i]!} side="purchase" />} testID="report-purchase-trend" />} />
       {v.vat && (
         <Section
           title={vatTitle(v.vat)}
@@ -204,7 +204,7 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
               <KvRow key={x.label} label={x.label} value={`${x.delta > 0 ? '+' : '−'}${shortWon(Math.abs(x.delta))}`} />
             ))}
           </Kv>
-          {onAsk && <Button kind="secondary" label="대화에서 더 묻기" onPress={() => onAsk(`${span} 매출이 ${prevName(months)}보다 왜 ${why.up ? '늘었는지' : '줄었는지'} 알려줘`)} testID="report-why-ask" />}
+          {onAsk && <Button kind="secondary" label="대화에서 더 묻기" onPress={() => onAsk(`${span} 매출이 ${prevNames(v).than}보다 왜 ${why.up ? '늘었는지' : '줄었는지'} 알려줘`)} testID="report-why-ask" />}
         </Section>
       )}
 
@@ -278,10 +278,10 @@ function barOf(c: ChartCol, purchase: boolean): BarCol {
 const known = (l: Line) => l.amount !== null;
 
 /** 요약 카드(PC totalCard): 합계, 비교 글, 앞 기간 합계와 평균 */
-function TotalCard({ title, total, prev, comparable, months, days, gone, trend, testID }: {
-  title: string; total: Line; prev: Line | undefined; comparable: boolean | undefined; months: Months; days: number; gone: number; trend?: ReactNode; testID: string;
+function TotalCard({ title, total, prev, comparable, names, months, days, gone, trend, testID }: {
+  title: string; total: Line; prev: Line | undefined; comparable: boolean | undefined; names: ReturnType<typeof prevNames>; months: Months; days: number; gone: number; trend?: ReactNode; testID: string;
 }) {
-  const t = trendText(total, prev, months, comparable);
+  const t = trendText(total, prev, names, comparable);
   const avg = averageOf(total, months, days, gone);
   return (
     <Section title={title} testID={testID}>
@@ -291,11 +291,19 @@ function TotalCard({ title, total, prev, comparable, months, days, gone, trend, 
       </View>
       {trend}
       <Kv>
-        {prev && <KvRow label={prevName(months)} value={comparable === false ? '일부만 받았어요' : amountText(prev)} warn={comparable === false || prev.amount === null} />}
+        {prev && <KvRow label={names.row} value={comparable === false ? '일부만 받았어요' : amountText(prev)} warn={comparable === false || prev.amount === null} />}
         <KvRow label={avg.label} value={avg.amount === null ? '확인 못 함' : won(avg.amount)} warn={avg.amount === null} />
       </Kv>
     </Section>
   );
+}
+function MonthTip({ c, side }: { c: ChartCol; side: 'sales' | 'purchase' }) {
+  const total = c[side].total;
+  const rows = [
+    { k: side === 'sales' ? '매출' : '매입', v: amountText(total) },
+    { k: '하루 평균', v: total.amount === null ? '확인 못 함' : won(total.amount / Math.max(1, c.days)), warn: total.amount === null },
+  ];
+  return <Tip title={`${monthNo(c.month)}월`} rows={rows} testID="report-trend-tip" />;
 }
 const updatedText = (at: number) => {
   const t = new Date(at);

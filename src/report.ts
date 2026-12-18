@@ -73,6 +73,8 @@ export interface ChartCol {
   bank: ReportBank | null;
   /** 작년 같은 달 매출(report.v3 사본에만, 없으면 null) */
   lastYear: Line | null;
+  /** 그달에서 오늘까지 지난 날 수(하루 평균) */
+  days: number;
 }
 export interface RankRow {
   name: string;
@@ -110,8 +112,12 @@ export interface ReportView {
   ranks: { ps: Rank; pp: Rank; is: Rank; ip: Rank } | null;
   balances: Array<{ label: string; amount: number | null; day: string | null }>;
   balanceTotal: Line;
-  /** 바로 앞 같은 길이 기간의 합계. 사본에 그 달들이 없으면 null */
-  prev: { sales: Line; purchase: Line; comparable: { sales: boolean; purchase: boolean } } | null;
+  /** 바로 앞 같은 길이 기간의 합계. 기간이 덜 끝났으면 PC 엔진처럼 앞 기간의 같은 날수(sameDays)만 센다. 비교할 수 없으면 null */
+  prev: { sales: Line; purchase: Line; comparable: { sales: boolean; purchase: boolean }; sameDays: { from: string; to: string } | null } | null;
+  /** 작년 같은 달들의 매출(덜 끝났으면 같은 날까지). 비교할 수 없으면 null */
+  lastYear: Line | null;
+  /** 기간의 마지막 날이 아직 오지 않았다 */
+  unfinished: boolean;
   /** 고른 기간의 날 수(오늘까지). 1개월 하루 평균 */
   days: number;
   /** 고른 기간에서 지난 달 수(한 달 평균) */
@@ -201,6 +207,11 @@ function daysIn(months: string[], today: string): number {
   }, 0);
 }
 
+const lastDayOf = (month: string): string => {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
+};
+
 /** 달력 기간의 끝 달(PC 엔진 periodEnd와 같다): 1개월은 그 달, 3개월은 분기, 6개월은 반기, 12개월은 그해 12월 */
 export const periodEnd = (month: string, months: Months): string =>
   months === 1 ? month : `${month.slice(0, 4)}-${String(Math.ceil(monthNo(month) / months) * months).padStart(2, '0')}`;
@@ -238,14 +249,17 @@ export function reportView(copy: CopyReport, month: string, months: Months): Rep
   const chart = cols.map((m): ChartCol => {
     const row = m > copy.month ? undefined : at.get(m);
     const ms = row ? [row] : [];
-    return { month: m, label: span === 12 ? String(monthNo(m)) : `${monthNo(m)}월`, on: m === onM, inWindow: inWin.has(m), future: m > copy.month, sales: salesOf(ms), purchase: purchaseOf(ms), bank: bankOf(ms), lastYear: row?.ly ? lineOf(row.ly.s) : null };
+    return { month: m, label: span === 12 ? String(monthNo(m)) : `${monthNo(m)}월`, on: m === onM, inWindow: inWin.has(m), future: m > copy.month, sales: salesOf(ms), purchase: purchaseOf(ms), bank: bankOf(ms), lastYear: row?.ly ? lineOf(row.ly.s) : null, days: daysIn([m], copy.today) };
   });
   const latest = end >= copy.month;
   const w = latest ? copy.windows.find((x) => x.months === months) : undefined;
   const known = copy.balances.filter((b) => b.a !== null);
-  // 앞 기간: 이번 기간이 덜 지났으면 지난 달 수만큼만(PC 엔진과 같다)
-  const before = Array.from({ length: months }, (_, i) => shiftMonth(end, i - 2 * months + 1)).slice(0, Math.max(1, gone.length)).map((m) => at.get(m));
-  const prevRows = before.every((m): m is CopyReportMonth => !!m) ? before : null;
+  const unfinished = copy.today < lastDayOf(end);
+  const before = Array.from({ length: months }, (_, i) => shiftMonth(end, i - 2 * months + 1)).map((m) => at.get(m));
+  const prevRows = !unfinished && before.every((m): m is CopyReportMonth => !!m) ? before : null;
+  const inWinPast = chart.filter((c) => c.inWindow && !c.future);
+  const lastYearRows = !unfinished && inWinPast.every((c) => c.lastYear && c.lastYear.amount !== null && !c.lastYear.partial) ? { amount: inWinPast.reduce((a, c) => a + c.lastYear!.amount!, 0), partial: false } : null;
+  const lys = latest && w?.lys ? lineOf(w.lys) : null;
   return {
     month, months, latest, first: periodEnd(ok[0]!, months) >= end,
     sales: salesOf(win), purchase: purchaseOf(win), bank: bankOf(win),
@@ -254,11 +268,13 @@ export function reportView(copy: CopyReport, month: string, months: Months): Rep
     ranks: w ? { ps: rankOf(w.ps, copy.pm, '이름 없음'), pp: rankOf(w.pp, copy.pm, '이름 없음'), is: rankOf(w.is, undefined, '품목 없음'), ip: rankOf(w.ip, undefined, '품목 없음') } : null,
     balances: copy.balances.map((b) => ({ label: `${b.bank} ${b.last4}`, amount: b.a, day: b.d ?? null })),
     balanceTotal: { amount: known.length ? known.reduce((s, b) => s + b.a!, 0) : null, partial: known.length < copy.balances.length },
-    prev: prevRows
-      ? { sales: salesOf(prevRows).total, purchase: purchaseOf(prevRows).total, comparable: { sales: covers(coverage(prevRows).sales, coverage(win).sales), purchase: covers(coverage(prevRows).purchase, coverage(win).purchase) } }
-      : w?.prev
-        ? { sales: lineOf(w.prev.s), purchase: lineOf(w.prev.p), comparable: { sales: !w.prev.s.p, purchase: !w.prev.p.p } }
+    prev: w?.prev
+      ? { sales: lineOf(w.prev.s), purchase: lineOf(w.prev.p), comparable: { sales: !w.prev.s.p, purchase: !w.prev.p.p }, sameDays: w.prev.sd ?? null }
+      : prevRows
+        ? { sales: salesOf(prevRows).total, purchase: purchaseOf(prevRows).total, comparable: { sales: covers(coverage(prevRows).sales, coverage(win).sales), purchase: covers(coverage(prevRows).purchase, coverage(win).purchase) }, sameDays: null }
         : null,
+    lastYear: lys ? (lys.amount === null || lys.partial ? null : lys) : lastYearRows,
+    unfinished,
     days: daysIn(gone, copy.today),
     gone: Math.max(1, gone.length),
     recv: w?.recv ?? null,
@@ -336,9 +352,20 @@ const kstText = (ms: number) => {
 };
 
 const PREV: Record<Months, string> = { 1: '지난달', 3: '앞 분기', 6: '앞 반기', 12: '작년' };
+const SAME_DAY_PREV: Record<Exclude<Months, 1>, string> = { 3: '지난 분기', 6: '지난 반기', 12: '작년' };
+const dayRange = ({ from, to }: { from: string; to: string }) => (from === to ? `${Number(from.slice(8))}일` : `${Number(from.slice(8))}~${Number(to.slice(8))}일`);
+/** PC shell-report.js prevNames와 같은 이름: bare 자료가 없을 때, row 요약 줄, than 비교 글 */
+export function prevNames(v: Pick<ReportView, 'months' | 'prev'>): { bare: string; row: string; than: string } {
+  const sd = v.prev?.sameDays;
+  if (!sd) return { bare: PREV[v.months], row: PREV[v.months], than: PREV[v.months] };
+  if (v.months === 1) {
+    const name = `지난달 ${dayRange(sd)}`;
+    return { bare: '지난달', row: name, than: name };
+  }
+  return { bare: SAME_DAY_PREV[v.months], row: `${SAME_DAY_PREV[v.months]} 같은 날까지`, than: `${SAME_DAY_PREV[v.months]} 같은 날` };
+}
 const than = (name: string) => `${name}보다`;
 const sameAs = (name: string) => `${josa(name, '과', '와')} 같아요`;
-export const prevName = (months: Months) => PREV[months];
 const PCT_MAX = 1000;
 function changeOf(cur: number, prev: number): { diff: number; pct: number | null } {
   const diff = cur - prev;
@@ -347,13 +374,13 @@ function changeOf(cur: number, prev: number): { diff: number; pct: number | null
   return { diff, pct: pct !== null && pct !== 0 && pct < PCT_MAX ? pct : null };
 }
 /** PC shell-report.js trendText와 같은 글 */
-export function trendText(cur: Line, prev: Line | undefined, months: Months, comparable?: boolean): string | null {
+export function trendText(cur: Line, prev: Line | undefined, names: ReturnType<typeof prevNames>, comparable?: boolean): string | null {
   if (cur.amount === null || !prev) return null;
-  if (prev.amount === null || comparable === false || (prev.partial && !cur.partial)) return `비교할 ${PREV[months]} 자료가 없어요`;
+  if (prev.amount === null || comparable === false || (prev.partial && !cur.partial)) return `비교할 ${names.bare} 자료가 없어요`;
   const { diff, pct } = changeOf(cur.amount, prev.amount);
-  if (!diff) return sameAs(PREV[months]);
+  if (!diff) return sameAs(names.than);
   const sign = diff > 0 ? '+' : '−';
-  return `${than(PREV[months])} ${sign}${bigWon(Math.abs(diff))}${pct === null ? '' : ` (${sign}${Math.abs(pct)}%)`}`;
+  return `${than(names.than)} ${sign}${bigWon(Math.abs(diff))}${pct === null ? '' : ` (${sign}${Math.abs(pct)}%)`}`;
 }
 
 /** PC headline: "11월 매출은 563만원, 지난달보다 10% 많아요" (compare = 작년과 비교) */
@@ -363,11 +390,12 @@ export function headlineText(v: ReportView, compare: boolean): string | null {
   const what = `${spanText(v.month, v.months)} 매출은 ${shortWon(total)}`;
   let base: { name: string; amount: number } | null = null;
   if (compare) {
-    const ms = v.chart.filter((c) => c.inWindow && !c.future);
-    if (ms.every((c) => c.lastYear && c.lastYear.amount !== null && !c.lastYear.partial))
-      base = { name: v.months === 12 ? '작년 같은 때' : `작년 ${spanText(v.month, v.months)}`, amount: ms.reduce((a, c) => a + c.lastYear!.amount!, 0) };
+    if (v.lastYear?.amount != null && !v.sales.total.partial) {
+      const day = v.unfinished ? '같은 날' : '같은 때';
+      base = { name: v.months === 12 ? `작년 ${day}` : `작년 ${spanText(v.month, v.months)}${v.unfinished ? ' 같은 날' : ''}`, amount: v.lastYear.amount };
+    }
   } else if (v.prev && v.prev.comparable.sales !== false && v.prev.sales.amount !== null && !(v.prev.sales.partial && !v.sales.total.partial)) {
-    base = { name: PREV[v.months], amount: v.prev.sales.amount };
+    base = { name: prevNames(v).than, amount: v.prev.sales.amount };
   }
   if (!base) return `${what}이에요`;
   const { diff, pct } = changeOf(total, base.amount);
@@ -428,8 +456,8 @@ export function reportDocOf(copy: CopyReport, v: ReportView, nowMs: number): Rep
     bankIn: v.bankIn.map(({ label, amount }) => ({ label, amount })),
     balances: v.balances.map(({ label, amount }) => ({ label, amount })),
     balanceDay: days.length ? md(days.at(-1)!) : null,
-    salesTrend: trendText(s.total, v.prev?.sales, v.months, v.prev?.comparable.sales),
-    purchaseTrend: trendText(p.total, v.prev?.purchase, v.months, v.prev?.comparable.purchase),
+    salesTrend: trendText(s.total, v.prev?.sales, prevNames(v), v.prev?.comparable.sales),
+    purchaseTrend: trendText(p.total, v.prev?.purchase, prevNames(v), v.prev?.comparable.purchase),
     salesRows: summaryRows(s.total, v.prev?.sales, v.prev?.comparable.sales, v),
     purchaseRows: summaryRows(p.total, v.prev?.purchase, v.prev?.comparable.purchase, v),
     vat: v.vat ? { title: vatTitle(v.vat), deadline: `${md(v.vat.dl)}${ddayText(copy.today, v.vat.dl)}`, sale: v.vat.s, purchase: v.vat.p, due: vatDueOf(v.vat), waiting: v.vat.waiting } : null,
@@ -443,7 +471,7 @@ export function reportDocOf(copy: CopyReport, v: ReportView, nowMs: number): Rep
 function summaryRows(total: Line, prev: Line | undefined, comparable: boolean | undefined, v: ReportView) {
   const avg = averageOf(total, v.months, v.days, v.gone);
   return [
-    ...(prev ? [comparable === false ? { label: prevName(v.months), amount: null, note: '일부만 받았어요' } : { label: prevName(v.months), amount: prev.amount }] : []),
+    ...(prev ? [comparable === false ? { label: prevNames(v).row, amount: null, note: '일부만 받았어요' } : { label: prevNames(v).row, amount: prev.amount }] : []),
     avg,
   ];
 }

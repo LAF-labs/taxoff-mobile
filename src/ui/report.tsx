@@ -312,9 +312,10 @@ export function Stack({ parts, width = 1 }: { parts: Array<{ share: number; colo
  * 요약 카드의 달마다 흐름(2026-11-28 대표: 의미 있게). 0부터가 아니라 가장 낮은 달과 높은 달 사이로 그려 오르내림이 보이고,
  * 점선은 이 달들의 평균, 끝 점은 고른 달. 아래에 첫 달과 끝 달 이름. 모르는 달은 선을 끊는다.
  */
-export function Trend({ values, labels, color, testID }: { values: Array<number | null>; labels: [string, string]; color: string; testID?: string }) {
+export function Trend({ values, labels, color, tip, testID }: { values: Array<number | null>; labels: [string, string]; color: string; tip?: (i: number) => ReactNode; testID?: string }) {
   const p = usePalette();
   const [w, setW] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
   const known = values.filter((v): v is number => v !== null);
   if (known.length < 2) return null;
   const lo = Math.min(...known);
@@ -341,6 +342,7 @@ export function Trend({ values, labels, color, testID }: { values: Array<number 
               <Polyline key={k} points={r.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ')} fill="none" stroke={color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
             ))}
             <Circle cx={x(last)} cy={y(values[last]!)} r={4.5} fill={color} />
+            {picked !== null && picked !== last && <Circle cx={x(picked)} cy={y(values[picked]!)} r={4.5} fill={p.canvas} stroke={color} strokeWidth={2.5} />}
           </Svg>
         )}
         {w > 0 && (
@@ -348,11 +350,19 @@ export function Trend({ values, labels, color, testID }: { values: Array<number 
             평균
           </T>
         )}
+        {tip && (
+          <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
+            {values.map((v, i) => (
+              <Pressable key={i} disabled={v === null} onPress={() => setPicked((at) => (at === i ? null : i))} style={{ flex: 1 }} testID={testID ? `${testID}-${i}` : undefined} />
+            ))}
+          </View>
+        )}
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <T v="meta" c="ink3">{labels[0]}</T>
         <T v="meta" c="ink3">{labels[1]}</T>
       </View>
+      {tip && picked !== null && tip(picked)}
     </View>
   );
 }
