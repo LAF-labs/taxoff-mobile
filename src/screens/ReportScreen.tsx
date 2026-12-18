@@ -141,8 +141,8 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
         </Notice>
       )}
 
-      <TotalCard title="매출" testID="report-sales" total={v.sales.total} prev={v.prev?.sales} comparable={v.prev?.comparable.sales} names={prevNames(v)} months={months} days={v.days} gone={v.gone} trend={<Trend values={v.chart.map((c) => (c.future ? null : c.sales.total.amount))} labels={[v.chart[0]!.label, v.chart.at(-1)!.label]} color={p.dataSale} testID="report-sales-trend" />} />
-      <TotalCard title="매입" testID="report-purchase" total={v.purchase.total} prev={v.prev?.purchase} comparable={v.prev?.comparable.purchase} names={prevNames(v)} months={months} days={v.days} gone={v.gone} trend={<Trend values={v.chart.map((c) => (c.future ? null : c.purchase.total.amount))} labels={[v.chart[0]!.label, v.chart.at(-1)!.label]} color={p.dataBuy} testID="report-purchase-trend" />} />
+      <TotalCard title="매출" testID="report-sales" total={v.sales.total} prev={v.prev?.sales} comparable={v.prev?.comparable.sales} names={prevNames(v)} months={months} days={v.days} gone={v.gone} trend={<Trend values={v.chart.map((c) => (c.future ? null : c.sales.total.amount))} labels={[v.chart[0]!.label, v.chart.at(-1)!.label]} color={p.dataSale} tip={(i) => <MonthTip c={v.chart[i]!} side="sales" />} testID="report-sales-trend" />} />
+      <TotalCard title="매입" testID="report-purchase" total={v.purchase.total} prev={v.prev?.purchase} comparable={v.prev?.comparable.purchase} names={prevNames(v)} months={months} days={v.days} gone={v.gone} trend={<Trend values={v.chart.map((c) => (c.future ? null : c.purchase.total.amount))} labels={[v.chart[0]!.label, v.chart.at(-1)!.label]} color={p.dataBuy} tip={(i) => <MonthTip c={v.chart[i]!} side="purchase" />} testID="report-purchase-trend" />} />
       {v.vat && (
         <Section
           title={vatTitle(v.vat)}
@@ -296,6 +296,14 @@ function TotalCard({ title, total, prev, comparable, names, months, days, gone, 
       </Kv>
     </Section>
   );
+}
+function MonthTip({ c, side }: { c: ChartCol; side: 'sales' | 'purchase' }) {
+  const total = c[side].total;
+  const rows = [
+    { k: side === 'sales' ? '매출' : '매입', v: amountText(total) },
+    { k: '하루 평균', v: total.amount === null ? '확인 못 함' : won(total.amount / Math.max(1, c.days)), warn: total.amount === null },
+  ];
+  return <Tip title={`${monthNo(c.month)}월`} rows={rows} testID="report-trend-tip" />;
 }
 const updatedText = (at: number) => {
   const t = new Date(at);

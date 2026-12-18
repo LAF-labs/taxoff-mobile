@@ -73,6 +73,8 @@ export interface ChartCol {
   bank: ReportBank | null;
   /** 작년 같은 달 매출(report.v3 사본에만, 없으면 null) */
   lastYear: Line | null;
+  /** 그달에서 오늘까지 지난 날 수(하루 평균) */
+  days: number;
 }
 export interface RankRow {
   name: string;
@@ -247,7 +249,7 @@ export function reportView(copy: CopyReport, month: string, months: Months): Rep
   const chart = cols.map((m): ChartCol => {
     const row = m > copy.month ? undefined : at.get(m);
     const ms = row ? [row] : [];
-    return { month: m, label: span === 12 ? String(monthNo(m)) : `${monthNo(m)}월`, on: m === onM, inWindow: inWin.has(m), future: m > copy.month, sales: salesOf(ms), purchase: purchaseOf(ms), bank: bankOf(ms), lastYear: row?.ly ? lineOf(row.ly.s) : null };
+    return { month: m, label: span === 12 ? String(monthNo(m)) : `${monthNo(m)}월`, on: m === onM, inWindow: inWin.has(m), future: m > copy.month, sales: salesOf(ms), purchase: purchaseOf(ms), bank: bankOf(ms), lastYear: row?.ly ? lineOf(row.ly.s) : null, days: daysIn([m], copy.today) };
   });
   const latest = end >= copy.month;
   const w = latest ? copy.windows.find((x) => x.months === months) : undefined;
