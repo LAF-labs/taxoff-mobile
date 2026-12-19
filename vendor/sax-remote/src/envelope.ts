@@ -352,8 +352,10 @@ export interface CopyReport {
     is: CopyRank;
     ip: CopyRank;
     split?: { inN: number; inA: number; outN: number; outA: number };
-    /** v1.19 바로 앞 같은 길이 기간의 매출(s), 매입(p) 합계 */
-    prev?: { s: CopyLine; p: CopyLine };
+    /** v1.19 바로 앞 같은 길이 기간의 매출(s), 매입(p) 합계. v1.27 report.v6 폰에만: 이번 기간이 덜 끝났으면 sd가 앞 기간에서 센 같은 날수(from~to)다. sd가 없으면 앞 기간 전체다 */
+    prev?: { s: CopyLine; p: CopyLine; sd?: { from: string; to: string } };
+    /** v1.27 report.v6 폰에만: 작년 같은 달들의 매출 합계(덜 끝났으면 같은 날까지). 비교할 수 없으면 a가 null */
+    lys?: CopyLine;
     /** v1.19 이 기간 매출 세금계산서의 받은 돈, 남은 돈, 기한 지난 건수와 금액 */
     recv?: { got: number; left: number; lateN: number; lateA: number };
     /** v1.20 report.v3 폰에만: 앞 기간보다 매출이 많이 바뀐 거래처(k p)와 품목(k i), 차이 d가 큰 것부터 */
@@ -368,6 +370,18 @@ export interface CopyReport {
   /** v1.17 거래처 시트(ADR-068 결정 8): 순위에 나온 거래처마다 month에서 끝나는 12달의 달마다 금액(m, 오래된 달이 앞)과 다 받은(낸) 세금계산서의 받기까지 평균 날수(d, 없으면 null). 줄의 i로 찾는다 */
   pm?: { m: number[]; d: number | null }[];
 }
+/** v1.26 inbox.v1 폰에만: PC 알림함 한 줄. at = PC가 처음 띄운 때(ms). 세금계산서는 cp, amount, vat, item으로 폰이 지난달 그대로 카드를 연다 */
+export interface CopyNotice {
+  id: string;
+  kind: 'invoice' | 'doc' | 'recv' | 'deposit' | 'bank';
+  text: string;
+  at: number;
+  tone?: 'late' | 'attention';
+  cp?: string;
+  amount?: number;
+  vat?: 'separate' | 'included';
+  item?: string;
+}
 export interface PhoneCopyBody {
   asOf: number;
   counterparties: CopyCounterparty[];
@@ -381,6 +395,7 @@ export interface PhoneCopyBody {
   report?: CopyReport;
   /** v1.22, prefs.v1 폰에만: 말로 한 금액을 부가세 별도(separate)로 볼지 포함(included)으로 볼지 */
   vatDefault?: 'separate' | 'included';
+  notices?: CopyNotice[];
 }
 type Empty = Record<string, never>;
 

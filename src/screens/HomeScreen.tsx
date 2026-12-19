@@ -338,7 +338,6 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
                   }}
                   testID="chip-issue"
                 />
-                <MenuRow label="증빙 찍기" hint="영수증이나 종이 세금계산서를 찍어 PC로 보내요" onPress={() => quick('capture')} testID="go-capture" />
                 <MenuRow label="현금 매출 적기" hint="현금으로 받은 돈을 적어 둬요" onPress={() => quick('cash')} testID="go-cash" />
               </View>
             )}
@@ -553,7 +552,7 @@ function NewReply({ fresh, onPress, lift }: { fresh: boolean; onPress: () => voi
   );
 }
 
-const SCREEN_LABEL: Record<PhoneScreen, string> = { capture: '증빙 찍기', cash: '현금 매출 적기', bizreg: '사업자등록증 찍기', issue: '세금계산서 발급' };
+const SCREEN_LABEL: Record<PhoneScreen, string> = { cash: '현금 매출 적기', bizreg: '사업자등록증 찍기', issue: '세금계산서 발급' };
 
 const CANT_SEND_TEXT = '이 폰에서는 아직 대화를 보낼 수 없어요. 앱을 다시 열거나 설정에서 PC 연결을 확인해 주세요.';
 
