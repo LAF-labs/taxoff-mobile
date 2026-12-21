@@ -3,21 +3,19 @@ import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueue } from '../queueStore';
 import { useSession } from '../session';
-import type { AppData } from '../storage/state';
 import { radius, space, usePalette } from '../theme';
-import { T, tap, won } from '../ui/kit';
-import { DEFAULT_PREFS, moneyReminder, nextMorning, runEvents, type MoneyCounts, type RunEvent } from './events';
-import { configureNotifications, notifyNow, onOpened, scheduleMoney } from './local';
-import { addInbox, fromRun, moneyItem, newApprovals, type InboxItem } from './inbox';
+import { T, bigWon, tap } from '../ui/kit';
+import { DEFAULT_PREFS, runEvents, wakeOn, type RunEvent } from './events';
+import { cancelMoney, configureNotifications, notifyNow, onOpened } from './local';
+import { lastNotices, noticesOf } from './inbox';
 import type { Job } from '../queue';
 
-const SHOW_MS = 6000;
+const newApprovals = (prev: readonly Job[], next: readonly Job[]): Job[] => {
+  const before = new Set(prev.filter((j) => j.gate && j.state === 'approval').map((j) => j.id));
+  return next.filter((j) => j.gate && j.state === 'approval' && !before.has(j.id));
+};
 
-function moneyCounts(d: AppData): MoneyCounts | null {
-  const m = d.pcCopy?.money;
-  if (m) return { recvOverdue: m.receivable.overdueCount, recvSoon: m.receivable.dueSoonCount, payOverdue: m.payable.overdueCount, paySoon: m.payable.dueSoonCount };
-  return null;
-}
+const SHOW_MS = 6000;
 
 export function NotifyHost({ onOpen, onMoney, onRunScreen, preview }: {
   onOpen: (jobId: string) => void;
@@ -45,39 +43,36 @@ export function NotifyHost({ onOpen, onMoney, onRunScreen, preview }: {
     });
   }, []);
 
-  const keep = (items: InboxItem[]) => {
-    if (items.length) void s.update((d) => ({ ...d, inbox: addInbox(d.inbox ?? [], items, Date.now()) }));
-  };
+  useEffect(() => {
+    void cancelMoney();
+  }, []);
+
+  const notices = noticesOf(s.data.pcCopy);
+  useEffect(() => {
+    if (notices.length) void s.update((d) => ({ ...d, noticeLast: { ...d.noticeLast, ...lastNotices(undefined, noticesOf(d.pcCopy)) } }));
+  }, [notices.map((n) => `${n.id}|${n.text}`).join()]);
 
   useEffect(() => {
     const evs = runEvents(prev.current, q.jobs);
-    const now = Date.now();
-    keep([...newApprovals(prev.current, q.jobs, now, won), ...evs.map((e) => fromRun(e, now))]);
+    const asks = newApprovals(prev.current, q.jobs);
     prev.current = q.jobs;
-    const ev = evs[evs.length - 1];
-    if (!prefs.run || !ev) return;
+    const told = [...asks.map((j) => ({ k: 'gate' as const, text: `승인이 필요해요, ${j.title}${j.amount !== null ? ` ${bigWon(j.amount)}` : ''}` })), ...evs.map((e) => ({ k: e.kind === 'myTurn' ? ('gate' as const) : ('end' as const), text: `${e.title}, ${e.line}` }))];
+    if (told.length) void s.update((d) => ({ ...d, noticeLast: { ...d.noticeLast, ...Object.fromEntries(told.map((t) => [t.k, t.text])) } }));
+    const shown = evs.filter((e) => (e.kind === 'myTurn' ? wakeOn(prefs) : prefs.run));
+    const ev = shown[shown.length - 1];
+    if (!ev) return;
     if (AppState.currentState === 'active') {
       if (ev.jobId !== watching) setBanner(ev);
     } else {
-      for (const e of evs) void notifyNow(e.os, { open: 'run', jobId: e.jobId });
+      for (const e of shown) void notifyNow(e.os, { open: 'run', jobId: e.jobId });
     }
-  }, [q.jobs, prefs.run, watching]);
+  }, [q.jobs, prefs.run, prefs.wake, watching]);
 
   useEffect(() => {
     if (!banner || preview) return;
     const t = setTimeout(() => setBanner(null), SHOW_MS);
     return () => clearTimeout(t);
   }, [banner, preview]);
-
-  const counts = moneyCounts(s.data);
-  const key = counts ? `${counts.recvOverdue}.${counts.recvSoon}.${counts.payOverdue}.${counts.paySoon}` : '';
-  useEffect(() => {
-    const r = counts ? moneyReminder(counts) : null;
-    const now = Date.now();
-    const today = new Date(now).setHours(9, 0, 0, 0);
-    if (r && now >= today) keep([moneyItem(r, today)]);
-    void scheduleMoney(prefs.money ? r : null, nextMorning(now));
-  }, [key, prefs.money]);
 
   if (!banner) return null;
   return (

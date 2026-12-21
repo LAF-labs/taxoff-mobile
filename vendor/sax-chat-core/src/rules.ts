@@ -1,4 +1,5 @@
-import { AMOUNT_RE, normalizeForRedaction, type Redactor } from '@sax/redaction';
+import { AMOUNT_RE, detokenize, normalizeForRedaction, type Redactor } from '@sax/redaction';
+import { CP_CHOICES_MAX, counterpartiesLike, counterpartiesNamed, counterpartyChoiceText, nameCore, nameWord } from './names.ts';
 
 const KO_NUM: Record<string, string> = { 영: '0', 공: '0', 일: '1', 이: '2', 삼: '3', 사: '4', 오: '5', 육: '6', 륙: '6', 칠: '7', 팔: '8', 구: '9' };
 const SMALL: Record<string, number> = { 십: 10, 백: 100, 천: 1000 };
@@ -7,9 +8,11 @@ const BIG: Record<string, number> = { 만: 1e4, 억: 1e8, 조: 1e12 };
 const SINO = '영일이삼사오육칠팔구십백천만억';
 const NUM_TAIL = '(?=$|[^가-힣]|(?:원|건|월|일|년|개월|번째|에|에서|으로|로|을|를|이|가|은|는|도|만|짜리|정도|쯤|씩|예요|이에요|였|이었))';
 const CHAT_MASKS = new WeakMap<Redactor, { names: Array<{ re: RegExp }>; emails: RegExp[] }>();
+const TYPO_OF = new WeakMap<Redactor, Map<string, string>>();
 const BARE_AMOUNT = /(?<![\dA-Za-z.,\-/_])(?:\d{1,3}(?:,\d{3})+|\d{5,})(?![\dA-Za-z.,\-/_])/gu;
 const SPLIT_AMOUNT = /(?<![\dA-Za-z.,\-/_])(?:\d{1,3}(?:[ .]\d{3})+|\d{1,4} \d{4})(?![\dA-Za-z,\-/_]|\.\d)/gu;
 const CURRENCY_AMOUNT = /(?<![A-Za-z\d])(?:(?:KRW|₩|x)\s?(?:\d{1,3}(?:,\d{3})+|\d{4,})|(?:\d{1,3}(?:,\d{3})+|\d{4,})\s?KRW)(?![A-Za-z\d])/giu;
+const UNIT_AMOUNT = /(?<![가-힣\d.,])[백천만억]\s?원(?!래|칙|인)/gu;
 const BIZNO_SLASH = /(?<![\d,])\d{3} ?[/_,:] ?\d{2} ?[/_,:] ?\d{5}(?![\d,])/gu;
 const EMAIL_GENERIC = new Set(['www', 'mail', 'com', 'net', 'org', 'gmail', 'naver', 'daum', 'hanmail', 'kakao', 'nate', 'hotmail', 'outlook', 'yahoo', 'icloud']);
 const escapeRe = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -26,6 +29,7 @@ export function emailFragmentRes(emails: readonly string[]): RegExp[] {
   return [...frags].sort((x, y) => y.length - x.length).map((f) => new RegExp(`(?<![A-Za-z0-9])${escapeRe(f)}(?![A-Za-z0-9])`, 'giu'));
 }
 
+const SPACED_UNIT_HEAD = new RegExp(`(?<![가-힣\\d])(?<![${SINO}] )([십백천만억]) (?=[${SINO}]+(?:원|(?![가-힣])))`, 'gu');
 const KO_AMOUNT_SPACED = new RegExp(`(?<![가-힣])[${SINO}](?: ?[${SINO}])+${NUM_TAIL}`, 'gu');
 const KO_JO_AMOUNT = new RegExp(`(?<![가-힣])[일이삼사오육륙칠팔구십백천]+조(?: ?[${SINO}](?: ?[${SINO}])*)?${NUM_TAIL}`, 'gu');
 const JO_AMOUNT = (m: string, after: string) => {
@@ -42,6 +46,7 @@ export function chatInput(text: string): string {
   return normalizeForRedaction(text)
     .replace(/\s+/g, ' ')
     .trim()
+    .replace(SPACED_UNIT_HEAD, '$1')
     .replace(/(?<![\d.,] ?)\d{1,3}(?: \d{3})+(?! ?\d)/gu, (v) => v.replace(/ /g, ','))
     .replace(/(?<![\d.,] ?)\d{1,4} \d{4}(?! ?\d)/gu, (v) => v.replace(/ /g, ''));
 }
@@ -54,11 +59,12 @@ export function chatMaskSpans(t: string, names: ReadonlyArray<{ re: RegExp }>, e
   for (const re of emails) for (const m of t.matchAll(re)) push(m, 'EMAIL');
   for (const m of t.matchAll(BIZNO_SLASH)) push(m, 'BIZNO');
   for (const m of t.matchAll(CURRENCY_AMOUNT)) push(m, 'AMT');
+  for (const m of t.matchAll(UNIT_AMOUNT)) push(m, 'AMT');
   for (const m of t.matchAll(BARE_AMOUNT)) push(m, 'AMT');
   for (const m of t.matchAll(SPLIT_AMOUNT)) push(m, 'AMT');
   for (const m of t.matchAll(KO_JO_AMOUNT)) if (JO_AMOUNT(m[0], t.slice(m.index! + m[0].length))) push(m, 'AMT');
-  for (const m of t.matchAll(KO_AMOUNT)) if (!NOT_AMOUNT(m[0], t.slice(m.index! + m[0].length))) push(m, 'AMT');
   for (const m of t.matchAll(KO_AMOUNT_SPACED)) if (m[0].includes(' ') && /[백천만억]/u.test(m[0]) && !NOT_AMOUNT(m[0].replace(/ /g, ''), t.slice(m.index! + m[0].length))) push(m, 'AMT');
+  for (const m of t.matchAll(KO_AMOUNT)) if (!NOT_AMOUNT(m[0], t.slice(m.index! + m[0].length))) push(m, 'AMT');
   return out;
 }
 
@@ -196,21 +202,27 @@ function maskVariants(red: Redactor, text: string, recs: ReadonlyArray<Pick<Chat
 
 /**
  * 마스킹 사전(intent.ts addNames와 같은 범위): 거래처 상호·대표자·이메일·사업자번호, 내 프로필 상호·대표자·사업자번호.
- * 두 레코드가 같은 값을 쓰면 그 값은 가리기만 하고 레코드에 묶지 않는다(역치환이 엉뚱한 거래처로 가지 않게).
+ * 상호는 법인 표기를 뺀 꼴("주식회사 케이리뷰"의 "케이리뷰")도 같은 레코드의 이름으로 올린다.
+ * 두 레코드가 같은 값을 쓰면 그 값은 가리기만 하고 레코드에 묶지 않는다(역치환이 엉뚱한 거래처로 가지 않게. 그 이름은 pickCounterparty가 다시 찾는다).
  * 오타 거래처는 typoAliases로 그 거래처 별칭을 더한다. text는 chatInput을 지난 이번 문장이다.
  */
 export function registerChatRecords(red: Redactor, text: string, recs: readonly ChatRecord[]): void {
-  const key = (k: string, v: string) => `${k}\u0000${k === 'b' ? v.replace(/\D/g, '') : normalizeForRedaction(v).replace(/\s+/g, ' ').trim().toLowerCase()}`;
+  const plain = (v: string) => normalizeForRedaction(v).replace(/\s+/g, ' ').trim().toLowerCase();
+  const withCores = (names: readonly string[]) => [...names, ...names.map(nameCore)].filter((n, i, all) => plain(n) && all.findIndex((m) => plain(m) === plain(n)) === i);
+  const all = recs.map((r) => ({ ...r, names: withCores(r.names) }));
+  const key = (k: string, v: string) => `${k}\u0000${k === 'b' ? v.replace(/\D/g, '') : plain(v)}`;
   const owners = new Map<string, Set<string>>();
-  for (const r of recs) for (const [k, vs] of [['n', r.names], ['e', r.emails], ['b', r.bizNos]] as const) for (const v of vs) (owners.get(key(k, v)) ?? owners.set(key(k, v), new Set()).get(key(k, v))!).add(r.recordId);
+  for (const r of all) for (const [k, vs] of [['n', r.names], ['e', r.emails], ['b', r.bizNos]] as const) for (const v of vs) (owners.get(key(k, v)) ?? owners.set(key(k, v), new Set()).get(key(k, v))!).add(r.recordId);
   const sole = (k: string, v: string) => owners.get(key(k, v))!.size === 1;
-  for (const r of recs) {
+  for (const r of all) {
     for (const n of r.names) if (!sole('n', n)) red.addName(n);
     red.addRecord({ recordId: r.recordId, names: r.names.filter((n) => sole('n', n)), emails: r.emails.filter((e) => sole('e', e)), bizNos: r.bizNos.filter((b) => sole('b', b)) });
   }
-  maskVariants(red, text, recs);
-  const known = new Set(recs.flatMap((r) => r.names.map((n) => normalizeForRedaction(n).replace(/\s+/g, ' ').trim().toLowerCase())));
-  for (const a of typoAliases(text, recs.filter((r) => r.recordId.startsWith('cp:')).map((r) => ({ recordId: r.recordId, name: r.names[0]! })), known)) {
+  maskVariants(red, text, all);
+  const known = new Set(all.flatMap((r) => r.names.map(plain)));
+  const cps = all.filter((r) => r.recordId.startsWith('cp:')).flatMap((r) => withCores([r.names[0]!]).map((name) => ({ recordId: r.recordId, name })));
+  for (const a of typoAliases(text, cps, known)) {
+    if (a.name) (TYPO_OF.get(red) ?? TYPO_OF.set(red, new Map()).get(red)!).set(a.alias, a.name);
     try {
       if (a.recordId) red.addRecord({ recordId: a.recordId, names: [a.alias] });
       else red.addName(a.alias, { variant: true });
@@ -218,6 +230,39 @@ export function registerChatRecords(red: Redactor, text: string, recs: readonly 
       // 앞 턴에서 다른 거래처 별칭으로 묶인 낱말이면 그대로 둔다
     }
   }
+}
+
+/** 도구 인자 counterparty를 푼 결과: 거래처 하나, 고를 거래처들(text는 앱이 되묻는 말), 못 찾음(null). */
+export type CounterpartyPick = { id: string } | { choices: string[]; text: string } | null;
+
+/**
+ * 도구 인자 counterparty(토큰)를 거래처 ID('cp:' 없이)로 푼다. 이름 토큰은 이번 말이나 앞 대화에 나온 것만 받는다.
+ * 레코드에 묶이지 않은 이름 토큰(같은 이름을 다른 레코드도 쓴다)은 그 이름으로 거래처를 다시 찾는다. 여러 곳이면 이번 말의 사업자번호로 고르고,
+ * 그래도 여러 곳이면 choices로 돌려 사장님이 고르게 한다. 같은 이름이 없으면 그 이름을 품은 상호의 거래처를 choices로 돌린다(하나여도 고르게 한다).
+ * 토큰이 아닌 글은 이번 말에 그대로 있을 때만 이름으로 본다.
+ */
+export function pickCounterparty(red: Redactor, turn: { user: string; message: string }, v: unknown, recs: readonly ChatRecord[]): CounterpartyPick {
+  if (typeof v !== 'string') return null;
+  const t = v.trim();
+  const nameToken = /^\[NAME_\d+\]$/.test(t);
+  if (nameToken && !turn.message.includes(t)) return null;
+  if (gluedName(turn.user, t, /\s/.test(red.map.valueOf(t) ?? ''))) return null;
+  const r = detokenize({ counterparty: t }, red.map, { recordFields: ['counterparty'] });
+  const bound = r.ok ? (r.value as { counterparty: { recordId: string } }).counterparty.recordId : '';
+  if (bound.startsWith('cp:')) return { id: bound.slice(3) };
+  const spoken = nameToken ? red.map.valueOf(t)! : t && !/[[\]{}]/.test(t) && t.split(/\s+/).every((w) => turn.user.includes(w)) ? t : '';
+  const said = TYPO_OF.get(red)?.get(spoken) ?? spoken;
+  const named = counterpartiesNamed(said, recs);
+  const typed = new Set([...turn.user.matchAll(/\[BIZNO_\d+\]/g)].map(([tok]) => red.map.recordOf(tok)));
+  const picked = named.length > 1 ? named.filter((id) => typed.has(id)) : named;
+  if (picked.length === 1) return { id: picked[0]!.slice(3) };
+  const like = named.length ? [] : counterpartiesLike(said, recs);
+  if (like.length === 1 && nameWord(said, recs.find((r) => r.recordId === like[0])!.names[0]!)) return { id: like[0]!.slice(3) };
+  if (like.length > CP_CHOICES_MAX) return { choices: [], text: counterpartyChoiceText(null, like.length) };
+  const choices = (named.length ? named : like).map((id) => id.slice(3));
+  if (!choices.length) return null;
+  const nameTok = named.length && nameToken ? (said === spoken ? t : red.map.token('NAME', said)) : null;
+  return { choices, text: counterpartyChoiceText(nameTok, choices.length) };
 }
 
 const NAME_TAIL = /^(?:입니다|이라고|이니까|이라서|에다가|이에요|에서|에게|인데|이고|이니|이라|라고|이지|이었|에다|보고|더러|인|였|한테|께서|이랑|으로|부터|까지|하고|처럼|보다|이나|이요|예요|이야|께|에|도|랑|와|과|은|는|이|가|을|를|의|로|만|나|요|야|건|거|꺼|것|쪽|측|님|서)*(?![\p{L}\p{N}])/u;
@@ -253,9 +298,10 @@ function trailingSyllable(after: string): boolean {
  * 장부 이름(공백·대소문자 무시)이 든 낱말은 오타로 보기 전에 따진다. 이름 바로 뒤가 조사면(A상사몰이 있을 때 "A상사에") 정확한 이름이 이기니 별칭을 만들지 않는다.
  * 든 이름이 이 거래처 이름의 앞이고 남은 글자가 둘 이상이면 긴 이름의 오타다. 그 밖("A상사물")은 어느 거래처인지 모르니 recordId null로 돌려 가리기만 한다(되묻기).
  */
-export function typoAliases(text: string, cps: Array<{ recordId: string; name: string }>, known: ReadonlySet<string>): Array<{ recordId: string | null; alias: string }> {
+export function typoAliases(text: string, cps: Array<{ recordId: string; name: string }>, known: ReadonlySet<string>): Array<{ recordId: string | null; alias: string; name?: string }> {
   const t = [...normalizeForRedaction(text)];
   const hits = new Map<string, Set<string>>();
+  const hitNames = new Map<string, Set<string>>();
   const asks = new Set<string>();
   const knownLow = [...known].map((k) => k.replace(/\s+/g, '').toLowerCase()).filter((k) => [...k].length >= 2);
   const knownSet = new Set(knownLow);
@@ -283,17 +329,20 @@ export function typoAliases(text: string, cps: Array<{ recordId: string; name: s
         continue;
       }
       (hits.get(word) ?? hits.set(word, new Set()).get(word)!).add(c.recordId);
+      (hitNames.get(word) ?? hitNames.set(word, new Set()).get(word)!).add(nameCore(c.name));
     }
   }
+  const sameName = (alias: string) => (hitNames.get(alias)!.size === 1 ? [...hitNames.get(alias)!][0]! : null);
   return [
     ...[...hits].filter(([alias, ids]) => ids.size === 1 && !asks.has(alias)).map(([alias, ids]) => ({ recordId: [...ids][0]!, alias })),
+    ...[...hits].filter(([alias, ids]) => ids.size > 1 && !asks.has(alias) && sameName(alias)).map(([alias]) => ({ recordId: null, alias, name: sameName(alias)! })),
     ...[...asks].map((alias) => ({ recordId: null, alias })),
   ];
 }
 
 const ISSUE_VERB_RE = /(?:끊|떼|뗴|발급|발행|세금\s?계산서|세계|계산서|전자\s?세금|세금계산|tax\s?invoice)/iu;
 const ASK_END_RE = /^\s?(?:줘|주|줄|달|해|하|할|자|게|께|ㄱ|고고|부탁|드|요청|좀|요|\?|$)/u;
-const NOT_ISSUE_RE = /(?:끊은|끊었|뗀|뗐|발급한|발급했|발행한|발행했|발급된|발급 된|기록|내역|목록|보여|알려|얼마|몇\s?건|몇 개|언제|있어\?|있나|했어\?|했나|됐어|됐나|취소|수정|정정|지워|삭제|받을\s?돈|못\s?받|입금|매출|합계|어떻게|뭐야|무슨|왜)/u;
+const NOT_ISSUE_RE = /(?:끊은|끊었|뗀|뗐|발급한|발급했|발행한|발행했|발급된|발급 된|기록|내역|목록|보여|알려|얼마|몇\s?건|몇 개|언제|있어\?|있나|했어\?|했나|됐어|됐나|취소|수정|정정|지워|삭제|깎|반품|환불|돌려\s?받|조회|확인|받았|줬|맞아|맞지|지\s?마|말고|말아|안\s?해|받을\s?돈|못\s?받|입금|매출|합계|어떻게|뭐야|무슨|왜)/u;
 const AMOUNT_ASK_RE = /\[AMT_\d+\]\s?(?:짜리|어치|만큼|으로|로)?\s?(?:하나|한 장|한장|한 건|한건)?\s?(?:해|좀|부탁|ㄱㄱ|고고|요청|줘|주세요)/u;
 
 export interface IssueIntent {

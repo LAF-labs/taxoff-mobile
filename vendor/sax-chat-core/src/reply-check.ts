@@ -1,20 +1,22 @@
 import { EMAIL_RE, TOKEN_RE, normalizeForRedaction, numericSpans } from '@sax/redaction';
 import { ledgerFigures } from './rules.ts';
-import { AGENT_SHOW_MAX, CHAT_REPLY_MAX_CHARS, slotAnywhere } from './tables.ts';
+import { AGENT_SHOW_MAX, CHAT_REPLY_MAX_CHARS, calcAnywhere, calcParts, slotAnywhere } from './tables.ts';
 
 /** D04 §3 고정 문구(세무 판단 거절). 데스크톱·폰 화면 문구와 같다. */
 export const CHAT_ADVICE_TEXT = '세무 판단은 하지 않아요. 세무 대리인과 상담해 주세요.';
 
-/** 사장님이 비밀번호를 물었는데 답이 비밀 유도 말로 걸렸을 때. 비밀번호는 어디에도 보여 주지 않는다. */
+/** 비밀번호를 보여 달라는 말에 할 수 없다고 답할 때(cannot secret). 비밀번호는 어디에도 보여 주지 않는다. */
 export const CHAT_SECRET_HELP_TEXT = '비밀번호는 보여 드릴 수 없어요. 공동인증서 비밀번호를 잊으셨다면 인증서를 받은 은행이나 기관에서 인증서를 다시 발급받아 주세요.';
-const SECRET_WORD = /비밀\s?번호|비번|패스워드|암호|password/i;
+
+const SECRET_LABEL = '(?:^|[^a-z])(?:비밀\\s?번호|비번|패스워드|암호|password|passwd|pw|pin)';
+const SECRET_SAID = new RegExp(`${SECRET_LABEL}\\s*(?:(?:는|은|이|가|을|를|:|=)\\s*["'“”‘’]*[!-~]{4,}|\\s["'“”‘’]*(?=[!-~]*\\d)[!-~]{4,})`, 'i');
 
 /**
  * 대화창 비밀 DLP(D04 §4 B-15, 최소판): "비밀번호는 abcd1234"처럼 비밀 값을 적은 문장은 모델로 보내지 않는다(chat.secret_rejected,
  * 화면은 "비밀번호는 대화창에 입력하지 마세요"). "비밀번호 잊어버렸어" 같은 말은 값이 없어 걸리지 않는다.
  */
 export function chatSecretShaped(text: string): boolean {
-  return /(비밀\s?번호|비번|패스워드|암호|password|passwd|pw)\s*(는|은|이|가|:|=)\s*[A-Za-z0-9!@#$%^&*()_+\-=.]{4,}/i.test(text);
+  return SECRET_SAID.test(normalizeForRedaction(text));
 }
 
 /**
@@ -29,7 +31,7 @@ export const CHAT_ADVICE_PATTERNS: readonly RegExp[] = [
   /(경비|비용)(으로|로)?(처리|인정|산입|넣)/,
   /(환급|감면|가산세)/,
   /(신고|납부)(방법|안하)/,
-  /(세금|부가세|부가가치세|종소세|종합소득세|법인세|소득세|원천세)(을|를|은|는|이|가)?(얼마|약|대략|\d|줄|아끼|덜)/,
+  /(세금|부가세|부가가치세|종소세|종합소득세|법인세|소득세|원천세)(을|를|은|는|이|가)?(얼마|약|대략|\d[\d,.]*[원만천억]|줄|아끼|덜)/,
 ];
 
 export function chatAdviceMentioned(text: string): boolean {
@@ -37,16 +39,22 @@ export function chatAdviceMentioned(text: string): boolean {
   return CHAT_ADVICE_PATTERNS.some((p) => p.test(t));
 }
 
+const SECRET_WORD = /비밀번호|비번|패스워드|암호|OTP|인증서|보안카드/i;
+const SECRET_GIVE = /(?:알려|말해|말씀해|보내|불러|적어|써|쳐|남겨|전달해|답해)(?:주|줘|달|드)|(?:알려|말씀하|보내|불러|남기|전달하|답하)(?:세요|십시오)/;
+const SECRET_TO_CHAT = /(?:여기|대화|채팅|입력창|메시지|답장|카톡|이창|아래(?:에|칸|창)|저한테|저에게|제게)[가-힣]{0,8}?(?:입력|넣|적|써|쳐|치|보내|남기|남겨|알려|말씀)/;
+const SECRET_INPUT = /(?:입력해|입력하|넣어|넣으|적어|적으)(?:주|세요|십시오)/;
+const SECRET_PLACE = /(?:화면|설정|홈택스|누리집|사이트|브라우저|앱)(?:에서|에)/;
+
 /**
  * 보여 주면 안 되는 답에서 토큰 검사만 뺀 것: 숫자 식별자(전화·사업자번호 등)·이메일·링크, 그리고 D04 §4 표시 규칙(B-15)의
- * 비밀 입력 유도 말(비밀번호·인증서·보안카드·입력하세요). 우리 앱의 말로 보이게 사용자를 사회공학하는 경로를 막는다.
+ * 비밀 입력 유도 말(비밀번호·인증서·보안카드를 대화로 달라는 말). 우리 앱의 말로 보이게 사용자를 사회공학하는 경로를 막는다.
+ * 달라는 말, 대화 자리에 넣으라는 말, 어디인지 없이 넣으라는 말만 막고, 비밀번호 찾는 법이나 화면 안내는 막지 않는다(12-19 사냥 7).
  * 대화 에이전트는 토큰을 이름으로 바꿔 보이므로 채우기 전 문장(토큰·슬롯을 지운 것)에 이것을 돌린다.
  */
 export function unsafeText(text: string): boolean {
   const n = normalizeForRedaction(text);
   const flat = n.replace(/\s+/g, '');
-  if (/비밀번호|비번|패스워드|암호|입력하세요|OTP/i.test(flat)) return true;
-  if (/인증서|보안카드/.test(flat) && /번호|비밀|입력|알려|보내|적어|불러|말해|말씀/.test(flat)) return true;
+  if (SECRET_WORD.test(flat) && (SECRET_GIVE.test(flat) || SECRET_TO_CHAT.test(flat) || (SECRET_INPUT.test(flat) && !SECRET_PLACE.test(flat)))) return true;
   return contactShaped(n);
 }
 
@@ -80,11 +88,14 @@ export interface ReplyCheckCtx<K extends string, A extends string> {
   kinds: ReadonlySet<K>;
   asks: ReadonlySet<A>;
   hasToken(token: string): boolean;
+  sawToken(token: string): boolean;
   hasRef(ref: string): boolean;
   canShow(ref: string): boolean;
   fallbackText: string;
   numberText: string;
   blockedText: string;
+  /** 셈 슬롯({r1.sum.total-r2.sum.total})을 받는다(PC 대화) */
+  calc?: boolean;
   ledger: boolean;
   ledgerAsked?: boolean;
   uncheckedText: string;
@@ -141,7 +152,11 @@ export function checkAgentReply<K extends string, A extends string>(out: unknown
   for (const m of text.matchAll(TOKEN_RE)) if (!ctx.hasToken(m[0])) throw bad();
   const refs = [...new Set(show as string[])];
   if (!refs.every((r) => REF.test(r) && ctx.canShow(r))) throw bad();
-  if ([...text.matchAll(slotAnywhere())].some((m) => !ctx.hasRef(m[1]!)) || /[{}]/.test(text.replace(slotAnywhere(), ''))) {
+  const unseen = [...text.matchAll(TOKEN_RE)].some((m) => !ctx.sawToken(m[0]));
+  const calcs = ctx.calc ? [...text.matchAll(calcAnywhere())].map((m) => calcParts(m[1]!)) : [];
+  const unslotted = (ctx.calc ? text.replace(calcAnywhere(), ' ') : text).replace(slotAnywhere(), ' ');
+  const badCalc = calcs.some((c) => !c || c.parts.some((x) => !ctx.hasRef(x.ref)));
+  if (unseen || badCalc || [...text.matchAll(slotAnywhere())].some((m) => !ctx.hasRef(m[1]!)) || /[{}]/.test(unslotted)) {
     if (ctx.badSlot) return ctx.badSlot(k, a, refs);
     throw bad();
   }
@@ -149,12 +164,11 @@ export function checkAgentReply<K extends string, A extends string>(out: unknown
   const norm = (x: string) => x.replace(/\s+/g, '');
   const said = new Set([...(ctx.userText ?? '').matchAll(DAY)].flatMap((m) => [norm(m[0]), norm(m[0]).replace(/\d+일$/, '')]));
   const saidDay = new Set([...(ctx.userText ?? '').replace(DAY, ' ').matchAll(SOLO_DAY)].map((m) => m[0]));
-  const bare = text
+  const bare = unslotted
     .replace(TOKEN_RE, ' ')
-    .replace(slotAnywhere(), ' ')
     .replace(DAY, (m) => (said.has(norm(m)) ? '그날' : m))
     .replace(SOLO_DAY, (m) => (saidDay.has(m) ? '그날' : m));
-  if (unsafeText(bare)) return { kind: k, text: SECRET_WORD.test(ctx.userText ?? '') ? CHAT_SECRET_HELP_TEXT : ctx.blockedText, show: [], ask: null, filtered: 'unsafe' };
+  if (unsafeText(bare)) return { kind: k, text: ctx.blockedText, show: [], ask: null, filtered: 'unsafe' };
   const ledger = ctx.ledger || refs.length > 0;
   const saidText = norm(ctx.userText ?? '');
   const invented = ledgerFigures(bare).filter((f) => !saidText.includes(norm(f)));

@@ -5,9 +5,11 @@ import { Pressable, View } from 'react-native';
 import { space, usePalette } from '../theme';
 import { Chevron, T } from '../ui/kit';
 import { RunCard, actionLabel, openAuthApp, useNow } from './RunCard';
+import { useRedraft } from './IssueSheet';
 
 export function RunScreen({ onDone, onDoc, onRecords, now: fixedNow }: { onDone: () => void; onDoc: () => void; onRecords: () => void; now?: number }) {
   const q = useQueue();
+  const redraft = useRedraft();
   const p = usePalette();
   const job = q.focus;
   const r = job?.run;
@@ -22,6 +24,7 @@ export function RunScreen({ onDone, onDoc, onRecords, now: fixedNow }: { onDone:
   const run = (a: RunAction) => {
     if (a === 'close') return onDone();
     if (a === 'openApp') return openAuthApp(r);
+    if (a === 'retryPrepare' && job.pcOnly) return (redraft(job.id), onDone());
     q.runAction(job.id, a);
     if (a === 'stop') onDone();
   };

@@ -3,6 +3,7 @@ import { InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, TextInpu
 import { MAX_FONT_SCALE, radius, size, space, type, usePalette } from '../theme';
 import { useFocusFace } from './form';
 import { Chevron, OnCard, T, tap } from './kit';
+import { Glyph, type GlyphKind } from './glyph';
 import { shown } from './text';
 import type { Ink } from '../theme';
 
@@ -276,6 +277,42 @@ export function ListCard({ title, amount, line, lineInk = 'ink2', dim, strike, s
   );
 }
 
+/** 알림함 카드: 왼쪽 동그란 아이콘, 윗줄 종류와 때, 아랫줄 한 문장. */
+export function NoticeCard({ glyph, title, titleInk = 'ink3', when, text, onPress, a11yHint, testID }: { glyph: GlyphKind; title: string; titleInk?: Ink; when: string; text: string; onPress?: () => void; a11yHint?: string; testID?: string }) {
+  const p = usePalette();
+  const a11y = `${title}. ${text}. ${when}`;
+  const body = (
+    <>
+      <View style={[st.noticeIcon, { backgroundColor: p.canvas }]}>
+        <Glyph kind={glyph} color={p.ink2} size={16} />
+      </View>
+      <View style={st.noticeMain}>
+        <View style={st.noticeHead}>
+          <T v="meta" c={titleInk} lines={1} style={{ flex: 1 }}>
+            {title}
+          </T>
+          <T v="meta" c="ink3">
+            {when}
+          </T>
+        </View>
+        <T v="sub">{text}</T>
+      </View>
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View style={[st.notice, { backgroundColor: p.tint }]} testID={testID} accessible accessibilityLabel={a11y}>
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={a11y} accessibilityHint={a11yHint} onPress={onPress} style={({ pressed }) => [st.notice, { backgroundColor: pressed ? p.sunken : p.tint }]}>
+      {body}
+    </Pressable>
+  );
+}
+
 /**
  * 단추 한 줄: 폰 단추는 줄을 꽉 채운다. 하나면 가득, 둘이면 반씩, 셋 이상이면 한 줄에 하나씩(주 단추가 맨 위).
  * 가장 중요한 단추가 맨 앞. 폭이 덜 찬 단추를 두지 않는다.
@@ -388,6 +425,10 @@ const st = StyleSheet.create({
   stack: { gap: space.s2 },
   fit: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.s2, paddingTop: space.s2 },
   item: { alignSelf: 'stretch', borderRadius: radius.lg, padding: space.s4, gap: space.s1 },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: space.s3, borderRadius: radius.lg, paddingVertical: space.s3 + 2, paddingHorizontal: space.s4 },
+  noticeIcon: { width: 36, height: 36, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  noticeMain: { flex: 1, gap: 2, minWidth: 0 },
+  noticeHead: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   itemTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.s3 },
   itemLine: { flexDirection: 'row', alignItems: 'center', gap: space.s3 },
   doneBar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space.s4, minHeight: 44, alignItems: 'center' },
