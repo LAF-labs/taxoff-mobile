@@ -5,10 +5,10 @@ export type NotifyKind = 'myTurn' | 'done' | 'stopped' | 'verify' | 'refused';
 
 export interface NotifyPrefs {
   run: boolean;
-  money: boolean;
+  money?: boolean;
   wake?: boolean;
 }
-export const DEFAULT_PREFS: NotifyPrefs = { run: true, money: true, wake: true };
+export const DEFAULT_PREFS: NotifyPrefs = { run: true, wake: true };
 export const wakeOn = (p: NotifyPrefs | undefined): boolean => p?.wake !== false;
 
 export interface RunEvent {
@@ -66,29 +66,4 @@ export function runEvents(prev: readonly Job[], next: readonly Job[]): RunEvent[
     out.push({ jobId: j.id, kind: k, title: c.title, line: lineOf(j, k), os: { title: c.title, body: c.os } });
   }
   return out;
-}
-
-export interface MoneyCounts {
-  recvOverdue: number;
-  recvSoon: number;
-  payOverdue: number;
-  paySoon: number;
-}
-
-export function moneyReminder(c: MoneyCounts): { title: string; body: string } | null {
-  const parts: string[] = [];
-  if (c.recvOverdue) parts.push(`기한 지난 받을 돈 ${c.recvOverdue}건`);
-  if (c.payOverdue) parts.push(`기한 지난 낼 돈 ${c.payOverdue}건`);
-  if (c.recvSoon) parts.push(`7일 안에 받을 돈 ${c.recvSoon}건`);
-  if (c.paySoon) parts.push(`7일 안에 낼 돈 ${c.paySoon}건`);
-  if (!parts.length) return null;
-  const urgent = c.recvOverdue || c.payOverdue;
-  return { title: urgent ? '기한 지난 돈이 있어요' : '이번 주 오갈 돈이 있어요', body: `${parts.slice(0, 2).join(', ')}${parts.length > 2 ? ` 외 ${parts.length - 2}가지` : ''}. PC에서 받은 값 기준이에요.` };
-}
-
-export function nextMorning(now: number, hour = 9): number {
-  const d = new Date(now);
-  d.setHours(hour, 0, 0, 0);
-  if (d.getTime() <= now) d.setDate(d.getDate() + 1);
-  return d.getTime();
 }

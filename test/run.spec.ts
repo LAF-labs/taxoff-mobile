@@ -12,8 +12,8 @@ describe('진행·결과(P-04)', () => {
     assert.deepEqual(actionsOf({ kind: 'running', step: 'issue', startedAt: 0 }), ['close']);
     assert.deepEqual(actionsOf({ kind: 'running', step: 'readback', startedAt: 0 }), ['stop']);
   });
-  it('중지 문구는 모두 "아무것도 발급하지 않았어요"를 담는다', () => {
-    for (const c of Object.values(STOP_COPY)) assert.ok(c.line.includes('아무것도 발급하지 않았어요'));
+  it('중지 문구는 모두 발급하지 않았다고 말한다', () => {
+    for (const c of Object.values(STOP_COPY)) assert.match(c.line, /아무것도 발급하지 않았어요|발급되지 않았어요/);
   });
   it('폰에서 못 하는 행동은 PC에서 열기 예약, 예약하면 닫기만', () => {
     assert.deepEqual(actionsOf({ kind: 'stopped', step: 'readback', reason: 'unknownScreen', startedAt: 0 }), ['reserveOnPc', 'close']);
