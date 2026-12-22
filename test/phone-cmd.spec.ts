@@ -174,6 +174,7 @@ describe('cmd.ack · run.event → 진행 화면', () => {
     assert.match(pcTurnOf('login.simple_auth').line, /공동인증서/);
     for (const t of [...Object.values(PC_TURN), pcTurnOf()]) assert.doesNotMatch(t.line + t.short, /(?<!다른 )PC(에서| 화면| 홈택스| 창)/, '폰은 PC 화면으로 보내지 않는다');
     assert.equal(pcTurnOf('모르는.코드').short, '예상 밖 화면에서 멈췄어요');
+    for (const code of [undefined, ...Object.keys(PC_TURN)]) assert.doesNotMatch(Object.values(pcTurnOf(code, 'gov24')).join(), /홈택스/, '정부24 증명서');
     const back = applyEvent(t, { runId: 'run1', event: 'phase', at: T0 + 2, phase: 'login' });
     assert.deepEqual(runViewOf(back), { kind: 'running', step: 'login', startedAt: T0, pcApproval: true });
   });

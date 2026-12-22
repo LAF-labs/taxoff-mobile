@@ -1,13 +1,13 @@
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { PORTAL_NAME, type CertPortal } from '@sax/chat-core';
+import type { CertPortal } from '@sax/chat-core';
 import { REJECT_LINE } from '../phoneCmd';
 import type { PcStatus } from '../net/pc';
 import { outLine } from '../net/pcWhy';
 import { actionFor, stateAt, type Job, type JobAction } from '../queue';
 import { useSession } from '../session';
-import { ACTION_LABEL, AUTH_APPS, STEPS, STOP_COPY, stepLabel, actionsOf, chipOf, elapsed, groupApprovalNo, mmss, pcTurnOf, stepOf, type IssueResult, type RunAction, type RunView } from '../run';
+import { ACTION_LABEL, AUTH_APPS, STEPS, STOP_COPY, stepLabel, actionsOf, atPortal, chipOf, elapsed, groupApprovalNo, mmss, pcTurnOf, stepOf, type IssueResult, type RunAction, type RunView } from '../run';
 import { space, usePalette } from '../theme';
 import { Actions, Card, Kv, KvRow, type CardKind } from '../ui/card';
 import { Button, Check, Chevron, StatusDot, T, success, won } from '../ui/kit';
@@ -218,7 +218,7 @@ function StateLines({ r, portal }: { r: RunView; portal?: CertPortal }) {
     case 'myTurn':
       return (
         <T v="sub" c="attention" testID="run-my-turn">
-          {r.auth.method === 'simple' ? `${r.auth.app} 앱에서 승인해 주세요` : r.auth.method === 'pc' ? pcTurnOf(r.auth.code).line : '인증서 비밀번호가 필요해요'}
+          {r.auth.method === 'simple' ? `${r.auth.app} 앱에서 승인해 주세요` : r.auth.method === 'pc' ? pcTurnOf(r.auth.code, portal).line : '인증서 비밀번호가 필요해요'}
         </T>
       );
     case 'stopped':
@@ -249,7 +249,7 @@ function StateLines({ r, portal }: { r: RunView; portal?: CertPortal }) {
       return (
         <View style={{ gap: space.s1 }} testID="run-verify">
           <T v="sub" c="attention">
-            {r.again ? '발급됐는지 확인하지 못했어요.' : `${PORTAL_NAME[portal ?? 'hometax']} 발급목록에서 직접 확인해 주세요`}
+            {r.again ? '발급됐는지 확인하지 못했어요.' : atPortal('홈택스 발급목록에서 직접 확인해 주세요', portal)}
           </T>
         </View>
       );
