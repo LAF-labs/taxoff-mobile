@@ -62,8 +62,9 @@ export function runEvents(prev: readonly Job[], next: readonly Job[]): RunEvent[
     if (!k) continue;
     if (!before.has(j.id)) continue;
     if (before.get(j.id) === k) continue;
-    const c = j.run?.kind === 'verify' && j.run.again ? { title: '발급됐는지 확인하지 못했어요', os: '앱에서 다시 확인할 수 있어요' } : COPY[k];
-    out.push({ jobId: j.id, kind: k, title: c.title, line: lineOf(j, k), os: { title: c.title, body: c.os } });
+    const c = COPY[k];
+    const ended = j.run?.kind === 'verify' && j.run.again ? '발급됐는지 확인하지 못했어요.' : null;
+    out.push({ jobId: j.id, kind: k, title: c.title, line: ended ? `${j.title}. ${ended}` : lineOf(j, k), os: { title: c.title, body: ended ?? c.os } });
   }
   return out;
 }
