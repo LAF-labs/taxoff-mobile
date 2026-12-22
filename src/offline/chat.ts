@@ -72,6 +72,11 @@ export function oneAmend<T extends ChatItem>(items: readonly T[]): T[] {
   return items.filter((x) => { const a = openAmend(x); return !a || last.get(amendKey(a.card)) === x; });
 }
 
+const withVatDefault = (ports: OfflinePorts): PhoneCopy | null => {
+  const copy = ports.copy();
+  return copy && { ...copy, vatDefault: ports.vatDefault?.() ?? 'separate' };
+};
+
 export class OfflineChat {
   readonly core: PhoneChat;
   private readonly gateway: PhoneGateway;
@@ -86,7 +91,7 @@ export class OfflineChat {
   constructor(ports: OfflinePorts) {
     this.ports = ports;
     this.gateway = new PhoneGateway({ origin: ports.origin, fetch: ports.fetch, authHeaders: ports.authHeaders });
-    this.core = new PhoneChat({ model: this.gateway, store: ports.store, archive: ports.archive, copy: ports.copy, openAmends: async () => openAmends(await this.loadShown()), now: ports.now, newId: ports.newId, randomHex: ports.randomHex, pcOnline: () => ports.pcOnline?.() ?? false, onReaction: (r) => this.reactionSink?.(r) });
+    this.core = new PhoneChat({ model: this.gateway, store: ports.store, archive: ports.archive, copy: () => withVatDefault(ports), openAmends: async () => openAmends(await this.loadShown()), now: ports.now, newId: ports.newId, randomHex: ports.randomHex, pcOnline: () => ports.pcOnline?.() ?? false, onReaction: (r) => this.reactionSink?.(r) });
   }
 
   ready(): Promise<SelfCheck> {
