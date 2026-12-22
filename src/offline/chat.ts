@@ -187,6 +187,14 @@ export class OfflineChat {
     };
   }
 
+  archivedPages(): Promise<number> {
+    return this.core.archivedPages();
+  }
+
+  drafts(): Promise<PhoneDraft[]> {
+    return this.core.drafts();
+  }
+
   entrust(draftId: string): Promise<PhoneDraft | null> {
     return this.core.entrust(draftId);
   }
@@ -210,3 +218,6 @@ export class OfflineChat {
     return { items, chips: r.ask?.chips ?? [], drafts: r.show.flatMap((s) => (s.type === 'card' ? [s.draft] : [])), screens: r.show.flatMap((s) => (s.type === 'screen' ? [s.screen] : [])) };
   }
 }
+
+/** 화면이 대화에 쓰는 것. 진짜 대화와 둘러보기 대화가 같은 모양이다. */
+export type ChatPort = Pick<OfflineChat, 'reactionSink' | 'items' | 'archivedPages' | 'drafts' | 'subscribe' | 'send' | 'keep' | 'forget' | 'react' | 'entrust' | 'usage'>;

@@ -1,5 +1,5 @@
 import { forwardRef, useRef, useState, type ComponentRef } from 'react';
-import { Image, Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions, type TextInputProps } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Switch, TextInput, View, type KeyboardTypeOptions, type TextInputProps } from 'react-native';
 import { MAX_FONT_SCALE, oneLine, radius, space, type, usePalette } from '../theme';
 import { Glyph } from './glyph';
 import { Check, T } from './kit';
@@ -192,6 +192,22 @@ export function NoteField({ value, onChange, placeholder, label, maxLength, test
         style={[type.body, st.noteText, { color: p.ink }, noOutline]}
       />
     </Pressable>
+  );
+}
+
+export function Toggle({ label, value, onChange, testID }: { label: string; value: boolean; onChange: (v: boolean) => void; testID?: string }) {
+  const p = usePalette();
+  return (
+    <Switch
+      testID={testID}
+      value={value}
+      onValueChange={onChange}
+      trackColor={{ true: p.switchOn, false: p.sunken }}
+      thumbColor={p.onCamera}
+      {...(Platform.OS === 'web' ? { activeThumbColor: p.onCamera } : {})}
+      ios_backgroundColor={p.sunken}
+      accessibilityLabel={label}
+    />
   );
 }
 

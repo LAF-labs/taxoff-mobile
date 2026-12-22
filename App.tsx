@@ -31,6 +31,7 @@ import { TextSizeHost } from './src/ui/TextSizeHost';
 import { BizRegScreen } from './src/screens/BizRegScreen';
 import { RunScreen } from './src/screens/RunScreen';
 import { SessionProvider } from './src/session';
+import { TourSession } from './src/tour/TourSession';
 import { loadData, type AppData } from './src/storage/state';
 import { usePalette } from './src/theme';
 import { T } from './src/ui/kit';
@@ -47,6 +48,7 @@ export default function App() {
   const [stack, setStack] = useState<Route[]>(['tabs']);
   const [firstPair, setFirstPair] = useState(false);
   const [review, setReview] = useState(false);
+  const [tour, setTour] = useState(false);
   const [splashGone, setSplashGone] = useState(false);
   const [tab, setTab] = useState<Tab>('home');
   const [cover, setCover] = useState(false);
@@ -72,6 +74,7 @@ export default function App() {
     });
     keysRef.current = null;
     setUnlocked(null);
+    setTour(false);
     setStack(['tabs']);
     setTab('home');
   }, []);
@@ -129,7 +132,17 @@ export default function App() {
   else if (!unlocked) body = <LockScreen firstRun={!boot.hasDevice} onUnlocked={(k, created) => void onUnlocked(k, created)} onReset={() => setBoot({ hasDevice: false, onboarded: true })} />;
   else {
     const route = stack[stack.length - 1] ?? 'tabs';
+    const startTour = () => {
+      setTour(true);
+      setTab('home');
+      setStack(['tabs']);
+    };
     const go = (r: MainRoute) => {
+      if (tour && (r === 'pair' || r === 'devices')) {
+        setTour(false);
+        setTab('home');
+        return setStack(['tabs', 'pair']);
+      }
       setStack((x) => [...x, r]);
     };
     const back = () => setStack((x) => (x.length > 1 ? x.slice(0, -1) : x));
@@ -137,12 +150,13 @@ export default function App() {
       setTab('home');
       setStack(['tabs']);
     };
+    const Session = tour ? TourSession : SessionProvider;
     body = (
-      <SessionProvider keys={unlocked.keys} initial={unlocked.data}>
+      <Session keys={unlocked.keys} initial={unlocked.data}>
         <TextSizeHost>
         <QueueProvider>
         {}
-        {(route === 'tabs' || (route === 'pair' && !firstPair)) && <MainScreen tab={tab} onTab={setTab} go={go} />}
+        {(route === 'tabs' || (route === 'pair' && !firstPair)) && <MainScreen tab={tab} onTab={setTab} go={go} onTour={startTour} />}
         {route === 'pair' && (
           <View style={firstPair ? { flex: 1 } : StyleSheet.absoluteFill}>
           <PairScreen
@@ -157,7 +171,7 @@ export default function App() {
             }}
             onboarding={
               firstPair
-                ? { onBack: () => setReview(true) }
+                ? { onBack: () => setReview(true), onTour: startTour }
                 : undefined
             }
           />
@@ -191,7 +205,7 @@ export default function App() {
           />
         )}
         <ApprovalHost />
-        <PushHost
+        {!tour && <PushHost
           onQueue={() => setStack((x) => (x[x.length - 1] === 'queue' ? x : [...x, 'queue']))}
           onRun={() => setStack((x) => (x[x.length - 1] === 'run' ? x : [...x, 'run']))}
           onCard={(id) => {
@@ -199,19 +213,19 @@ export default function App() {
             setStack(['tabs']);
             showCard(id);
           }}
-        />
+        />}
         <SimpleAuthHost />
-        <NotifyHost
+        {!tour && <NotifyHost
           onRunScreen={route === 'run'}
           onOpen={() => setStack((x) => (x[x.length - 1] === 'run' ? x : [...x, 'run']))}
           onMoney={() => {
             setTab('money');
             setStack(['tabs']);
           }}
-        />
+        />}
         </QueueProvider>
         </TextSizeHost>
-      </SessionProvider>
+      </Session>
     );
   }
 

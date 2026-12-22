@@ -129,7 +129,7 @@ export function OnbMark({ waiting }: { waiting: boolean }) {
   );
 }
 
-export function OnbTop({ onBack, onSkip }: { onBack?: () => void; onSkip?: () => void }) {
+export function OnbTop({ onBack, onSkip, skip = '건너뛰기' }: { onBack?: () => void; onSkip?: () => void; skip?: string }) {
   const p = usePalette();
   return (
     <View style={st.top}>
@@ -142,9 +142,9 @@ export function OnbTop({ onBack, onSkip }: { onBack?: () => void; onSkip?: () =>
         <OnbBrand />
       </View>
       {onSkip ? (
-        <Pressable testID="onboarding-skip" accessibilityRole="button" accessibilityLabel="건너뛰기" onPress={onSkip} hitSlop={4} style={({ pressed }) => [st.skip, pressed && { backgroundColor: p.tint }]}>
+        <Pressable testID="onboarding-skip" accessibilityRole="button" accessibilityLabel={skip} onPress={onSkip} hitSlop={4} style={({ pressed }) => [st.skip, pressed && { backgroundColor: p.tint }]}>
           <T v="subStrong" c="ink2">
-            건너뛰기
+            {skip}
           </T>
         </Pressable>
       ) : (

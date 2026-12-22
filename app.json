@@ -3,7 +3,7 @@
     "name": "tex",
     "slug": "tex-mobile",
     "scheme": "tex",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -14,10 +14,7 @@
     "ios": {
       "bundleIdentifier": "com.lafco.tex",
       "supportsTablet": false,
-      "buildNumber": "4",
-      "config": {
-        "usesNonExemptEncryption": false
-      },
+      "buildNumber": "5",
       "entitlements": {
         "com.apple.developer.default-data-protection": "NSFileProtectionComplete"
       },
