@@ -2,6 +2,7 @@ import type { CopyLine, CopyNotice, CopyRank, CopyReport, PhoneCopyBody } from '
 import { emptyData, type AppData } from '../storage/state';
 import type { DocItem } from '../docs/box';
 import { kstDay } from '../kst';
+import { periodEnd, shiftMonth, type Months } from '../report';
 
 /** 둘러보기에 나오는 사업장, 거래처, 금액은 모두 지어낸 것이다. */
 const DAY = 86_400_000;
@@ -33,6 +34,24 @@ function rank(names: readonly string[], total: number, partners: boolean): CopyR
   return { rows, rest: { k: 1, n: 1, a: rest, pct: 100 - sum(rows.map((r) => r.pct)) }, total } as CopyRank;
 }
 
+const total = (l: Partial<Record<string, CopyLine>>) => sum(Object.values(l).map((x) => x?.a ?? 0));
+const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
+
+/** PC 엔진처럼 덜 끝난 기간은 앞 기간과 작년을 같은 날까지만 센다. 끝 달의 같은 날까지 몫은 그달의 90%로 지어낸다. */
+function before(rows: CopyReport['months'], today: string, n: Months): Pick<CopyReport['windows'][number], 'prev' | 'lys'> {
+  const month = today.slice(0, 7);
+  const from = shiftMonth(periodEnd(month, n), 1 - n);
+  const prevFrom = `${shiftMonth(from, -n)}-01`;
+  const to = addDays(prevFrom, (Date.parse(today) - Date.parse(`${from}-01`)) / DAY);
+  const cut = today < addDays(`${shiftMonth(from, n)}-01`, -1) && to < addDays(`${from}-01`, -1);
+  const gone = rows.filter((r) => r.month >= from);
+  const upTo = (xs: number[]) => line(sum(xs.map((x, i) => (cut && i === xs.length - 1 ? Math.round(x * 0.9) : x))));
+  const last = n === 12 ? gone : rows.filter((r) => r.month >= prevFrom.slice(0, 7) && r.month < from).slice(0, cut ? gone.length : n);
+  const s = last.map((r) => (n === 12 ? r.ly!.s.a! : total(r.sales)));
+  const p = last.map((r) => (n === 12 ? r.ly!.p.a! : total(r.purchase)));
+  return { prev: { s: upTo(s), p: upTo(p), ...(cut ? { sd: { from: prevFrom, to } } : {}) }, lys: upTo(gone.map((r) => r.ly!.s.a!)) };
+}
+
 function report(today: string): CopyReport {
   const month = today.slice(0, 7);
   const names = PARTNERS.map((p) => p.name);
@@ -40,20 +59,22 @@ function report(today: string): CopyReport {
   const h = Number(month.slice(5, 7)) <= 6 ? 1 : 2;
   const y = Number(month.slice(0, 4));
   const inHalf = ((Number(month.slice(5, 7)) - 1) % 6) + 1;
+  const months: CopyReport['months'] = SALES.map((s, i) => ({
+    month: monthBack(month, 11 - i),
+    sales: { inv: line(s), cr: line(460_000), card: line(0), cash: line(0) },
+    purchase: { inv: line(BUY[i]!), card: line(410_000), cr: line(30_000), rcpt: line(0), pay: line(0) },
+    bank: { in: s, out: BUY[i]! + 300_000, done: i < 11, bin: { receivable: s }, bout: { payable: BUY[i]!, card_payment: 300_000 } },
+    ly: { s: line(Math.round(s * 0.9)), p: line(Math.round(BUY[i]! * 0.9)) },
+  }));
   return {
     month,
     today,
     bankTo: today,
     hometaxTo: today,
-    months: SALES.map((s, i) => ({
-      month: monthBack(month, 11 - i),
-      sales: { inv: line(s), cr: line(120_000), card: line(340_000), cash: line(0) },
-      purchase: { inv: line(BUY[i]!), card: line(410_000), cr: line(30_000), rcpt: line(0), pay: line(0) },
-      bank: { in: s, out: BUY[i]! + 300_000, done: i < 11, bin: { receivable: s }, bout: { payable: BUY[i]!, card_payment: 300_000 } },
-      ly: { s: line(Math.round(s * 0.9)), p: line(Math.round(BUY[i]! * 0.9)) },
-    })),
+    months,
     windows: ([1, 3, 6, 12] as const).map((n) => ({
       months: n,
+      ...before(months, today, n),
       ps: rank(names, last(SALES, n), true),
       pp: rank(['미래종이', '하늘잉크'], last(BUY, n), true),
       is: rank(ITEMS, last(SALES, n), false),
