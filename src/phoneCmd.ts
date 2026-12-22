@@ -308,6 +308,14 @@ export function checkEndsAt(c: PhoneCmd): number | null {
   return Math.max(heard + CHECK_MS, (c.answer?.sentAt ?? 0) + CHECK_MS, c.checkUntil ?? 0);
 }
 
+/** 돌고 있는 카드가 이때까지 새 소식이 없고 PC에도 닿지 않으면 도는 표시를 끝낸다. */
+export const silentAt = (c: PhoneCmd): number | null => (c.sentAt === undefined && !c.runId ? null : Math.max(c.heardAt ?? c.at ?? c.sentAt ?? c.createdAt, c.answer?.sentAt ?? 0) + CHECK_MS);
+
+export function silenced(c: PhoneCmd, job: Job, away: string | null, now = Date.now()): Job {
+  const at = silentAt(c);
+  return away && job.state === 'running' && job.run?.kind === 'running' && at !== null && now >= at ? { ...job, silent: away } : job;
+}
+
 export function askCheck(c: PhoneCmd, now = Date.now()): PhoneCmd {
   const end = checkEndsAt(c);
   return !c.cert && end !== null && now >= end ? { ...c, checkUntil: now + CHECK_MS, resumeAt: now, resumeSentAt: undefined } : c;

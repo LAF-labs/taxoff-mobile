@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { answerGate, askCheck, askRefresh, askRetryCert, askSimple, busyWaiting, checkEndsAt, deniedByPhone, jobOf, leftPhone, needsRedate, redate, reentrust, settled, simpleRequestValue } from './phoneCmd';
+import { answerGate, askCheck, askRefresh, askRetryCert, askSimple, busyWaiting, checkEndsAt, deniedByPhone, jobOf, leftPhone, needsRedate, redate, reentrust, settled, silenced, silentAt, simpleRequestValue } from './phoneCmd';
 import type { SimpleId } from './storage/state';
 import { SessionContext } from './session';
 import { jobTimers } from './jobTimers';
@@ -8,6 +8,7 @@ import type { AttestState } from './approval';
 import type { ChatItem } from './chat';
 import { actionsFor, applyAction, startAll as startAllJobs, stateAt, type DoneJob, type Job, type JobAction, type NeedPcReason } from './queue';
 import type { RunAction, RunView } from './run';
+import { pcAwayText } from './net/pcWhy';
 import type { Counterparty, VatMode } from './issue';
 
 export interface ApprovalSettings {
@@ -78,10 +79,11 @@ export function QueueProvider({
   const sess = useContext(SessionContext);
   const cmds = sess?.data.cmds;
   const [ended, setEnded] = useState(0);
-  const jobs = useMemo(() => [...localJobs, ...(cmds ?? []).filter((c) => !deniedByPhone(c)).map((c) => jobOf(c))], [localJobs, cmds, ended]);
+  const away = sess ? pcAwayText(sess.pc, sess.data.pcLog?.at(-1)?.code) : null;
+  const jobs = useMemo(() => [...localJobs, ...(cmds ?? []).filter((c) => !deniedByPhone(c)).map((c) => silenced(c, jobOf(c), away))], [localJobs, cmds, ended, away]);
   useEffect(() => {
     const now = Date.now();
-    const next = Math.min(...(cmds ?? []).map((c) => checkEndsAt(c) ?? 0).filter((at) => at > now));
+    const next = Math.min(...(cmds ?? []).flatMap((c) => [checkEndsAt(c) ?? 0, silentAt(c) ?? 0]).filter((at) => at > now));
     if (!Number.isFinite(next)) return;
     const t = setTimeout(() => setEnded(next), next - now);
     return () => clearTimeout(t);
