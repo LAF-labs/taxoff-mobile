@@ -22,6 +22,20 @@ describe('알림 거리', () => {
     assert.equal(runEvents(b, b).length, 0);
   });
 
+  it('증명서 알림은 세금계산서나 승인번호를 말하지 않고, 발급처를 제 이름으로 부른다', () => {
+    const cert = (portal: Job['portal'], run: RunView): Job => ({ ...job('1', run), title: '주민등록표초본', amount: null, cert: [], portal });
+    const told = (portal: Job['portal'], run: RunView) => runEvents([cert(portal, running)], [cert(portal, run)])[0]!;
+    for (const portal of ['hometax', 'gov24'] as const) {
+      const e = told(portal, done);
+      assert.deepEqual([e.title, e.os.title, e.os.body], ['증명서를 발급했어요', '증명서를 발급했어요', '문서함에서 볼 수 있어요']);
+    }
+    for (const run of [{ kind: 'verify', startedAt: 0 }, { kind: 'myTurn', step: 'login', auth: { method: 'pc' }, startedAt: 0 }] as RunView[]) {
+      assert.match(told('gov24', run).os.body, /^정부24 /);
+      assert.match(told('hometax', run).os.body, /^홈택스 /);
+    }
+    assert.equal(runEvents([job('1', running)], [job('1', done)])[0]?.title, '세금계산서를 발급했어요');
+  });
+
   it('처음 보는 일이 이미 끝난 상태로 들어오면 알리지 않는다(지난 일)', () => {
     assert.equal(runEvents([], [job('1', done)]).length, 0);
   });

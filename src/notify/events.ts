@@ -1,5 +1,6 @@
 import type { Job } from '../queue';
 import { pcTurnOf, type RunView } from '../run.ts';
+import { PORTAL_NAME } from '../../vendor/sax-chat-core/src/cert-docs.ts';
 
 export type NotifyKind = 'myTurn' | 'done' | 'stopped' | 'verify' | 'refused';
 
@@ -45,6 +46,16 @@ const COPY: Record<NotifyKind, { title: string; os: string }> = {
   refused: { title: 'PC가 발급을 시작하지 못했어요', os: '앱에서 이유를 볼 수 있어요' },
 };
 
+function copyOf(job: Job, kind: NotifyKind): { title: string; os: string } {
+  const c = COPY[kind];
+  if (!job.cert) return c;
+  const portal = PORTAL_NAME[job.portal ?? 'hometax'];
+  if (kind === 'done') return { title: '증명서를 발급했어요', os: '문서함에서 볼 수 있어요' };
+  if (kind === 'myTurn') return { ...c, os: `${portal} 로그인을 확인해 주세요` };
+  if (kind === 'verify') return { ...c, os: `${portal} 발급목록에서 직접 확인해 주세요` };
+  return c;
+}
+
 function lineOf(job: Job, kind: NotifyKind): string {
   const r = job.run;
   if (kind === 'myTurn' && r?.kind === 'myTurn') {
@@ -62,7 +73,7 @@ export function runEvents(prev: readonly Job[], next: readonly Job[]): RunEvent[
     if (!k) continue;
     if (!before.has(j.id)) continue;
     if (before.get(j.id) === k) continue;
-    const c = COPY[k];
+    const c = copyOf(j, k);
     const ended = j.run?.kind === 'verify' && j.run.again ? '발급됐는지 확인하지 못했어요.' : null;
     out.push({ jobId: j.id, kind: k, title: c.title, line: ended ? `${j.title}. ${ended}` : lineOf(j, k), os: { title: c.title, body: ended ?? c.os } });
   }
