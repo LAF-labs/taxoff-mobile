@@ -20,8 +20,9 @@ const { driveCmds, trimCmds } = await import('../src/net/issueLive.ts');
 const { PHONE_CAPS } = await import('../src/net/pcCopy.ts');
 const { PC_TURN, STOP_COPY, actionsOf, pcTurnOf } = await import('../src/run.ts');
 const { actionFor } = await import('../src/queue.ts');
+const { pcAwayText } = await import('../src/net/pcWhy.ts');
 const { kstDay } = await import('../src/kst.ts');
-const { BUSY_GIVE_UP_MS, BUSY_RETRY_MS, CHECK_MS, REJECT_LINE, applyAck, applyEvent, applyHumanRequest, askCheck, askRetryCert, askSimple, canRetryCert, checkEndsAt, simpleRequestValue, busyWaiting, issueRequest, jobOf, needsRedate, redate, retryDue, runViewOf, settled } = await import('../src/phoneCmd.ts');
+const { BUSY_GIVE_UP_MS, BUSY_RETRY_MS, CHECK_MS, REJECT_LINE, applyAck, applyEvent, applyHumanRequest, askCheck, askRetryCert, askSimple, canRetryCert, checkEndsAt, silenced, simpleRequestValue, busyWaiting, issueRequest, jobOf, needsRedate, redate, retryDue, runViewOf, settled } = await import('../src/phoneCmd.ts');
 
 const T0 = Date.parse('2026-11-17T01:00:00Z');
 const cmd = (o: Partial<PhoneCmd> = {}): PhoneCmd => ({
@@ -108,6 +109,21 @@ describe('cmd.ack · run.event → 진행 화면', () => {
     assert.deepEqual(runViewOf(asked, got + CHECK_MS), ended);
     assert.equal(askCheck(silent, got), silent);
     assert.equal(runViewOf(applyEvent(asked, { runId: 'run1', event: 'end', at: T0 + 3, phase: 'stopped', code: 'not_issued' }, got), got)?.kind, 'stopped');
+  });
+  it('PC에 닿지 않는 채 소식이 10분 끊긴 일은 돌지 않고 까닭을 말한다. PC가 켜져 있으면 그대로 돈다', () => {
+    const base = cmd({ sentAt: T0, ack: 'accepted', runId: 'run1' });
+    const at = (phase: RunEventBody['phase'], o: Partial<RunEventBody> = {}, c = base) => applyEvent(c, { runId: 'run1', event: 'phase', at: T0 + 1, phase, ...o }, T0);
+    const line = (c: PhoneCmd, pc: string, now: number, code?: string) => silenced(c, jobOf(c, now), pcAwayText(pc, code), now).silent;
+    const asked = askRetryCert(at('login', { event: 'turn', code: 'login.simple_auth' }), T0);
+    for (const c of [cmd({ sentAt: T0 }), at('prepare'), at('login'), at('readback'), at('approve'), asked]) {
+      assert.equal(line(c, 'offline', T0 + CHECK_MS - 1), undefined);
+      assert.match(line(c, 'offline', T0 + CHECK_MS) ?? '', /PC가 응답하지 않았어요/);
+      assert.equal(line(c, 'online', T0 + CHECK_MS), undefined);
+    }
+    assert.match(line(at('login'), 'offline', T0 + CHECK_MS, 'join:net.unreachable') ?? '', /인터넷에 연결되지 않았어요/);
+    assert.equal(line(at('login', { event: 'turn', code: 'login.simple_auth' }), 'offline', T0 + CHECK_MS), undefined, '사장님 차례는 도는 카드가 아니다');
+    assert.equal(line(at('issue'), 'offline', T0 + CHECK_MS), undefined, '승인한 뒤에는 발급됐는지 확인하지 못했다고 끝난다');
+    assert.equal(line(at('login', { at: T0 + 2 }, at('login')), 'offline', T0 + CHECK_MS - 1), undefined);
   });
   it('증명서는 PC를 다시 켜면 이어지지 않으므로, 소식이 10분 끊기면 홈택스에서 확인하라고 끝낸다', () => {
     const cert = { playbookId: 'H-03', inputs: {}, rows: [] } as unknown as NonNullable<PhoneCmd['cert']>;

@@ -31,6 +31,8 @@ export interface Job {
   sent?: boolean;
   /** PC가 아직 받았다고 하지 않은 일: 폰에 있음, 큐에 맡김, PC로 보냄. */
   out?: 'held' | 'queued' | 'sent';
+  /** PC 소식이 끊긴 채 멈춰 있는 일: 도는 표시 대신 보일 까닭 한 줄. */
+  silent?: string;
   lost?: boolean;
   wait?: 'pcBusy' | 'newDay';
   /** 증명서 발급(ADR-074 결정 3): 카드에 보일 사용 용도, 제출처, 주민번호 공개 */

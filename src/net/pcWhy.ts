@@ -55,6 +55,12 @@ export function pcWhyText(code: string | null | undefined): string | null {
   return null;
 }
 
+/** PC에 닿지 않는 동안 멈춘 일에 보일 까닭. 켜져 있거나 찾는 중이면 없다. */
+export function pcAwayText(pc: string, code: string | null | undefined): string | null {
+  if (pc === 'online' || pc === 'connecting') return null;
+  return (pc === 'unpaired' ? null : pcWhyText(code)) ?? pcWhyText('peer:unknown');
+}
+
 /** 다시 살피는 동안에는 알던 상태를 그대로 둔다(1분마다 'PC 찾는 중'이 깜빡이지 않게). 처음 한 번만 찾는 중이다. */
 export function statusWhileSyncing<T extends string>(prev: T): T | 'connecting' {
   return prev === 'unpaired' ? 'connecting' : prev;

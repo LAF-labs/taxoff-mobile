@@ -52,9 +52,9 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
 }) {
   const { pc } = useSession();
   const r = job.run;
-  const ticking = !!r && (r.kind === 'running' || r.kind === 'myTurn' || r.kind === 'inDoubt');
+  const ticking = !!r && !job.silent && (r.kind === 'running' || r.kind === 'myTurn' || r.kind === 'inDoubt');
   const now = useNow(fixedNow, ticking);
-  if (!r || job.out) return <OutCard job={job} pc={pc} compact={compact} onQueue={onQueue} />;
+  if (!r || job.out || job.silent) return <OutCard job={job} pc={pc} compact={compact} onQueue={onQueue} />;
   const chip = chipOf(r);
   const approving = !!onApprove && !!job.gate && job.state === 'approval';
   const kind: CardKind = r.kind === 'done' ? 'done' : r.kind === 'refused' || r.kind === 'stopped' ? 'failed' : chip.tone === 'attention' ? 'check' : 'doc';
@@ -120,7 +120,7 @@ function JobRows({ job, full }: { job: Job; full?: boolean }) {
 
 function OutCard({ job, pc, compact, onQueue }: { job: Job; pc: PcStatus; compact?: boolean; onQueue?: (a: JobAction) => void }) {
   const state = stateAt(job, Date.now());
-  const line = job.out && state !== 'expired' ? outLine(pc, job.out) : { text: statusLine(job, state, pc), busy: false };
+  const line = job.silent ? { text: job.silent, busy: false } : job.out && state !== 'expired' ? outLine(pc, job.out) : { text: statusLine(job, state, pc), busy: false };
   const again = actionFor(job, state);
   return (
     <Card kind="doc" title={job.title} testID={`run-${job.id}`}>
