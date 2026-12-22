@@ -115,6 +115,15 @@ describe('폰 대화(PC 꺼짐): 고정 사본 → 가짜 게이트웨이', () =
     assert.deepEqual(r.drafts.map((d) => [d.counterpartyId, d.amount]), [['c1', 220000]]);
   });
 
+  it('금액 옆에 쓴 날짜(251205, 20251205)는 금액으로 보내지 않는다. 251205원은 금액이다', async () => {
+    for (const [text, want] of [['한빛전자 251205 300만원', '251205 [AMT_1]'], ['한빛전자 300만원 261205로 끊어줘', '[AMT_1] 261205로 끊어줘'], ['한빛전자 20251205에 300만원', '20251205에 [AMT_1]'], ['한빛전자 251205원', '[AMT_1]']] as const) {
+      const { chat, gw } = make([[message({ kind: 'ask', text: '얼마로 할까요?', show: [], ask: 'amount' })]]);
+      await chat.send(text);
+      const sent = JSON.stringify(gw.calls.find((c) => c.url.endsWith('/v1/respond'))!.body);
+      assert.ok(sent.includes(`사용자: [NAME_1] ${want}`) && !sent.includes('[AMT_2]'), text);
+    }
+  });
+
   it('카드 만들기: 게이트웨이에는 가린 글과 기기 인증 헤더만 가고, 답과 카드가 홈 대화 줄이 된다', async () => {
     const { chat, gw, saved } = make([
       [fnCall('call_a', 'invoice_draft', { counterparty: '[NAME_1]', amount: '[AMT_1]', vat: 'separate', item: null, date_month_offset: null, date_day: null, quantity: null, unit_price: null })],
