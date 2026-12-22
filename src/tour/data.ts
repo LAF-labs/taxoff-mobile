@@ -95,7 +95,6 @@ export function tourData(textSize: AppData['textSize'], now = Date.now()): AppDa
     pair: { pairId: PC_ID, desktopStatic: '', desktopVd: '', desktopDeviceId: PC_ID, kvPub: '', mbxId: '', tokRead: '', tokWrite: '', mbxEpoch: 0, relayHost: '', pairedAt: now, desktopName: '예시 PC' },
     pcCopy: { ...copy, ownerDesktopDeviceId: PC_ID, reportCap: true },
     px: { pxId: PC_ID, state: 'enrolled', at: now },
-    aiConsentAt: now,
     textSize,
   };
 }
