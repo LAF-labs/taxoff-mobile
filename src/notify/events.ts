@@ -1,6 +1,5 @@
 import type { Job } from '../queue';
-import { pcTurnOf, type RunView } from '../run.ts';
-import { PORTAL_NAME } from '../../vendor/sax-chat-core/src/cert-docs.ts';
+import { atPortal, pcTurnOf, type RunView } from '../run.ts';
 
 export type NotifyKind = 'myTurn' | 'done' | 'stopped' | 'verify' | 'refused';
 
@@ -48,18 +47,14 @@ const COPY: Record<NotifyKind, { title: string; os: string }> = {
 
 function copyOf(job: Job, kind: NotifyKind): { title: string; os: string } {
   const c = COPY[kind];
-  if (!job.cert) return c;
-  const portal = PORTAL_NAME[job.portal ?? 'hometax'];
-  if (kind === 'done') return { title: '증명서를 발급했어요', os: '문서함에서 볼 수 있어요' };
-  if (kind === 'myTurn') return { ...c, os: `${portal} 로그인을 확인해 주세요` };
-  if (kind === 'verify') return { ...c, os: `${portal} 발급목록에서 직접 확인해 주세요` };
-  return c;
+  if (job.cert && kind === 'done') return { title: '증명서를 발급했어요', os: '문서함에서 볼 수 있어요' };
+  return { ...c, os: atPortal(c.os, job.portal) };
 }
 
 function lineOf(job: Job, kind: NotifyKind): string {
   const r = job.run;
   if (kind === 'myTurn' && r?.kind === 'myTurn') {
-    if (r.auth.method === 'pc') return `${job.title}. ${pcTurnOf(r.auth.code).short}`;
+    if (r.auth.method === 'pc') return `${job.title}. ${pcTurnOf(r.auth.code, job.portal).short}`;
     return r.auth.method === 'cert' ? `${job.title}. 인증서 비밀번호가 필요해요` : `${job.title}. 간편인증을 승인해 주세요`;
   }
   return job.title;

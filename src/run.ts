@@ -11,6 +11,8 @@ export const STEP_LABEL: Record<Step, string> = {
   issue: '발급',
   verify: '확인',
 };
+/** 홈택스 기준으로 쓴 글을 실제 발급처 이름으로 바꾼다. */
+export const atPortal = (text: string, portal: CertPortal = 'hometax') => text.replaceAll(PORTAL_NAME.hometax, PORTAL_NAME[portal]);
 export const stepLabel = (s: Step, portal: CertPortal = 'hometax') => (s === 'login' ? `${PORTAL_NAME[portal]} ${STEP_LABEL.login}` : STEP_LABEL[s]);
 
 export const AUTH_APPS: Readonly<Record<string, string>> = {
@@ -55,7 +57,10 @@ export const PC_TURN: Readonly<Record<string, { line: string; short: string }>> 
   'issue.locked_elsewhere': { line: '다른 PC에서 발급 중이에요. 그 발급이 끝나면 이어서 해요', short: '다른 PC의 발급을 기다려요' },
 };
 const PC_TURN_DEFAULT = { line: '홈택스에서 예상하지 못한 화면이 나와 멈춰 있어요', short: '예상 밖 화면에서 멈췄어요' };
-export const pcTurnOf = (code?: string) => (code && Object.hasOwn(PC_TURN, code) ? PC_TURN[code]! : PC_TURN_DEFAULT);
+export const pcTurnOf = (code?: string, portal?: CertPortal) => {
+  const t = code && Object.hasOwn(PC_TURN, code) ? PC_TURN[code]! : PC_TURN_DEFAULT;
+  return { line: atPortal(t.line, portal), short: atPortal(t.short, portal) };
+};
 
 export type StopReason = 'blocked' | 'unknownScreen' | 'dateMismatch' | 'inputMismatch' | 'totalMismatch' | 'otherLogin' | 'passwordError' | 'pcStopped' | 'appOld' | 'gov24Blocked' | 'gov24Limit' | 'issuedToday' | 'notIssued' | 'notIssuedAmend';
 

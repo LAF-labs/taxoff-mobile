@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { clock } from '../chat';
 import type { PcStatus } from '../net/pc';
 import { outLine } from '../net/pcWhy';
-import { pcTurnOf, type RefuseReason, type RunView, type Step } from '../run';
+import { atPortal, pcTurnOf, type RefuseReason, type RunView, type Step } from '../run';
 import { actionFor, groupJobs, isClosedJob, type Job, type JobAction, type JobState, type NeedPcReason } from '../queue';
 import { useQueue } from '../queueStore';
 import { useSession } from '../session';
@@ -63,19 +63,19 @@ const PLAIN: Record<JobState, string> = {
 
 export function statusLine(job: Job, state: JobState, pc: PcStatus): string {
   const r: RunView | undefined = job.run;
-  if (job.lost) return 'PC를 바꿔서 결과를 받지 못했어요. 홈택스에서 발급됐는지 확인해 주세요';
+  if (job.lost) return atPortal('PC를 바꿔서 결과를 받지 못했어요. 홈택스에서 발급됐는지 확인해 주세요', job.portal);
   if (job.silent) return job.silent;
   if (job.wait === 'pcBusy') return '다른 일이 끝나면 할게요';
   if (job.wait === 'newDay' && job.waitDay) return `${Number(job.waitDay.slice(5, 7))}월 ${Number(job.waitDay.slice(8, 10))}일로 맡긴 일이에요. 오늘 날짜로 바꿔야 발급할 수 있어요`;
   if (r?.kind === 'refused') return REFUSED[r.reason];
   if (r?.kind === 'stopped') return r.reason === 'appOld' ? 'PC 앱을 업데이트해 주세요' : r.reason === 'notIssued' || r.reason === 'notIssuedAmend' ? '발급되지 않았어요' : '중지됐어요';
   if (state === 'needPc' && job.reason) return NEED_PC[job.reason];
-  if (r?.kind === 'myTurn') return r.auth.method === 'cert' ? '인증서 비밀번호가 필요해요' : r.auth.method === 'pc' ? pcTurnOf(r.auth.code).short : '간편인증을 승인해 주세요';
+  if (r?.kind === 'myTurn') return r.auth.method === 'cert' ? '인증서 비밀번호가 필요해요' : r.auth.method === 'pc' ? pcTurnOf(r.auth.code, job.portal).short : '간편인증을 승인해 주세요';
   if (r?.kind === 'inDoubt') return '발급됐는지 확인하고 있어요';
   if (r?.kind === 'verify' && r.again) return '발급됐는지 확인하지 못했어요';
   if (job.out && state !== 'expired') return outLine(pc, job.out).text;
-  if (state === 'running' && r?.kind === 'running') return RUNNING[r.step];
-  return PLAIN[state];
+  if (state === 'running' && r?.kind === 'running') return atPortal(RUNNING[r.step], job.portal);
+  return atPortal(PLAIN[state], job.portal);
 }
 
 
