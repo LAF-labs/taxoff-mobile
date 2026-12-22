@@ -78,7 +78,7 @@ export function Screen({
       {}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={footer && Platform.OS === 'ios' ? 'padding' : undefined} enabled={!!footer}>
       {scroll ? (
-        <KeyboardAwareScrollView enabled={!footer} bottomOffset={cta ? CTA_SPACE : space.s5} contentContainerStyle={[st.content, top, !footer && { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
+        <KeyboardAwareScrollView enabled={!footer} bottomOffset={cta ? CTA_COVER : space.s5} contentContainerStyle={[st.content, top, !footer && { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
           {children}
         </KeyboardAwareScrollView>
       ) : (
@@ -126,6 +126,8 @@ export function TextButton({ label, onPress, testID, disabled }: { label: string
 }
 
 const CTA_SPACE = size.button + space.s6;
+/** 자판이 올라와 있을 때 주 단추 줄이 덮는 높이(흐림 24, 단추, 아래 여백)에 틈 4를 더한 값. */
+const CTA_COVER = space.s6 + size.button + space.s4;
 const CTA_FADE = Array.from({ length: 12 }, (_, i) => Number((((i + 1) / 12) ** 1.4).toFixed(2)));
 
 /** 바닥에 뜬 주 단추 줄: 화면 폭을 다 쓰는 단추. 위 24는 바탕색으로 서서히 덮어 본문이 흐려지며 지나간다. */
