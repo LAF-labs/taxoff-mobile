@@ -11,6 +11,7 @@ import type { PhoneScreen, ReactionId } from '@sax/chat-core';
 import { BRAND } from '../config';
 import { useRedraft } from './IssueSheet';
 import { useQueue, type DraftEdit } from '../queueStore';
+import { AiConsent } from './AiConsent';
 import { RunCard } from './RunCard';
 import { Actions, AmountEdit, Card as ShownCard, CardInput, Kv, KvRow, TotalPick } from '../ui/card';
 import { useCustomers } from '../customers';
@@ -91,7 +92,7 @@ const FOLLOW_PX = 80;
 const KEEP_POSITION = { minIndexForVisible: 0, autoscrollToTopThreshold: FOLLOW_PX } as const;
 const SHOW_END_PX = 160;
 
-export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false, focusAfter, onIssue, onDocs }: { go: (to: HomeRoute) => void; onIssue?: () => void; onDocs?: () => void; chat?: ChatItem[]; draft?: string; phone?: OfflineChatView; menu?: boolean; focusAfter?: number }) {
+export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false, focusAfter, onIssue, onDocs, onTour }: { go: (to: HomeRoute) => void; onTour?: () => void; onIssue?: () => void; onDocs?: () => void; chat?: ChatItem[]; draft?: string; phone?: OfflineChatView; menu?: boolean; focusAfter?: number }) {
   const s = useSession();
   const p = usePalette();
   const drawn = useDrawnScale();
@@ -275,7 +276,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
         <View ref={frame} style={st.fill} onLayout={fieldView.later}>
         {!paired || items.length === 0 ? (
           <ScrollView style={st.fill} contentContainerStyle={[st.chat, { paddingTop: topPad }, !paired ? { justifyContent: 'center' } : { paddingBottom: space.s4 + barH }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" testID="chat">
-            {!paired ? <Intro onPair={() => go('pair')} /> : relink ? <RelinkCard onRelink={() => go('pair')} /> : <Starter phoneAnswers={phoneAnswers} partner={recentCounterparties(customers.counterparties, 1)[0]?.name ?? customers.counterparties[0]?.name ?? null} onPick={send} />}
+            {!paired ? <Intro onPair={() => go('pair')} onTour={onTour} /> : relink ? <RelinkCard onRelink={() => go('pair')} /> : <Starter phoneAnswers={phoneAnswers} partner={recentCounterparties(customers.counterparties, 1)[0]?.name ?? customers.counterparties[0]?.name ?? null} onPick={send} />}
           </ScrollView>
         ) : (
           <FlatList
@@ -423,6 +424,15 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
         </View>
         </FieldTouched.Provider>
       </KeyboardAvoidingView>
+      {offline.consent && (
+        <AiConsent
+          onYes={() => void offline.consent!.yes()}
+          onClose={() => {
+            setText(offline.consent!.text);
+            offline.consent!.no();
+          }}
+        />
+      )}
       {held && (
         <HoldOverlay
           held={held}
@@ -578,7 +588,7 @@ const CANT_SEND_TEXT = '이 폰에서는 아직 대화를 보낼 수 없어요. 
 
 const at = (it: ChatItem) => (it.kind === 'merged' ? it.from : it.at);
 
-function Intro({ onPair }: { onPair: () => void }) {
+function Intro({ onPair, onTour }: { onPair: () => void; onTour?: () => void }) {
   return (
     <ShownCard title="먼저 PC와 연결해 주세요" testID="unpaired">
       <T v="sub" c="ink2">
@@ -589,6 +599,7 @@ function Intro({ onPair }: { onPair: () => void }) {
       </T>
       <Actions>
         <Button testID="go-pair" label="PC와 연결" onPress={onPair} />
+        {onTour && <Button testID="go-tour" kind="secondary" label="둘러보기" onPress={onTour} />}
       </Actions>
     </ShownCard>
   );

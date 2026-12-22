@@ -1,12 +1,11 @@
 import { useMemo } from 'react';
-import SaxNative from '../../modules/sax-native/src/SaxNativeModule';
-import { deviceApprovalKey, fakeApprovalKey, type ApprovalKey } from '../approvalKey';
+import { fakeApprovalKey, type ApprovalKey } from '../approvalKey';
 import { useQueue } from '../queueStore';
 import { useSession } from '../session';
 import { ApprovalSheet } from './ApprovalSheet';
 
-export function approvalKeyFor(jobId: string | undefined, attest: Parameters<typeof fakeApprovalKey>[0]): ApprovalKey {
-  return jobId?.startsWith('cmd-') ? (deviceApprovalKey(SaxNative) ?? fakeApprovalKey('none')) : fakeApprovalKey(attest);
+export function approvalKeyFor(px: ApprovalKey | null, jobId: string | undefined, attest: Parameters<typeof fakeApprovalKey>[0]): ApprovalKey {
+  return jobId?.startsWith('cmd-') ? (px ?? fakeApprovalKey('none')) : fakeApprovalKey(attest);
 }
 
 export function ApprovalHost({ approvalKey, preview }: { approvalKey?: ApprovalKey; preview?: { now: number; openedAt: number; acked?: string[] } }) {
@@ -14,7 +13,7 @@ export function ApprovalHost({ approvalKey, preview }: { approvalKey?: ApprovalK
   const s = useSession();
   const job = q.sheetJob;
   const id = job?.id;
-  const key = useMemo(() => approvalKey ?? approvalKeyFor(id, q.approval.attest), [approvalKey, id, q.approval.attest]);
+  const key = useMemo(() => approvalKey ?? approvalKeyFor(s.px, id, q.approval.attest), [approvalKey, s.px, id, q.approval.attest]);
   if (!job?.gate) return null;
   return (
     <ApprovalSheet

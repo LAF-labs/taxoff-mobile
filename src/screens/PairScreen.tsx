@@ -37,6 +37,7 @@ const FAIL: Record<MobilePairFailure | 'account_mismatch' | 'desktop_unknown' | 
 
 interface PairOnboarding {
   onBack: () => void;
+  onTour: () => void;
 }
 
 export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDone: () => void; onReset: () => void; onboarding?: PairOnboarding; previewPhase?: 'scan' | 'done' }) {
@@ -179,6 +180,7 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
         testID="pair-scan"
         step={STEP_PAIR}
         onBack={onboarding.onBack}
+        onTour={onboarding.onTour}
         title={'마지막으로\nPC와 연결해요'}
         body={`PC ${BRAND}에 뜬 QR을 비춰 주세요`}
         action={

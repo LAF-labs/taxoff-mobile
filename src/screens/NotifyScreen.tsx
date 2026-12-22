@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Linking, Platform, Switch } from 'react-native';
+import { AppState, Linking } from 'react-native';
 import { DEFAULT_PREFS, wakeOn } from '../notify/events';
 import { NOTICE_KINDS, NOTICE_SAMPLE, NOTICE_TITLE, type NoticeKind } from '../notify/inbox';
 import { askPermission, permission, type Permission } from '../notify/local';
 import { useSession } from '../session';
-import { usePalette } from '../theme';
+import { Toggle } from '../ui/form';
 import { Group, Row, Screen, tap } from '../ui/kit';
 
 const PHONE_ROWS = [
@@ -14,7 +14,6 @@ const PHONE_ROWS = [
 
 export function NotifyScreen({ onDone, permPreview }: { onDone: () => void; permPreview?: Permission }) {
   const s = useSession();
-  const p = usePalette();
   const prefs = s.data.notify ?? DEFAULT_PREFS;
   const off = new Set(s.data.noticeOff ?? []);
   const last = s.data.noticeLast ?? {};
@@ -40,16 +39,7 @@ export function NotifyScreen({ onDone, permPreview }: { onDone: () => void; perm
     void s.update((d) => ({ ...d, notify: { ...(d.notify ?? DEFAULT_PREFS), ...(k === 'gate' ? { wake: on } : { run: on }) } }));
   };
   const sw = (testID: string, label: string, value: boolean, onChange: (v: boolean) => void) => (
-    <Switch
-      testID={testID}
-      value={value}
-      onValueChange={onChange}
-      trackColor={{ true: p.switchOn, false: p.sunken }}
-      thumbColor={p.onCamera}
-      {...(Platform.OS === 'web' ? { activeThumbColor: p.onCamera } : {})}
-      ios_backgroundColor={p.sunken}
-      accessibilityLabel={label}
-    />
+    <Toggle testID={testID} label={label} value={value} onChange={onChange} />
   );
 
   const allowed = perm === 'granted';
