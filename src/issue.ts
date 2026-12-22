@@ -1,3 +1,4 @@
+import { findIn } from './find.ts';
 import { kstDayNumber } from './kst.ts';
 
 
@@ -59,10 +60,10 @@ export function recentCounterparties(all: Counterparty[], n = 5): Counterparty[]
 }
 
 export function searchCounterparties(all: Counterparty[], q: string): Counterparty[] {
-  const t = q.trim().toLowerCase();
-  if (!t) return [];
-  const digits = t.replace(/\D/g, '');
-  return all.filter((c) => c.name.toLowerCase().includes(t) || (digits.length >= 3 && c.bizNo.replace(/\D/g, '').includes(digits)));
+  if (!q.trim()) return [];
+  const digits = q.replace(/\D/g, '');
+  const named = new Set(findIn(all, q, (c) => [c.name]));
+  return all.filter((c) => named.has(c) || (digits.length >= 3 && c.bizNo.replace(/\D/g, '').includes(digits)));
 }
 
 export function findDuplicate(today: IssuedToday[], counterpartyId: string, total: number): IssuedToday | null {

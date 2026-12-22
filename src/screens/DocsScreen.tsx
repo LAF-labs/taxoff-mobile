@@ -4,6 +4,7 @@ import * as Sharing from 'expo-sharing';
 import type { File } from 'expo-file-system';
 import SaxNative from '../../modules/sax-native/src/SaxNativeModule';
 import { dropTemp, kindOf, loadIndex, onIndex, readDoc, removeDoc, saveIndex, writeTemp, type DocIndex, type DocItem, type DocKind } from '../docs/box';
+import { findIn } from '../find';
 import { kstDay } from '../kst';
 import { fullDay, md } from '../money';
 import { useSession } from '../session';
@@ -149,12 +150,12 @@ export function DocsScreen({ preview, onAsk }: { preview?: DocsPreview; onAsk: (
 
   const today = kstDay();
   const all = index?.items ?? [];
-  const q = query.trim().toLowerCase();
+  const q = query.trim();
   const soon = all
     .filter((it) => kindOf(it.docType) === 'cert' && it.expiresOn && daysLeft(it.expiresOn, today) >= 0 && daysLeft(it.expiresOn, today) <= SOON_DAYS)
     .sort((a, b) => (a.expiresOn ?? '').localeCompare(b.expiresOn ?? ''))[0];
   const soonLeft = soon?.expiresOn ? daysLeft(soon.expiresOn, today) : 0;
-  const shown = all.filter((it) => (filter === 'all' || kindOf(it.docType) === filter) && (!q || it.name.toLowerCase().includes(q)));
+  const shown = findIn(all.filter((it) => filter === 'all' || kindOf(it.docType) === filter), q, (it) => [it.name]);
 
   if (!all.length) {
     return (

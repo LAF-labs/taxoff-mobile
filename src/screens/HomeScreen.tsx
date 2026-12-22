@@ -168,12 +168,14 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
   };
   const toEnd = () => {
     setEnd(null);
+    fieldView.moved();
     list.current?.scrollToOffset({ offset: 0, animated: true });
   };
   const frame = useRef<ComponentRef<typeof View>>(null);
   const fieldView = useFieldInView({
     frame, top: topPad, bottom: barH + DOWN_SIZE, skip: input,
-    scrollUpBy: (px, animated) => list.current?.scrollToOffset({ offset: Math.max(0, y.current + px), animated }),
+    at: () => y.current,
+    scrollTo: (to, animated) => list.current?.scrollToOffset({ offset: Math.max(0, to), animated }),
   });
   const webNode = () => (Platform.OS === 'web' ? (list.current?.getScrollableNode?.() as HTMLElement | undefined) : undefined);
   const anchor = useRef<{ el: Element; top: number } | null>(null);
@@ -285,7 +287,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
             keyboardDismissMode="interactive"
             onScroll={onScroll}
             onContentSizeChange={() => fieldView.reveal(false)}
-            onScrollBeginDrag={fieldView.dragged}
+            onScrollBeginDrag={fieldView.moved}
             onEndReached={offline.loadOlder}
             onEndReachedThreshold={0.5}
             scrollEventThrottle={16}

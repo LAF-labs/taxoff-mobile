@@ -1,6 +1,6 @@
 import { forwardRef, useRef, useState, type ComponentRef } from 'react';
 import { Image, Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions, type TextInputProps } from 'react-native';
-import { MAX_FONT_SCALE, radius, space, type, usePalette } from '../theme';
+import { MAX_FONT_SCALE, oneLine, radius, space, type, usePalette } from '../theme';
 import { Glyph } from './glyph';
 import { Check, T } from './kit';
 
@@ -46,7 +46,7 @@ export const SearchField = forwardRef<Input, { value: string; onChange: (v: stri
         onFocus={() => setFocus(true)}
         onBlur={() => setFocus(false)}
         selectionColor={p.accent}
-        style={[type.body, st.searchText, { color: p.ink }, noOutline]}
+        style={[oneLine(type.body), st.searchText, { color: p.ink }, noOutline]}
       />
       {value !== '' && (
         <Pressable testID={testID ? `${testID}-clear` : undefined} onPress={() => onChange('')} hitSlop={11} accessibilityRole="button" accessibilityLabel="지우기" style={[st.clear, { backgroundColor: p.ink4 }]}>
@@ -110,7 +110,7 @@ export function FormField({
               onLeave?.();
             }}
             selectionColor={p.accent}
-            style={[type.body, st.boxText, { color: p.ink }, noOutline]}
+            style={[oneLine(type.body), st.boxText, { color: p.ink }, noOutline]}
           />
         </View>
       )}
@@ -154,7 +154,7 @@ export const BigInput = forwardRef<
           maxLength={maxLength}
           onSubmitEditing={onSubmit}
           selectionColor={p.accent}
-          style={[type.askValue, st.underText, { color: p.ink }, noOutline]}
+          style={[oneLine(type.askValue), st.underText, { color: p.ink }, noOutline]}
         />
       </View>
       {bad ? (
