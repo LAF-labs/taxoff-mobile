@@ -1,5 +1,5 @@
 repo: LAF-labs/taxoff
-commit: a44854951fb890bdc0926868f7c6f53ee3708527
+commit: 9acc920fd136d83a3bec25ebbaed641efdf00f51
 paths: poc/packages/redaction/src
 
 이 폴더는 tex 정본의 사본이다. 여기서 고치지 말고 tex에서 고친 뒤 pnpm sync:remote <tex 경로> redaction로 다시 맞춘다.
