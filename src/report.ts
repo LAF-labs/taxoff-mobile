@@ -447,3 +447,25 @@ function summaryRows(total: Line, prev: Line | undefined, comparable: boolean | 
     avg,
   ];
 }
+
+/**
+ * 리포트가 아직 없을 때 뒤에 흐리게 까는 예시(PC shell-report.js exampleReport와 같은 숫자). 지어낸 값이라 "예시 화면" 표시와 함께만 그린다.
+ */
+export function exampleReport(today: string): CopyReport {
+  const month = today.slice(0, 7);
+  const sales = [18_200_000, 21_600_000, 19_800_000, 24_300_000, 27_900_000, 31_500_000];
+  const purchase = [9_800_000, 12_300_000, 11_100_000, 13_900_000, 14_600_000, 14_200_000];
+  const line = (a: number | null): CopyLine => ({ a, p: false });
+  const none: CopyRank = { rows: [], rest: null, total: 0 };
+  return {
+    month,
+    today,
+    months: Array.from({ length: 12 }, (_, i) => ({
+      month: shiftMonth(month, i - 11),
+      sales: { inv: line(sales[i - 6] ?? 0), cr: line(0), card: line(0), cash: line(null) },
+      purchase: { inv: line(purchase[i - 6] ?? 0), card: line(0), cr: line(0), rcpt: line(0), pay: line(null) },
+    })),
+    windows: WINDOWS.map(({ key }) => ({ months: key, ps: none, pp: none, is: none, ip: none, prev: { s: line(sales[4]!), p: line(purchase[4]!) } })),
+    balances: [],
+  };
+}

@@ -110,6 +110,8 @@ export const type = {
   hero: { fontSize: 26, lineHeight: 36, fontWeight: '700' as const, letterSpacing: -0.5 },
   /** 리포트 맨 위 달(‹ 11월 ›, 기준판 .ph .rp-month > .t). */
   month: { fontSize: 20, lineHeight: 28, fontWeight: '700' as const, fontVariant: tnum },
+  /** 리포트 요약 카드의 합계(PC rp-figure 22/30). */
+  amount: { fontSize: 22, lineHeight: 30, fontWeight: '700' as const, fontVariant: tnum, letterSpacing: -0.4 },
   /** 시트에서 한 단계씩 묻는 말과 그 답(밑줄 칸). */
   ask: { fontSize: 22, lineHeight: 30, fontWeight: '700' as const },
   askValue: { fontSize: 22, lineHeight: 30, fontWeight: '600' as const, fontVariant: tnum },
