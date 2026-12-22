@@ -13,13 +13,14 @@ interface EntrustInput {
   total: number;
   item: string;
   draftId?: string;
+  itemId?: string;
 }
 
 export function useEntrust(): (x: EntrustInput) => Promise<boolean> {
   const s = useSession();
   const queue = useQueue();
-  return async ({ cp, target, supply, total, item, draftId }) => {
-    const cmd: PhoneCmd = { cmdId: ulid(), req: issueRequest({ target, supply, item }), cpName: cp.name, total, createdAt: Date.now() };
+  return async ({ cp, target, supply, total, item, draftId, itemId }) => {
+    const cmd: PhoneCmd = { cmdId: ulid(), req: issueRequest({ target, supply, item }), itemId, cpName: cp.name, total, createdAt: Date.now() };
     try {
       await s.update((d) => ({ ...d, cmds: [...(d.cmds ?? []), cmd] }));
     } catch {
@@ -67,10 +68,10 @@ export function useEntrustAmend(): (card: AmendCard) => Promise<boolean> {
 }
 
 /** 홈택스 증명서(ADR-074 결정 3): 카드에서 고른 값으로 PC에 맡긴다. 승인 없이 PC가 바로 뗀다. */
-export function useEntrustCert(): (cert: PhoneCertDraft) => Promise<boolean> {
+export function useEntrustCert(): (cert: PhoneCertDraft, itemId: string) => Promise<boolean> {
   const s = useSession();
   const queue = useQueue();
-  return async (cert) => {
+  return async (cert, itemId) => {
     const def = certDocByCode(cert.code);
     if (!def) return false;
     const rows = [...(def.portal === 'hometax' ? [] : [{ label: '발급처', value: PORTAL_NAME[def.portal] }]), ...CERT_PICK_KEYS.filter((k) => cert.inputs[k] !== undefined).map((k) => ({ label: CERT_PICK_LABEL[k], value: certPickText(k, cert.inputs[k]!) }))];
@@ -79,6 +80,7 @@ export function useEntrustCert(): (cert: PhoneCertDraft) => Promise<boolean> {
       req: issueRequest({ target: { counterpartyRef: def.code }, supply: 0, item: def.label }),
       cert: { playbookId: def.playbookId, inputs: { ...cert.inputs }, rows },
       title: def.label,
+      itemId,
       cpName: def.label,
       total: 0,
       createdAt: Date.now(),

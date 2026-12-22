@@ -17,6 +17,8 @@ export interface PhoneCmd {
   fromPc?: true;
   /** 진행 카드와 기록에 보일 제목(수정이면 "거래처 세금계산서 고치기"). 없으면 "거래처 세금계산서". */
   title?: string;
+  /** 이 일을 맡긴 대화 카드. 맡긴 뒤에는 진행 카드 하나만 보인다. */
+  itemId?: string;
   cpName: string;
   total: number;
   createdAt: number;
@@ -356,7 +358,8 @@ export const leftPhone = (c: PhoneCmd): boolean => !!c.sentAt || !!c.queuedAt ||
 export function jobOf(c: PhoneCmd): Job {
   const named = shown(c.title) ?? joinShown([c.cpName, '세금계산서'], ' ');
   const title = c.cert && c.phase === 'done' ? `${named} 발급 완료` : named;
-  const base = { id: `cmd-${c.cmdId}`, title, amount: c.cert ? null : c.total, createdAt: c.createdAt, pcOnly: true, ...(c.cert ? { cert: c.cert.rows, portal: portalOf(c) } : {}) };
+  const issue = !c.cert && !c.amend && !c.fromPc ? { issue: { supply: c.req.supply, tax: c.total - c.req.supply, item: c.req.item } } : {};
+  const base = { id: `cmd-${c.cmdId}`, title, amount: c.cert ? null : c.total, createdAt: c.createdAt, pcOnly: true, itemId: c.itemId, ...issue, ...(c.cert ? { cert: c.cert.rows, portal: portalOf(c) } : {}) };
   if (needsRedate(c)) return { ...base, state: 'phoneWaiting', wait: 'newDay', waitDay: c.req.day };
   if (busyWaiting(c)) return { ...base, state: 'phoneWaiting', wait: 'pcBusy' };
   const run = runViewOf(c);

@@ -128,7 +128,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
     }
     const a = splitAmount(d.amount, d.vat === 'included' ? 'incl' : 'excl');
     if (a.supply <= 0) return 'sent';
-    const sent = await submitIssue({ cp, item: d.item ?? '', a, draftId: d.phone ? d.phone.draftId : d.id });
+    const sent = await submitIssue({ cp, item: d.item ?? '', a, draftId: d.phone ? d.phone.draftId : d.id, itemId });
     if (sent === 'sent' && d.phone) q.markSent(itemId);
     return sent;
   };
@@ -145,7 +145,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
   const certFrom = (it: Extract<ChatItem, { kind: 'msg' }>) => ({
     change: (c: PhoneCertDraft) => void offline.update?.({ ...it, card: { ...it.card!, cert: c } }),
     issue: async (c: PhoneCertDraft): Promise<boolean> => {
-      if (!(await entrustCert(c))) return false;
+      if (!(await entrustCert(c, it.id))) return false;
       await offline.update?.({ ...it, card: { ...it.card!, cert: c, sent: true } });
       return true;
     },
@@ -213,7 +213,10 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
   const cmdRuns: ChatItem[] = q.jobs
     .filter((j) => j.id.startsWith('cmd-') && !carded.has(j.id))
     .map((j) => ({ kind: 'run', id: `run-${j.id}`, at: j.createdAt, jobId: j.id }));
-  const items = [...(chat ?? chatFromData(s.data)), ...q.notes, ...cmdRuns, ...mine, ...(chat && !phone ? [] : offline.items)].sort((a, b) => at(a) - at(b));
+  const entrusted = new Set(q.jobs.flatMap((j) => j.itemId ?? []));
+  const items = [...(chat ?? chatFromData(s.data)), ...q.notes, ...cmdRuns, ...mine, ...(chat && !phone ? [] : offline.items)]
+    .flatMap((it) => (it.kind === 'msg' && it.card && entrusted.has(it.id) ? (it.text === undefined ? [] : [{ ...it, card: undefined }]) : [it]))
+    .sort((a, b) => at(a) - at(b));
   const data = [...items].reverse();
   const last = items.at(-1);
   const lastId = last?.id ?? '';
