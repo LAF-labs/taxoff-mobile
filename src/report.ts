@@ -120,8 +120,8 @@ export interface ReportView {
   unfinished: boolean;
   /** 고른 기간의 날 수(오늘까지). 1개월 하루 평균 */
   days: number;
-  /** 고른 기간에서 지난 달 수(한 달 평균) */
-  gone: number;
+  /** 고른 기간에서 합계를 아는 달 수(한 달 평균). 자료가 없는 달은 나누는 수에 넣지 않는다 */
+  known: { sales: number; purchase: number };
   /** 마지막 달만(사본에 있다) */
   recv: { got: number; left: number; lateN: number; lateA: number } | null;
   /** waiting = 이 과세기간에서 세금계산서를 다 받지 못한 달(PC 엔진 ReportVat.waiting과 같다) */
@@ -278,7 +278,7 @@ export function reportView(copy: CopyReport, month: string, months: Months): Rep
     lastYear: lys ? (lys.amount === null || lys.partial ? null : lys) : lastYearRows,
     unfinished,
     days: daysIn(gone, copy.today),
-    gone: Math.max(1, gone.length),
+    known: { sales: inWinPast.filter((c) => c.sales.total.amount !== null).length, purchase: inWinPast.filter((c) => c.purchase.total.amount !== null).length },
     recv: w?.recv ?? null,
     vat: latest && copy.vat ? { ...copy.vat, waiting: vatWaiting(copy.vat, at) } : null,
     why: (w?.why ?? []).map((x) => ({ kind: x.k === 'i' ? ('item' as const) : ('partner' as const), name: x.name, delta: x.d })),
@@ -419,9 +419,9 @@ export function whyOf(v: ReportView): { title: string; up: boolean; rows: Array<
   };
 }
 /** 요약 카드 평균: 1개월은 하루 평균, 그 밖은 한 달 평균 */
-export function averageOf(total: Line, months: Months, days: number, gone: number = months): { label: string; amount: number | null } {
+export function averageOf(total: Line, months: Months, days: number, known: number): { label: string; amount: number | null } {
   if (total.amount === null) return { label: '평균', amount: null };
-  return months === 1 ? { label: '하루 평균', amount: total.amount / Math.max(1, days) } : { label: '한 달 평균', amount: total.amount / Math.max(1, gone) };
+  return months === 1 ? { label: '하루 평균', amount: total.amount / Math.max(1, days) } : { label: '한 달 평균', amount: known ? total.amount / known : null };
 }
 
 /** 신고 기한까지 남은 날(" D-58"), 지났으면 빈 글 */
@@ -463,8 +463,8 @@ export function reportDocOf(copy: CopyReport, v: ReportView, nowMs: number): Rep
     balanceDay: days.length ? md(days.at(-1)!) : null,
     salesTrend: trendText(s.total, v.prev?.sales, prevNames(v), v.prev?.comparable.sales),
     purchaseTrend: trendText(p.total, v.prev?.purchase, prevNames(v), v.prev?.comparable.purchase),
-    salesRows: summaryRows(s.total, v.prev?.sales, v.prev?.comparable.sales, v),
-    purchaseRows: summaryRows(p.total, v.prev?.purchase, v.prev?.comparable.purchase, v),
+    salesRows: summaryRows(s.total, v.prev?.sales, v.prev?.comparable.sales, v, v.known.sales),
+    purchaseRows: summaryRows(p.total, v.prev?.purchase, v.prev?.comparable.purchase, v, v.known.purchase),
     vat: v.vat ? { title: vatTitle(v.vat), deadline: `${md(v.vat.dl)}${ddayText(copy.today, v.vat.dl)}`, sale: v.vat.s, purchase: v.vat.p, due: vatDueOf(v.vat), waiting: v.vat.waiting } : null,
     headline: headlineText(v, false),
     why: whyOf(v),
@@ -473,8 +473,8 @@ export function reportDocOf(copy: CopyReport, v: ReportView, nowMs: number): Rep
   };
 }
 
-function summaryRows(total: Line, prev: Line | undefined, comparable: boolean | undefined, v: ReportView) {
-  const avg = averageOf(total, v.months, v.days, v.gone);
+function summaryRows(total: Line, prev: Line | undefined, comparable: boolean | undefined, v: ReportView, known: number) {
+  const avg = averageOf(total, v.months, v.days, known);
   return [
     ...(prev ? [comparable === false ? { label: prevNames(v).row, amount: null, note: '일부만 받았어요' } : { label: prevNames(v).row, amount: prev.amount }] : []),
     avg,

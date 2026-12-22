@@ -56,6 +56,17 @@ describe('폰 월 리포트 사본 읽기(tex ADR-068 결정 8)', () => {
     assert.deepEqual(decodeEnvelope(encodeEnvelope(env))?.body, env.body);
   });
 
+  it('한 달 평균은 자료가 있는 달로만 나눈다(PC와 같다)', () => {
+    const none = { inv: L(null), cr: L(null), card: L(null) };
+    const fromJuly: Copy = { ...COPY, months: COPY.months.map((m) => (m.month < '2026-07' ? { ...m, sales: { ...none, cash: L(null) }, purchase: { ...none, rcpt: L(0), pay: L(null) } } : m)) };
+    for (const months of [6, 12] as const) {
+      const v = reportView(fromJuly, '2026-11', months);
+      const doc = reportDocOf(fromJuly, v, 0);
+      assert.deepEqual(doc.salesRows!.at(-1), { label: '한 달 평균', amount: v.sales.total.amount! / 5 });
+      assert.deepEqual(doc.purchaseRows!.at(-1), { label: '한 달 평균', amount: v.purchase.total.amount! / 5 });
+    }
+  });
+
   it('기간 합은 PC 엔진과 같은 규칙: 모르는 달이 있으면 일부, 넣지 않은 현금매출과 급여는 합계를 막지 않는다', () => {
     const one = reportView(COPY, '2026-11', 1);
     assert.deepEqual(one.sales.inv, { amount: 12_000_000, partial: false });
@@ -67,7 +78,7 @@ describe('폰 월 리포트 사본 읽기(tex ADR-068 결정 8)', () => {
     assert.deepEqual(three.sales.cr, { amount: 10_000, partial: true });
     assert.equal(three.sales.total.partial, true);
     assert.deepEqual(three.purchase.pay, { amount: 1_200_000, partial: false });
-    assert.equal(three.gone, 2, '4분기의 지난 달은 10월과 11월');
+    assert.deepEqual(three.known, { sales: 2, purchase: 2 }, '4분기의 지난 달은 10월과 11월');
     assert.equal(three.purchase.total.partial, false, '급여가 없는 달은 합계를 일부로 만들지 않는다');
     assert.deepEqual(three.bank, { in: 1_800_000, out: 1_400_000, net: 400_000 });
     assert.deepEqual(three.bankOut, [{ key: 'payable', label: '매입 결제', amount: 800_000 }, { key: 'payroll', label: '급여', amount: 600_000 }]);
