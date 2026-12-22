@@ -168,7 +168,7 @@ export function devicesErrorText(code: string): string {
     case 'account.device_suspended':
       return '다른 기기에서 이 폰 연결을 끊었어요. 다시 쓰려면 PC와 다시 연결해 주세요.';
     case 'devices.unreachable':
-      return '인터넷에 연결되지 않았어요. 와이파이나 데이터를 켜고 다시 해 주세요.';
+      return '연결되지 않았어요. 인터넷을 확인하고 다시 해 주세요.';
     default:
       return '지금은 할 수 없어요. 잠시 뒤 다시 해 주세요.';
   }

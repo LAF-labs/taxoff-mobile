@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import type { File } from 'expo-file-system';
 import SaxNative from '../../modules/sax-native/src/SaxNativeModule';
 import { dropTemp, kindOf, loadIndex, onIndex, readDoc, removeDoc, saveIndex, writeTemp, type DocIndex, type DocItem, type DocKind } from '../docs/box';
+import { findIn } from '../find';
 import { kstDay } from '../kst';
 import { fullDay, md } from '../money';
 import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
 import { Button, Empty, Group, josa, Ring, Row, Screen, Seg, T } from '../ui/kit';
 import { Actions, Card } from '../ui/card';
-import hometaxLogo from '../../assets/issuer-hometax.png';
-import wetaxLogo from '../../assets/issuer-wetax.png';
 import { SearchField } from '../ui/form';
 import { ConfirmSheet } from '../ui/sheet';
 import { Glyph } from '../ui/glyph';
@@ -35,7 +34,6 @@ const KIND_GROUP: Array<{ kind: DocKind; title: string }> = [
   { kind: 'other', title: '직접 올린 서류' },
   { kind: 'invoice', title: '세금계산서' },
 ];
-const LOGO: Record<string, number> = { 홈택스: hometaxLogo, 위택스: wetaxLogo };
 const SOON_DAYS = 7;
 
 /** 증명서를 낸 곳. 지방세는 위택스, 나머지 앱이 떼는 증명서는 홈택스다. */
@@ -43,13 +41,9 @@ const issuerOf = (it: DocItem): string => (/지방세/.test(it.name) ? '위택�
 
 function Mark({ it }: { it: DocItem }) {
   const p = usePalette();
-  const kind = kindOf(it.docType);
-  const tile = { width: 34, height: 34, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' } as const;
-  const logo = kind === 'cert' ? LOGO[issuerOf(it)] : undefined;
-  if (logo === undefined) return <View style={[tile, { backgroundColor: p.sunken }]}><Glyph kind={kind === 'invoice' ? 'receipt' : 'contract'} size={20} color={p.ink} /></View>;
   return (
-    <View style={[tile, { backgroundColor: p.overlay }]}>
-      <Image source={logo} style={{ width: 22, height: 22 }} accessibilityIgnoresInvertColors />
+    <View style={{ width: 34, height: 34, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: p.sunken }}>
+      <Glyph kind={kindOf(it.docType) === 'invoice' ? 'receipt' : 'contract'} size={20} color={p.ink} />
     </View>
   );
 }
@@ -125,6 +119,7 @@ export function DocsScreen({ preview, onAsk }: { preview?: DocsPreview; onAsk: (
   }, [preview, pairId, s.keys.fileKey]);
 
   const open = async (it: DocItem) => {
+    if (s.tour) return void s.tour.openDoc(it);
     if (busy || preview) return;
     setBusy(it.docId);
     let file: File | null = null;
@@ -149,12 +144,12 @@ export function DocsScreen({ preview, onAsk }: { preview?: DocsPreview; onAsk: (
 
   const today = kstDay();
   const all = index?.items ?? [];
-  const q = query.trim().toLowerCase();
+  const q = query.trim();
   const soon = all
     .filter((it) => kindOf(it.docType) === 'cert' && it.expiresOn && daysLeft(it.expiresOn, today) >= 0 && daysLeft(it.expiresOn, today) <= SOON_DAYS)
     .sort((a, b) => (a.expiresOn ?? '').localeCompare(b.expiresOn ?? ''))[0];
   const soonLeft = soon?.expiresOn ? daysLeft(soon.expiresOn, today) : 0;
-  const shown = all.filter((it) => (filter === 'all' || kindOf(it.docType) === filter) && (!q || it.name.toLowerCase().includes(q)));
+  const shown = findIn(all.filter((it) => filter === 'all' || kindOf(it.docType) === filter), q, (it) => [it.name]);
 
   if (!all.length) {
     return (

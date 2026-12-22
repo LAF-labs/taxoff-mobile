@@ -334,33 +334,35 @@ export function Trend({ values, labels, color, tip, testID }: { values: Array<nu
   });
   return (
     <View testID={testID} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ gap: space.s1 }}>
-      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: TREND_H }}>
-        {w > 0 && (
-          <Svg width={w} height={TREND_H}>
-            <SvgLine x1={0} x2={w} y1={y(avg)} y2={y(avg)} stroke={p.ink4} strokeWidth={1} strokeDasharray="3 4" />
-            {runs.map((r, k) => (
-              <Polyline key={k} points={r.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ')} fill="none" stroke={color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-            ))}
-            <Circle cx={x(last)} cy={y(values[last]!)} r={4.5} fill={color} />
-            {picked !== null && picked !== last && <Circle cx={x(picked)} cy={y(values[picked]!)} r={4.5} fill={p.canvas} stroke={color} strokeWidth={2.5} />}
-          </Svg>
-        )}
-        {w > 0 && (
-          <T v="meta" c="ink3" style={{ position: 'absolute', left: 0, top: y(avg) > TREND_H / 2 ? y(avg) - 20 : y(avg) + 2 }}>
-            평균
-          </T>
-        )}
-        {tip && (
-          <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
-            {values.map((v, i) => (
-              <Pressable key={i} disabled={v === null} onPress={() => setPicked((at) => (at === i ? null : i))} style={{ flex: 1 }} testID={testID ? `${testID}-${i}` : undefined} />
-            ))}
+      <View style={{ flexDirection: 'row', gap: space.s2 }}>
+        <View style={{ height: TREND_H, justifyContent: 'center', top: y(avg) - TREND_H / 2 }}>
+          <T v="meta" c="ink3">평균</T>
+        </View>
+        <View style={{ flex: 1, gap: space.s1 }}>
+          <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: TREND_H }}>
+            {w > 0 && (
+              <Svg width={w} height={TREND_H}>
+                <SvgLine x1={0} x2={w} y1={y(avg)} y2={y(avg)} stroke={p.ink4} strokeWidth={1} strokeDasharray="3 4" />
+                {runs.map((r, k) => (
+                  <Polyline key={k} points={r.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ')} fill="none" stroke={color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+                ))}
+                <Circle cx={x(last)} cy={y(values[last]!)} r={4.5} fill={color} />
+                {picked !== null && picked !== last && <Circle cx={x(picked)} cy={y(values[picked]!)} r={4.5} fill={p.canvas} stroke={color} strokeWidth={2.5} />}
+              </Svg>
+            )}
+            {tip && (
+              <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
+                {values.map((v, i) => (
+                  <Pressable key={i} disabled={v === null} onPress={() => setPicked((at) => (at === i ? null : i))} style={{ flex: 1 }} testID={testID ? `${testID}-${i}` : undefined} />
+                ))}
+              </View>
+            )}
           </View>
-        )}
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <T v="meta" c="ink3">{labels[0]}</T>
-        <T v="meta" c="ink3">{labels[1]}</T>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <T v="meta" c="ink3">{labels[0]}</T>
+            <T v="meta" c="ink3">{labels[1]}</T>
+          </View>
+        </View>
       </View>
       {tip && picked !== null && tip(picked)}
     </View>
@@ -419,7 +421,7 @@ const st = StyleSheet.create({
   legendDot: { width: 8, height: 8, borderRadius: radius.xs - 1 },
   chartBox: { gap: space.s2 },
   tipRowAt: { alignSelf: 'stretch' },
-  tip: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.s3, paddingVertical: space.s2, paddingHorizontal: space.s3, borderRadius: radius.sm },
+  tip: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space.s3, paddingVertical: space.s2, paddingHorizontal: space.s3, borderRadius: radius.sm },
   tipRow: { flexDirection: 'row', gap: space.s2 },
   plot: { flexDirection: 'row' },
   plotBody: { flex: 1, minWidth: 0 },

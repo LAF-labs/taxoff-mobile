@@ -1,5 +1,5 @@
 import type { Job } from '../queue';
-import { pcTurnOf, type RunView } from '../run.ts';
+import { atPortal, pcTurnOf, type RunView } from '../run.ts';
 
 export type NotifyKind = 'myTurn' | 'done' | 'stopped' | 'verify' | 'refused';
 
@@ -45,10 +45,16 @@ const COPY: Record<NotifyKind, { title: string; os: string }> = {
   refused: { title: 'PC가 발급을 시작하지 못했어요', os: '앱에서 이유를 볼 수 있어요' },
 };
 
+function copyOf(job: Job, kind: NotifyKind): { title: string; os: string } {
+  const c = COPY[kind];
+  if (job.cert && kind === 'done') return { title: '증명서를 발급했어요', os: '문서함에서 볼 수 있어요' };
+  return { ...c, os: atPortal(c.os, job.portal) };
+}
+
 function lineOf(job: Job, kind: NotifyKind): string {
   const r = job.run;
   if (kind === 'myTurn' && r?.kind === 'myTurn') {
-    if (r.auth.method === 'pc') return `${job.title}. ${pcTurnOf(r.auth.code).short}`;
+    if (r.auth.method === 'pc') return `${job.title}. ${pcTurnOf(r.auth.code, job.portal).short}`;
     return r.auth.method === 'cert' ? `${job.title}. 인증서 비밀번호가 필요해요` : `${job.title}. 간편인증을 승인해 주세요`;
   }
   return job.title;
@@ -62,8 +68,9 @@ export function runEvents(prev: readonly Job[], next: readonly Job[]): RunEvent[
     if (!k) continue;
     if (!before.has(j.id)) continue;
     if (before.get(j.id) === k) continue;
-    const c = COPY[k];
-    out.push({ jobId: j.id, kind: k, title: c.title, line: lineOf(j, k), os: { title: c.title, body: c.os } });
+    const c = copyOf(j, k);
+    const ended = j.run?.kind === 'verify' && j.run.again ? '발급됐는지 확인하지 못했어요.' : null;
+    out.push({ jobId: j.id, kind: k, title: c.title, line: ended ? `${j.title}. ${ended}` : lineOf(j, k), os: { title: c.title, body: ended ?? c.os } });
   }
   return out;
 }

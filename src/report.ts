@@ -260,6 +260,8 @@ export function reportView(copy: CopyReport, month: string, months: Months): Rep
   const inWinPast = chart.filter((c) => c.inWindow && !c.future);
   const lastYearRows = !unfinished && inWinPast.every((c) => c.lastYear && c.lastYear.amount !== null && !c.lastYear.partial) ? { amount: inWinPast.reduce((a, c) => a + c.lastYear!.amount!, 0), partial: false } : null;
   const lys = latest && w?.lys ? lineOf(w.lys) : null;
+  // 덜 끝난 기간은 같은 날수로 자르는 PC(report.v6, lys를 늘 보낸다)의 값만 비교한다. 그 앞 PC는 앞 기간 전체를 보내기도 한다
+  const pcPrev = !unfinished || w?.lys ? w?.prev : undefined;
   return {
     month, months, latest, first: periodEnd(ok[0]!, months) >= end,
     sales: salesOf(win), purchase: purchaseOf(win), bank: bankOf(win),
@@ -268,8 +270,8 @@ export function reportView(copy: CopyReport, month: string, months: Months): Rep
     ranks: w ? { ps: rankOf(w.ps, copy.pm, '이름 없음'), pp: rankOf(w.pp, copy.pm, '이름 없음'), is: rankOf(w.is, undefined, '품목 없음'), ip: rankOf(w.ip, undefined, '품목 없음') } : null,
     balances: copy.balances.map((b) => ({ label: `${b.bank} ${b.last4}`, amount: b.a, day: b.d ?? null })),
     balanceTotal: { amount: known.length ? known.reduce((s, b) => s + b.a!, 0) : null, partial: known.length < copy.balances.length },
-    prev: w?.prev
-      ? { sales: lineOf(w.prev.s), purchase: lineOf(w.prev.p), comparable: { sales: !w.prev.s.p, purchase: !w.prev.p.p }, sameDays: w.prev.sd ?? null }
+    prev: pcPrev
+      ? { sales: lineOf(pcPrev.s), purchase: lineOf(pcPrev.p), comparable: { sales: !pcPrev.s.p, purchase: !pcPrev.p.p }, sameDays: pcPrev.sd ?? null }
       : prevRows
         ? { sales: salesOf(prevRows).total, purchase: purchaseOf(prevRows).total, comparable: { sales: covers(coverage(prevRows).sales, coverage(win).sales), purchase: covers(coverage(prevRows).purchase, coverage(win).purchase) }, sameDays: null }
         : null,
@@ -428,6 +430,9 @@ export function ddayText(today: string, day: string): string {
   return n > 0 ? ` D-${n}` : n === 0 ? ' D-DAY' : '';
 }
 
+/** 들어온 돈에서 나간 돈을 뺀 줄(PC 통장 카드와 같은 말). 부호 대신 말로 나눈다 */
+export const netLabel = (net: number | null | undefined) => (typeof net === 'number' && net < 0 ? '줄어든 돈' : '늘어난 돈');
+
 export function reportDocOf(copy: CopyReport, v: ReportView, nowMs: number): ReportDoc {
   const L = (label: string, l: Line) => ({ label, amount: l.amount, partial: l.partial });
   const s = v.sales;
@@ -447,7 +452,7 @@ export function reportDocOf(copy: CopyReport, v: ReportView, nowMs: number): Rep
     bankTo: bankOn && copy.bankTo ? `${md(copy.bankTo)}까지` : null,
     hometaxTo: copy.hometaxTo ? `${md(copy.hometaxTo)}까지` : null,
     sales, salesTotal: L('합계', s.total), purchase, purchaseTotal: L('합계', p.total),
-    bank: v.bank ?? { in: 0, out: 0, net: 0 },
+    bank: { ...(v.bank ?? { in: 0, out: 0, net: 0 }), ownOut: 0 },
     months: v.chart.map((c) => ({ label: `${monthNo(c.month)}월`, on: c.inWindow, sales: c.sales.total.amount, purchase: c.purchase.total.amount, in: c.bank?.in ?? 0, out: c.bank?.out ?? 0 })),
     partnersSale: v.ranks ? partners(v.ranks.ps) : null,
     partnersPurchase: v.ranks ? partners(v.ranks.pp) : null,

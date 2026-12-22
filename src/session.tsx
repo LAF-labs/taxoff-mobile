@@ -5,17 +5,31 @@ import { RECONNECT_MS } from './config';
 import { inflight } from './inflight';
 import type { DeviceKeys } from './keyring';
 import SaxNative from '../modules/sax-native/src/SaxNativeModule';
-import { deviceApprovalKey } from './approvalKey';
+import { deviceApprovalKey, type ApprovalKey } from './approvalKey';
+import type { DocItem } from './docs/box';
+import { chatCopyOf } from './net/pcCopy';
+import type { ChatPort } from './offline/chat';
+import { offlineChat } from './offline/device';
 import { closeLive, onPresence, syncWithPc, type PcStatus } from './net/pc';
-import { statusWhileSyncing } from './net/pcWhy';
+import { statusWhenMissed, statusWhileSyncing } from './net/pcWhy';
 import { failed, netChanged, NET_SETTLE_MS, retryDelay, type NetShape } from './net/reconnect';
+import type { OutboxStore } from '@sax/remote';
 import { FileOutbox } from './storage/outbox';
 import { saveData, type AppData } from './storage/state';
+
+/** 둘러보기에만 있는 것: PC 대신 폰이 들고 있는 예시 문서. */
+export interface Tour {
+  docs: DocItem[];
+  openDoc: (it: DocItem) => Promise<void>;
+}
 
 export interface Session {
   keys: DeviceKeys;
   data: AppData;
-  outbox: FileOutbox;
+  outbox: OutboxStore;
+  chat: ChatPort | null;
+  px: ApprovalKey | null;
+  tour?: Tour;
   pending: { receipts: number; cash: number };
   pc: PcStatus;
   syncing: boolean;
@@ -41,6 +55,8 @@ export function SessionProvider({ keys, initial, children }: { keys: DeviceKeys;
   const [pc, setPc] = useState<PcStatus>(initial.pair ? 'connecting' : 'unpaired');
   const [syncing, setSyncing] = useState(false);
   const px = useMemo(() => deviceApprovalKey(SaxNative), []);
+  const pair = data.pair;
+  const chat = useMemo(() => (pair ? offlineChat(pair, keys, () => chatCopyOf(dataRef.current.pcCopy)) : null), [pair, keys]);
   const busy = useRef(false);
   const alive = useRef(true);
   const netGen = useRef(0);
@@ -95,7 +111,7 @@ export function SessionProvider({ keys, initial, children }: { keys: DeviceKeys;
     let ok = false;
     try {
       const r = await inflight(() =>
-        syncWithPc({ keys, data: () => dataRef.current, update, outbox, px, onLive: () => current() && setPc('online'), alive: current }),
+        syncWithPc({ keys, data: () => dataRef.current, update, outbox, px, onLive: () => current() && setPc('online'), onMiss: () => current() && setPc(statusWhenMissed), alive: current }),
       );
       if (current()) {
         setPc(r.status);
@@ -166,6 +182,6 @@ export function SessionProvider({ keys, initial, children }: { keys: DeviceKeys;
     };
   }, [sync, refreshPending, later]);
 
-  const value = useMemo<Session>(() => ({ keys, data, outbox, pending, pc, syncing, update, sync, refreshPending }), [keys, data, outbox, pending, pc, syncing, update, sync, refreshPending]);
+  const value = useMemo<Session>(() => ({ keys, data, outbox, chat, px, pending, pc, syncing, update, sync, refreshPending }), [keys, data, outbox, chat, px, pending, pc, syncing, update, sync, refreshPending]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

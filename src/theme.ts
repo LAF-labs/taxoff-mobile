@@ -1,5 +1,5 @@
-import { createContext, useEffect, useState } from 'react';
-import { AccessibilityInfo, useColorScheme } from 'react-native';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { AccessibilityInfo, useColorScheme, useWindowDimensions, type TextStyle } from 'react-native';
 
 const light = {
   canvas: '#FCFCFC',
@@ -18,6 +18,8 @@ const light = {
   accent: '#0064D4',
   accentSoft: '#EBF3FD',
   onAccent: '#FFFFFF',
+  /** 켠 스위치. iOS는 손잡이를 늘 흰색으로 그려, 어두운 모드의 ink(거의 흰색) 위에서는 보이지 않는다. */
+  switchOn: '#111112',
   attention: '#8A5A0B',
   attentionSoft: '#FBF3E4',
   late: '#C8281C',
@@ -58,6 +60,7 @@ const dark: typeof light = {
   accent: '#4B93FF',
   accentSoft: '#17263D',
   onAccent: '#0B1226',
+  switchOn: '#4B93FF',
   attention: '#E0AE55',
   attentionSoft: '#2E2410',
   late: '#FF6B5E',
@@ -117,11 +120,22 @@ export const type = {
 };
 export type TypeName = keyof typeof type;
 
+/** 한 줄 입력칸의 글. iOS는 입력칸 글의 줄 높이를 가운데로 맞추지 않아(RCTApplyBaselineOffset은 Text만), 줄 높이를 주면 글이 아래로 처진다. */
+export const oneLine = ({ lineHeight: _, ...t }: TextStyle): TextStyle => t;
+
 export const MAX_FONT_SCALE = 1.6;
 export const textScale = { web: 1 };
 export type TextSize = 'small' | 'medium' | 'large';
 export const TEXT_SIZE_FACTOR: Record<TextSize, number> = { small: 0.88, medium: 1, large: 1.15 };
 export const TextSizeContext = createContext<number>(1);
+export const TextCapContext = createContext<number | null>(null);
+export const LARGE_TEXT = 1.3;
+
+/** 지금 글이 기본의 몇 배로 그려지는지(아이폰 글자 크기 × 앱 글자 크기). */
+export function useDrawnScale(): number {
+  const { fontScale } = useWindowDimensions();
+  return Math.min(fontScale, MAX_FONT_SCALE) * useContext(TextSizeContext);
+}
 
 export const motion = { fast: 120, base: 160, slow: 220, pulse: 2400 } as const;
 

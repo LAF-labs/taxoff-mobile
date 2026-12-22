@@ -1,15 +1,19 @@
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { PORTAL_NAME, type CertPortal } from '@sax/chat-core';
+import type { CertPortal } from '@sax/chat-core';
 import { REJECT_LINE } from '../phoneCmd';
-import type { Job } from '../queue';
-import { ACTION_LABEL, AUTH_APPS, STEPS, STOP_COPY, stepLabel, actionsOf, chipOf, elapsed, groupApprovalNo, mmss, pcTurnOf, stepOf, type IssueResult, type RunAction, type RunView } from '../run';
+import type { PcStatus } from '../net/pc';
+import { outLine } from '../net/pcWhy';
+import { actionFor, stateAt, type Job, type JobAction } from '../queue';
+import { useSession } from '../session';
+import { ACTION_LABEL, AUTH_APPS, STEPS, STOP_COPY, stepLabel, actionsOf, atPortal, chipOf, elapsed, groupApprovalNo, mmss, pcTurnOf, stepOf, type IssueResult, type RunAction, type RunView } from '../run';
 import { space, usePalette } from '../theme';
 import { Actions, Card, Kv, KvRow, type CardKind } from '../ui/card';
 import { Button, Check, Chevron, StatusDot, T, success, won } from '../ui/kit';
 import { shown } from '../ui/text';
 import { CardApprove } from './CardApprove';
+import { statusLine } from './QueueScreen';
 
 
 const pcTurn = (r: RunView) => r.kind === 'myTurn' && (r.auth.method === 'pc' || (r.auth.method === 'simple' && !!r.auth.pc));
@@ -36,7 +40,7 @@ export function useNow(fixed?: number, on = true): number {
 }
 
 /** 대화와 진행 화면의 발급 카드. 겉모양은 공용 Card(src/ui/card.tsx)이고, 상태는 제목 앞 아이콘으로만 나눈다. */
-export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onApprove, onDocs }: {
+export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onApprove, onDocs, onQueue }: {
   job: Job;
   now?: number;
   compact?: boolean;
@@ -44,11 +48,13 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
   onAction?: (a: RunAction) => void;
   onApprove?: () => void;
   onDocs?: () => void;
+  onQueue?: (a: JobAction) => void;
 }) {
+  const { pc } = useSession();
   const r = job.run;
-  const ticking = !!r && (r.kind === 'running' || r.kind === 'myTurn' || r.kind === 'inDoubt');
+  const ticking = !!r && !job.silent && (r.kind === 'running' || r.kind === 'myTurn' || r.kind === 'inDoubt');
   const now = useNow(fixedNow, ticking);
-  if (!r) return null;
+  if (!r || job.out || job.silent) return <OutCard job={job} pc={pc} compact={compact} onQueue={onQueue} />;
   const chip = chipOf(r);
   const approving = !!onApprove && !!job.gate && job.state === 'approval';
   const kind: CardKind = r.kind === 'done' ? 'done' : r.kind === 'refused' || r.kind === 'stopped' ? 'failed' : chip.tone === 'attention' ? 'check' : 'doc';
@@ -67,11 +73,7 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
         <CardApprove job={job} gate={job.gate!} onDetail={onApprove!} now={fixedNow} />
       ) : (
         <>
-          {shown(job.amount) !== null && (
-            <Kv>
-              <KvRow label="합계" value={won(job.amount)} total />
-            </Kv>
-          )}
+          <JobRows job={job} full={compact} />
           <View style={st.chipLine}>
             <StatusDot tone={chip.tone} label={chip.label} busy={chip.busy} v="sub" />
             {ticking &&
@@ -92,11 +94,42 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
       {r.kind === 'done' && job.cert ? (
         onDocs && (
           <Actions>
-            <Button label="PDF 보기" onPress={onDocs} testID="cert-pdf" />
+            <Button label="문서함 보기" onPress={onDocs} testID="cert-pdf" />
           </Actions>
         )
       ) : (
-        compact && (!job.pcOnly || pcTurn(r) || r.kind === 'done' || (r.kind === 'stopped' && (STOP_COPY[r.reason].action === 'docs' || r.reason === 'notIssued'))) && <CardActions r={r} now={now} onAction={(a) => (a === 'docs' ? onDocs?.() : onAction?.(a))} onOpen={onOpen} />
+        compact && (!job.pcOnly || pcTurn(r) || (r.kind === 'verify' && r.again) || r.kind === 'done' || (r.kind === 'stopped' && (STOP_COPY[r.reason].action === 'docs' || r.reason === 'notIssued'))) && <CardActions r={r} now={now} onAction={(a) => (a === 'docs' ? onDocs?.() : onAction?.(a))} onOpen={onOpen} />
+      )}
+    </Card>
+  );
+}
+
+function JobRows({ job, full }: { job: Job; full?: boolean }) {
+  const rows = full ? [...(job.issue ? [{ label: '공급가액', value: won(job.issue.supply) }, { label: '부가세', value: won(job.issue.tax) }, { label: '품목', value: job.issue.item }] : []), ...(job.cert ?? [])] : [];
+  const total = shown(job.amount) !== null;
+  if (!rows.length && !total) return null;
+  return (
+    <Kv>
+      {rows.map((x) => (
+        <KvRow key={x.label} label={x.label} value={x.value} />
+      ))}
+      {total && <KvRow label="합계" value={won(job.amount)} total />}
+    </Kv>
+  );
+}
+
+function OutCard({ job, pc, compact, onQueue }: { job: Job; pc: PcStatus; compact?: boolean; onQueue?: (a: JobAction) => void }) {
+  const state = stateAt(job, Date.now());
+  const line = job.silent ? { text: job.silent, busy: false } : job.out && state !== 'expired' ? outLine(pc, job.out) : { text: statusLine(job, state, pc), busy: false };
+  const again = actionFor(job, state);
+  return (
+    <Card kind="doc" title={job.title} testID={`run-${job.id}`}>
+      <JobRows job={job} full={compact} />
+      <StatusDot tone="quiet" label={line.text} busy={line.busy} v="sub" />
+      {onQueue && again && (again.key === 'redate' || again.key === 'retry') && (
+        <Actions>
+          <Button label={again.label} onPress={() => onQueue(again.key)} testID={`run-${job.id}-${again.key}`} />
+        </Actions>
       )}
     </Card>
   );
@@ -185,7 +218,7 @@ function StateLines({ r, portal }: { r: RunView; portal?: CertPortal }) {
     case 'myTurn':
       return (
         <T v="sub" c="attention" testID="run-my-turn">
-          {r.auth.method === 'simple' ? `${r.auth.app} 앱에서 승인해 주세요` : r.auth.method === 'pc' ? pcTurnOf(r.auth.code).line : '인증서 비밀번호가 필요해요'}
+          {r.auth.method === 'simple' ? `${r.auth.app} 앱에서 승인해 주세요` : r.auth.method === 'pc' ? pcTurnOf(r.auth.code, portal).line : '인증서 비밀번호가 필요해요'}
         </T>
       );
     case 'stopped':
@@ -216,7 +249,7 @@ function StateLines({ r, portal }: { r: RunView; portal?: CertPortal }) {
       return (
         <View style={{ gap: space.s1 }} testID="run-verify">
           <T v="sub" c="attention">
-            {PORTAL_NAME[portal ?? 'hometax']} 발급목록에서 직접 확인해 주세요
+            {r.again ? '발급됐는지 확인하지 못했어요.' : atPortal('홈택스 발급목록에서 직접 확인해 주세요', portal)}
           </T>
         </View>
       );

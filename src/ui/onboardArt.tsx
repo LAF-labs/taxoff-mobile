@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, Image, StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
+import mark from '../../assets/splash-icon.png';
 import { radius, space, usePalette, useReducedMotion, type Palette } from '../theme';
 import { T } from './kit';
-import { OnbChip, OnbIcon, OnbRow, OnbSurface, OnbTile, rise, stamp, useCycle, useOnce, useSwing } from './onboard';
+import { OnbChip, OnbIcon, OnbRow, OnbSurface, rise, stamp, useCycle, useOnce, useSwing } from './onboard';
 
 type V = Animated.Value;
 const clamp = 'clamp' as const;
@@ -100,9 +101,8 @@ export function MoneyArt({ active }: { active: boolean }) {
   const reduce = useReducedMotion();
   const grow = useOnce(active, reduce, 1500, 300);
   const r1 = useOnce(active, reduce, 600, 1050);
-  const r2 = useOnce(active, reduce, 600, 1250);
   return (
-    <View style={st.stackTight} accessible accessibilityLabel="11월 매출 1,240만원, 받을 돈 420만원. 영수증도 찍어서 남겨요">
+    <View style={st.stackTight} accessible accessibilityLabel="11월 매출 1,240만원, 받을 돈 420만원">
       <OnbSurface style={[st.card, st.gap12]}>
         <View>
           <T v="label" c="ink2" style={st.regular}>
@@ -131,7 +131,6 @@ export function MoneyArt({ active }: { active: boolean }) {
         </View>
       </OnbSurface>
       <OnbRow style={rise(r1)} icon="card" tone="accent" title="받을 돈" sub="3곳에서 안 들어왔어요" side={<T v="figure" style={st.bold}>420만원</T>} />
-      <OnbRow style={rise(r2)} icon="camera" title="영수증 찍어 남기기" />
     </View>
   );
 }
@@ -155,7 +154,7 @@ export function DocsArt({ active }: { active: boolean }) {
   return (
     <View style={st.fill} accessible accessibilityLabel="사업자등록증명이 문서함에 들어왔다는 알림">
       <Animated.View style={[st.note, { backgroundColor: p.overlay, shadowColor: p.camera }, note]}>
-        <OnbTile kind="mark" tone="ink" size={32} />
+        <Image source={mark} style={st.noteMark} accessible={false} />
         <View style={st.grow}>
           <T v="label" style={st.semi}>
             사업자등록증명이 왔어요
@@ -216,7 +215,7 @@ export function SafeArt({ active }: { active: boolean }) {
       <View style={st.stackTight}>
         <OnbRow style={rise(r[0]!)} icon="pc" tone="accent" title="홈택스 비밀번호와 인증서" sub="내 PC에만 있어요" />
         <OnbRow style={rise(r[1]!)} icon="lock" title="폰과 PC 사이는 잠가서" sub="중간 서버도 열어 볼 수 없어요" />
-        <OnbRow style={rise(r[2]!)} icon="faceid" title="발급 승인은 매번 Face ID로" sub="승인 전에 내용을 다시 보여 줘요" />
+        <OnbRow style={rise(r[2]!)} icon="faceid" title="승인은 매번 얼굴이나 지문으로" sub="승인 전에 내용을 다시 보여 줘요" />
       </View>
     </View>
   );
@@ -328,6 +327,7 @@ const st = StyleSheet.create({
   month: { flex: 1, alignItems: 'center', gap: 6 },
   pair: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 86 },
   bar: { width: 10, borderTopLeftRadius: radius.xs, borderTopRightRadius: radius.xs, transformOrigin: 'bottom' },
+  noteMark: { width: 32, height: 32 },
   note: { position: 'absolute', zIndex: 3, top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: space.s3 - 2, paddingVertical: space.s3, paddingHorizontal: space.s3 + 2, borderRadius: radius.xl, shadowOpacity: 0.1, shadowRadius: 15, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
   list: { marginTop: 64, padding: space.s3 - 2, gap: 2, borderRadius: radius.xl },
   listTitle: { fontWeight: '700', paddingHorizontal: space.s2, paddingTop: space.s1 + 2, paddingBottom: space.s2 },

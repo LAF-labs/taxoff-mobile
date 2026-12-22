@@ -1,10 +1,11 @@
-import { CHAT_MAP_IDLE_MS, Redactor, TOKEN_RE, detokenize, type RedactedText } from '@sax/redaction';
+import { CHAT_SCOPE_IDLE_MS, Redactor, chatDayOf, TOKEN_RE, detokenize, type RedactedText } from '@sax/redaction';
 import { capture, rebind, type ChatMessage, type MaskedText } from './chat-log.ts';
 import { cleanItem, fillWithJosa, finalOf, fixJosa, koDate, kstDate, validAmount, won } from './fill.ts';
 import { monthOf, newestFirst, salesOf, sumOf, supplyOfRow, tally } from './ledger.ts';
 import { PhoneChatError, type PhoneChatErrorCode, type PhoneModel, type PhoneRespondResult, type PhoneToolCall, type ReplayItem } from './phone-gateway.ts';
 import { ReplyShapeError, braceTokens, chatSecretShaped, checkAgentReply, contactShaped, unsafeText, type CheckedReply, type ReplyFilter } from './reply-check.ts';
-import { chatInput, gluedName, issueIntent, parseKrw, registerChatRecords, type ChatRecord, type IssueIntent } from './rules.ts';
+import { choiceLabel, choicesNote } from './names.ts';
+import { chatInput, hearAnswer, issueIntent, ownAmountWord, parseKrw, PICKED, pickCounterparty, refused, registerChatRecords, unreadAmount, type ChatRecord, type CounterpartyAsk, type IssueIntent } from './rules.ts';
 import {
   AGENT_ASKS,
   AGENT_SHOW_MAX,
@@ -29,8 +30,8 @@ import { type PhoneScreen } from './features.ts';
 import { estimateTokens } from './tokens.ts';
 import { draftDate } from './draft-extra.ts';
 import { amendCurrent } from './amend.ts';
-import { certDocOf, certInputsFor, type CertCode } from './cert-docs.ts';
-import { amendCardNew, amendSaidDelta, type AmendCard, type AmendSaid, type AmendSource } from './amend-card.ts';
+import { certDocOf, certInputsFor, personalLoginText, type CertCode } from './cert-docs.ts';
+import { amendCardNew, amendCardSay, amendKey, amendSaidDelta, type AmendCard, type AmendSaid, type AmendSource } from './amend-card.ts';
 import { splitVat } from './fill.ts';
 import { ACK_REPLY_HINT, REACTIONS, TurnRecorder, capStreak, isReaction, reactedLine, replayRounds, routeAck, type ReactionId, type RouteAck, type TurnEvent } from './turn.ts';
 
@@ -56,6 +57,8 @@ const NAME_MAX = 40;
 
 export const PHONE_FALLBACK_TEXT = '제가 잘 못 알아들었어요. 조금만 다르게 말씀해 주실래요?';
 export const PHONE_NUMBER_TEXT = '찾아서 아래에 정리해 뒀어요.';
+export const PHONE_CARD_TEXT = '카드를 만들었어요. 맞으면 발급하기를 눌러 주세요.';
+export const PHONE_SCREEN_TEXT = '아래 단추로 바로 열 수 있어요.';
 export const PHONE_BLOCKED_TEXT = '그건 제가 정확히 알려 드리기 어려워요.';
 export const PHONE_UNCHECKED_TEXT = '제가 장부에서 확인하지 못했어요.';
 /**
@@ -82,7 +85,7 @@ export const PHONE_ERROR_TEXT: Record<PhoneChatErrorCode, { text: string; retry:
   'chat.budget_exceeded': { text: '대화가 길어졌어요. 잠시 뒤에 다시 말해 주세요.', retry: true },
   'chat.quota_exceeded': { text: '이번 달 대화를 다 썼어요.', retry: false },
   'chat.weekly_limit': { text: '이번 주 대화를 다 썼어요. 월요일에 다시 채워져요. 세금계산서 발급과 승인은 그대로 할 수 있어요.', retry: false },
-  'chat.subscription_required': { text: '무료 체험이 끝났어요. 구독하면 대화를 다시 쓸 수 있어요.', retry: false },
+  'chat.subscription_required': { text: '무료 체험이 끝나서 대화를 쓸 수 없어요.', retry: false },
   'chat.rate_limited': { text: '요청이 잠깐 몰렸어요. 조금 뒤에 다시 보내 주세요.', retry: true },
   'chat.device_suspended': { text: '이 폰의 연결이 정지되어 있어요. 설정의 연결된 기기에서 확인해 주세요.', retry: false },
   'chat.input_too_large': { text: '문장이 길어요. 두세 번에 나눠서 말해 주세요.', retry: false },
@@ -162,6 +165,8 @@ export interface PhoneChatPorts {
   store: { load(): Promise<string | null>; save(data: string): Promise<void> };
   archive: { load(page: number): Promise<string | null>; save(page: number, data: string): Promise<void> };
   copy(): PhoneCopy | null;
+  /** 아직 맡기지 않은 수정세금계산서 카드들. 같은 계산서를 다시 고치자고 하면 새 카드 대신 이 카드에 값을 더한다 */
+  openAmends(): Promise<PhoneAmend[]>;
   now(): number;
   newId(): string;
   randomHex(): string;
@@ -170,6 +175,10 @@ export interface PhoneChatPorts {
   onEvent?(e: TurnEvent): void;
 }
 
+export interface PhoneAmend {
+  id: string;
+  card: AmendCard;
+}
 export interface PhoneTableRow {
   date: string;
   counterparty: string;
@@ -215,7 +224,7 @@ interface Result {
   partial?: true;
 }
 
-interface Session {
+interface Session extends CounterpartyAsk {
   id: string;
   red: Redactor;
   scope: string;
@@ -244,18 +253,22 @@ type DomainCall =
 
 interface Turn {
   user: RedactedText;
+  /** 남은 앞 대화의 사장님 말과 이번 말(가린 글, 한 줄씩) */
+  said: string[];
   message: RedactedText;
   replay: ReplayItem[];
   done: Map<string, ToolOutput>;
   made: string[];
   created: string[];
-  amends: Array<{ id: string; card: AmendCard }>;
+  amends: Array<{ originals: AmendSource[]; said: AmendSaid }>;
   certs: PhoneCertDraft[];
+  personal: string[];
   /** 사장님이 쓴 말 그대로(가리기 전). 깎아 줌, 반품 같은 말을 읽는 데만 쓴다. */
   text: string;
   frameRefs: Set<string>;
   facts: boolean;
   unknownName?: string;
+  choices?: { choices: string[]; text: string };
   intent: IssueIntent;
   screens: PhoneScreen[];
   retry?: boolean;
@@ -265,6 +278,8 @@ interface Turn {
 }
 
 const KINDS: ReadonlySet<PhoneReplyKind> = new Set(PHONE_REPLY_KINDS);
+
+const LOOKS_UP: ReadonlySet<ChatPhoneToolName> = new Set(['invoice_history', 'receivables']);
 
 const INTENT_MISSED: ReadonlySet<PhoneReplyKind> = new Set(['smalltalk', 'answer', 'cannot']);
 
@@ -416,13 +431,14 @@ export class PhoneChat {
 
   private open(now: number): Session {
     let s = this.session;
-    if (s && now - s.lastAt > CHAT_MAP_IDLE_MS) {
+    if (s && chatDayOf(s.lastAt) !== chatDayOf(now)) {
       s.red.map.clear();
       s = null;
     }
+    if (s && now - s.lastAt > CHAT_SCOPE_IDLE_MS) this.renew(s);
     if (!s) {
       const id = `chat_${this.ports.randomHex()}`;
-      s = { id, red: new Redactor({ chatSessionId: id }), scope: id, token: null, lastAt: now, facts: new Map() };
+      s = { id, red: new Redactor({ chatSessionId: id }), scope: id, token: null, lastAt: now, facts: new Map(), asked: null, choices: [], denied: new Set() };
       this.session = s;
     }
     s.lastAt = now;
@@ -507,10 +523,13 @@ export class PhoneChat {
     const copy = this.ports.copy();
     const s = this.open(now);
     let user: RedactedText;
+    let said: string[];
     try {
-      const said = chatInput(text);
-      registerChatRecords(s.red, said, copyRecords(copy));
-      user = s.red.apply(said, { frame: 'none' }).redacted;
+      const recs = copyRecords(copy);
+      const input = chatInput(text);
+      registerChatRecords(s.red, input, recs);
+      user = hearAnswer(s.red, s, input, (id) => copy?.counterparties.find((c) => c.id === id), recs);
+      said = [...this.window(st).filter((m) => m.from === 'user').map((m) => this.line(s, recs, m)), user];
     } catch {
       return this.unavailable('chat.unavailable');
     }
@@ -537,7 +556,7 @@ export class PhoneChat {
       }
     } else rec.emit({ type: 'route', act: null, domain: null, mode: 'answer', band: 'lt80', unsure: true, failed: true });
     rec.emit({ type: 'path', path: 'tools', tools: [] });
-    const turn: Turn = { user, message: user, replay: [], done: new Map(), made: [], created: [], amends: [], certs: [], text, frameRefs: new Set(cards.map((c) => c.ref)), facts: false, intent: issueIntent(user), screens: [], reaction, ackReply: !!ack?.capped, replied };
+    const turn: Turn = { user, said, message: user, replay: [], done: new Map(), made: [], created: [], amends: [], certs: [], personal: [], text, frameRefs: new Set(cards.map((c) => c.ref)), facts: false, intent: issueIntent(user), screens: [], reaction, ackReply: !!ack?.capped, replied };
     const facts = this.facts(st, s, copy, now, user);
     turn.facts = facts.length > 0;
     const drafts = st.drafts.map((d) => ({ ...d }));
@@ -569,11 +588,12 @@ export class PhoneChat {
 
   private facts(st: State, s: Session, copy: PhoneCopy | null, now: number, user: RedactedText): Array<{ cpId: string; lines: Array<{ tool: 'invoice_history' | 'receivables'; output: ToolOutput }> }> {
     if (!copy) return [];
+    const recs = copyRecords(copy);
     const ids = (masked: string): string[] => {
       const found: string[] = [];
-      for (const [tok] of masked.matchAll(TOKEN_RE)) {
-        const rec = tok.startsWith('[NAME_') ? s.red.map.recordOf(tok) : undefined;
-        if (rec?.startsWith('cp:') && !gluedName(masked, tok, /\s/.test(s.red.map.valueOf(tok) ?? '')) && !found.includes(rec.slice(3))) found.push(rec.slice(3));
+      for (const [tok] of masked.matchAll(/\[NAME_\d+\]/g)) {
+        const p = pickCounterparty(s.red, { user: masked, message: masked }, tok, recs);
+        if (p && 'id' in p && !found.includes(p.id)) found.push(p.id);
       }
       return found;
     };
@@ -678,18 +698,21 @@ export class PhoneChat {
         throw new PhoneChatError(r.code);
       }
       turn.replay.push(...r.replay);
-      if (!r.toolCalls.length) return this.checkReply(st, s, turn, r.output);
+      if (!r.toolCalls.length) {
+        const reply = this.checkReply(st, s, turn, r.output);
+        return turn.choices && reply.ask !== 'counterparty' ? this.askWhich(turn, turn.choices.text) : reply;
+      }
       const turns = replayRounds(turn.replay, (x) => ('item' in x ? (x.item.type === 'reasoning' ? 'reasoning' : 'call') : 'output'));
       if (turns >= CHAT_PHONE_MAX_TURNS || turn.replay.length + r.toolCalls.length > REPLAY_MAX) {
-        const show = [...new Set(turn.made)].slice(-AGENT_SHOW_MAX);
-        if (show.length) return { kind: 'did', text: PHONE_NUMBER_TEXT, show, ask: null, filtered: 'number' };
+        const settled = this.settle(turn);
+        if (settled) return settled;
         throw new PhoneChatError('chat.turn_limit');
       }
       for (const c of r.toolCalls) {
         const key = `${c.name}:${JSON.stringify(c.arguments)}`;
         let o = turn.done.get(key);
         if (!o) {
-          const p = this.parseCall(st, s, turn, c);
+          const p = this.parseCall(st, s, copy, turn, c);
           o = 'status' in p ? p : this.exec(st, copy, now, p, turn);
           turn.done.set(key, o);
         }
@@ -700,20 +723,49 @@ export class PhoneChat {
           throw new PhoneChatError('chat.unavailable');
         }
       }
+      if (turn.choices && r.toolCalls.every((c) => turn.done.get(`${c.name}:${JSON.stringify(c.arguments)}`)?.status === 'unknown_counterparty')) {
+        return this.askWhich(turn, turn.choices.text);
+      }
+      if (r.toolCalls.every((c) => turn.done.get(`${c.name}:${JSON.stringify(c.arguments)}`)?.status === 'personal_login')) return { kind: 'did', text: [...new Set(turn.personal)].join(' '), show: [], ask: null, filtered: null };
     }
   }
 
-  private parseCall(st: State, s: Session, turn: Turn, c: PhoneToolCall): DomainCall | ToolOutput {
+  /** 모델이 답 없이 도구만 부르다 상한에 닿은 턴의 답. 이미 만든 카드와 찾은 표를 버리지 않고, 빈 칸이 남았으면 그것을 묻는다 */
+  private settle(turn: Turn): CheckedReply<PhoneReplyKind, AgentAsk> | null {
+    if (turn.choices) return this.askWhich(turn, turn.choices.text);
+    const last = [...turn.done.values()].at(-1);
+    const ask = last?.status === 'unknown_counterparty' ? 'counterparty' : (last?.needs?.[0] ?? null);
+    const show = [...new Set(turn.made)].slice(-AGENT_SHOW_MAX);
+    if (ask) return { kind: 'ask', text: PHONE_ASK_TEXT[ask], show, ask, filtered: null };
+    const text =
+      turn.created.length || turn.certs.length || turn.amends.length ? PHONE_CARD_TEXT
+      : show.length ? PHONE_NUMBER_TEXT
+      : turn.screens.length ? PHONE_SCREEN_TEXT
+      : [...new Set(turn.personal)].join(' ');
+    return text ? { kind: 'did', text, show, ask: null, filtered: 'number' } : null;
+  }
+
+  private askWhich(turn: Turn, text: string): CheckedReply<PhoneReplyKind, AgentAsk> {
+    turn.unknownName = undefined;
+    return { kind: 'ask', text, show: [...new Set(turn.made)].slice(-AGENT_SHOW_MAX), ask: 'counterparty', filtered: null };
+  }
+
+  private parseCall(st: State, s: Session, copy: PhoneCopy | null, turn: Turn, c: PhoneToolCall): DomainCall | ToolOutput {
     const a = braceTokens(c.arguments);
     const bad = () => new PhoneChatError('chat.bad_response');
+    const recs = copyRecords(copy);
     const cp = (v: unknown): string | null => {
-      if (typeof v !== 'string') return null;
-      const t = v.trim();
-      if (/^\[NAME_\d+\]$/.test(t) && !turn.message.includes(t)) return null;
-      if (gluedName(turn.user, t, /\s/.test(s.red.map.valueOf(t) ?? ''))) return null;
-      const r = detokenize({ counterparty: t }, s.red.map, { recordFields: ['counterparty'] });
-      const id = r.ok ? (r.value as { counterparty: { recordId: string } }).counterparty.recordId : '';
-      return id.startsWith('cp:') ? id.slice(3) : null;
+      const p = pickCounterparty(s.red, { user: turn.user, message: turn.message, said: turn.said.join('\n'), drafting: c.name === 'invoice_draft' || c.name === 'invoice_amend' }, v, recs);
+      if (!p) return null;
+      const only = 'id' in p ? p.id : p.choices.length === 1 ? p.choices[0]! : null;
+      if (only && s.denied.has(only)) return null;
+      if ('id' in p) {
+        if (turn.choices?.choices.includes(p.id)) turn.choices = undefined;
+        return p.id;
+      }
+      if (only && LOOKS_UP.has(c.name) && s.asked === 'counterparty' && s.choices.join() === only && !refused(turn.user)) return only;
+      turn.choices ??= p;
+      return null;
     };
     const unknown = (v: unknown): ToolOutput => {
       turn.unknownName ??= this.typedName(s, turn, v) ?? undefined;
@@ -744,6 +796,7 @@ export class PhoneChat {
     const itemAsk = (ref: string | null): ToolOutput => out('needs_input', ref, ['item']);
     const badItem = (v: unknown): boolean => v !== null && v !== undefined && contactShaped(item(v) ?? '');
     const vat = (v: unknown): Vat | null => (v === 'separate' || v === 'included' ? v : null);
+    const unread = unreadAmount(s.red, turn.user.split(PICKED)[0]!, s.asked === null || s.asked === 'amount') || ownAmountWord(a.amount, turn.said);
     const pcOnly = () => ['date_month_offset', 'date_day', 'quantity', 'unit_price'].some((k) => a[k] !== null && a[k] !== undefined);
     const parse: { [K in ChatPhoneToolName]: () => DomainCall | ToolOutput } = {
       sales_summary: () => ({ tool: 'sales_summary', monthOffset: a.month_offset as number }),
@@ -759,12 +812,13 @@ export class PhoneChat {
         if (pcOnly()) return out('not_on_phone');
         const id = cp(a.counterparty);
         if (id && badItem(a.item)) return itemAsk(null);
-        return id ? { tool: 'invoice_draft', counterpartyId: id, amount: amount(a.amount), vat: vat(a.vat), item: item(a.item) } : unknown(a.counterparty);
+        return id ? { tool: 'invoice_draft', counterpartyId: id, amount: unread ? null : amount(a.amount), vat: vat(a.vat), item: item(a.item) } : unknown(a.counterparty);
       },
       draft_edit: () => {
         if (pcOnly()) return out('not_on_phone');
         const d = draft(a.draft);
         if (d && badItem(a.item)) return itemAsk(d);
+        if (d && a.amount !== null && unread) return out('needs_input', d, ['amount']);
         return d ? { tool: 'draft_edit', draft: d, amount: amount(a.amount), vat: vat(a.vat), item: item(a.item) } : out('no_such_draft');
       },
       draft_discard: () => {
@@ -779,6 +833,7 @@ export class PhoneChat {
         const id = a.counterparty === null || a.counterparty === undefined ? null : cp(a.counterparty);
         if (a.counterparty !== null && a.counterparty !== undefined && !id) return unknown(a.counterparty);
         if (badItem(a.item)) return itemAsk(null);
+        if (unread) return out('needs_input', null, ['amount']);
         const mo = a.date_month_offset;
         const day = a.date_day;
         const date = (mo === null || mo === undefined) && (day === null || day === undefined) ? null : { monthOffset: typeof mo === 'number' ? mo : null, day: day === null || day === undefined ? null : String(day).trim() };
@@ -854,7 +909,12 @@ export class PhoneChat {
       case 'cert_draft': {
         const def = certDocOf(call.doc);
         if (!def) return out('no_script');
-        turn.certs.push({ id: this.ports.newId(), code: def.code, inputs: certInputsFor(def, call.purpose ?? '', kstDate(now), `${call.doc} ${turn.text}`) });
+        if (def.personalLogin) {
+          turn.personal.push(personalLoginText(def));
+          return out('personal_login');
+        }
+        const inputs = certInputsFor(def, call.purpose ?? '', kstDate(now), `${call.doc} ${turn.text}`);
+        if (!turn.certs.some((c) => c.code === def.code && JSON.stringify(c.inputs) === JSON.stringify(inputs))) turn.certs.push({ id: this.ports.newId(), code: def.code, inputs });
         return out('card_shown');
       }
       case 'draft_edit':
@@ -919,7 +979,7 @@ export class PhoneChat {
     }
     const item = call.item === null ? null : cleanItem(call.item);
     if (item) said.item = item;
-    turn.amends.push({ id: this.ports.newId(), card: amendCardNew(open, said, today) });
+    turn.amends.push({ originals: open, said });
     return out('amend_card_shown');
   }
 
@@ -1009,6 +1069,11 @@ export class PhoneChat {
             return typeof v === 'string' && v ? s.red.map.token('NAME', v) : '(값)';
           });
     }
+    const name = reply.filtered ? undefined : turn.unknownName?.trim();
+    const unknown = name && !copy?.counterparties.some((c) => c.name === name) ? { name, text: `${name}${finalOf(name) ? fixJosa(name, '은 폰에 받아 둔 거래처 목록에 없어요.') : '은(는) 폰에 받아 둔 거래처 목록에 없어요.'}` } : undefined;
+    const shownChoices = s.asked === 'counterparty' && s.choices.length && !unknown ? s.choices : undefined;
+    const choices = reply.ask === 'counterparty' ? (turn.choices?.choices ?? shownChoices) : undefined;
+    if (choices) ctxText += choicesNote(s.red, (copy?.counterparties ?? []).filter((c) => choices.includes(c.id)));
     const slotRefs = reply.filtered ? [] : [...reply.text.matchAll(slotAnywhere())].map((m) => m[1]!);
     const show: PhoneShow[] = [];
     const shownCards = new Set<string>();
@@ -1024,20 +1089,20 @@ export class PhoneChat {
       else card(ref);
     }
     for (const ref of turn.created) card(ref);
-    for (const a of turn.amends) show.push({ type: 'amend', id: a.id, card: a.card });
+    for (const a of await this.amendCards(turn, today)) show.push({ type: 'amend', ...a });
     for (const cert of turn.certs) show.push({ type: 'cert', cert });
     for (const screen of turn.screens) show.push({ type: 'screen', screen });
-    const name = reply.filtered ? undefined : turn.unknownName?.trim();
-    const unknown = name && !copy?.counterparties.some((c) => c.name === name) ? { name, text: `${name}${finalOf(name) ? fixJosa(name, '은 폰에 받아 둔 거래처 목록에 없어요.') : '은(는) 폰에 받아 둔 거래처 목록에 없어요.'}` } : undefined;
     const userMsg = this.push(st, { from: 'user', text: said, ctx: capture(s.red, turn.user) ?? undefined, ...(turn.reaction ? { reaction: turn.reaction } : {}), ...(turn.replied ? { replyTo: turn.replied.id } : {}) });
     const app = this.push(st, { from: 'app', text, kind: reply.kind, ctx: capture(s.red, ctxText) ?? { t: PHONE_NUMBER_TEXT, e: {} } });
+    s.asked = reply.ask;
+    s.choices = [...(choices ?? [])];
     await this.save(st);
     return {
       kind: 'reply',
       id: app.id,
       text,
       show,
-      ask: reply.ask && !(reply.ask === 'vat' && turn.created.length > 0) ? { kind: reply.ask, chips: this.chips(st, copy, reply.ask) } : null,
+      ask: reply.ask && !(reply.ask === 'vat' && turn.created.length > 0) ? { kind: reply.ask, chips: this.chips(st, copy, reply.ask, choices) } : null,
       reply: reply.kind,
       filtered: reply.filtered,
       ...(unknown ? { unknown } : {}),
@@ -1045,7 +1110,20 @@ export class PhoneChat {
     };
   }
 
-  private chips(st: State, copy: PhoneCopy | null, ask: AgentAsk): Array<{ label: string; text: string }> {
+  private async amendCards(turn: Turn, today: string): Promise<PhoneAmend[]> {
+    if (!turn.amends.length) return [];
+    const open = new Map((await this.ports.openAmends()).map((x) => [amendKey(x.card), x]));
+    const made = new Map<string, PhoneAmend>();
+    for (const { originals, said } of turn.amends) {
+      const card = amendCardNew(originals, said, today);
+      const up = made.get(amendKey(card)) ?? open.get(amendKey(card));
+      made.set(amendKey(card), up ? { id: up.id, card: amendCardSay(up.card, said, today) } : { id: this.ports.newId(), card });
+    }
+    return [...made.values()];
+  }
+
+  private chips(st: State, copy: PhoneCopy | null, ask: AgentAsk, choices?: readonly string[]): Array<{ label: string; text: string }> {
+    if (ask === 'counterparty' && choices) return (copy?.counterparties ?? []).filter((c) => choices.includes(c.id)).map(choiceLabel).map((label) => ({ label, text: label }));
     if (ask === 'counterparty') return (copy?.counterparties ?? []).slice(0, CHIP_CP_MAX).map((c) => ({ label: c.name, text: c.name }));
     if (ask === 'vat') return [{ label: '별도', text: '부가세 별도로' }, { label: '포함', text: '부가세 포함으로' }];
     if (ask === 'which_card') {

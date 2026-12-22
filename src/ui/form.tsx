@@ -1,18 +1,21 @@
 import { forwardRef, useRef, useState, type ComponentRef } from 'react';
-import { Image, Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions, type TextInputProps } from 'react-native';
-import { MAX_FONT_SCALE, radius, space, type, usePalette } from '../theme';
+import { Image, Platform, Pressable, StyleSheet, Switch, TextInput, View, type KeyboardTypeOptions, type TextInputProps } from 'react-native';
+import { MAX_FONT_SCALE, oneLine, radius, space, type, usePalette } from '../theme';
 import { Glyph } from './glyph';
 import { Check, T } from './kit';
 
-/**
- * 거래처 화면에서 더한 입력 부품(2026-11-24 대표 승인 캔버스). 누른 칸은 어디서나 같다:
- * 파란 테두리 없이 흰 면, 옅은 회색 선, 뒤 그림자, 커서(docs/design.md v3.0).
- */
 const noOutline = { outlineStyle: 'none' } as object;
 
-export function useFocusFace() {
+/**
+ * 입력 칸의 면(2026-11-24 대표 승인 캔버스). 누른 칸은 어디서나 같다: 파란 테두리 없이 흰 면, 옅은 회색 선, 뒤 그림자, 커서(docs/design.md v3.0).
+ * 그림자 색은 늘 둔다. React Native는 shadowColor가 생기거나 없어지면 안의 TextInput을 다른 네이티브 부모로 옮기고, iOS에서 포커스가 풀린다.
+ */
+export function useFieldFace(focus: boolean, rest: 'tint' | 'canvas' = 'tint') {
   const p = usePalette();
-  return { backgroundColor: p.overlay, borderColor: p.ink4, shadowColor: p.ink, shadowOpacity: 0.12, shadowRadius: 7, shadowOffset: { width: 0, height: 4 }, elevation: 3 };
+  const shadow = { shadowColor: p.ink, shadowRadius: 7, shadowOffset: { width: 0, height: 4 } };
+  return focus
+    ? { ...shadow, backgroundColor: p.overlay, borderColor: p.ink4, shadowOpacity: 0.12, elevation: 3 }
+    : { ...shadow, backgroundColor: p[rest], borderColor: 'transparent', shadowOpacity: 0, elevation: 0 };
 }
 
 type Input = ComponentRef<typeof TextInput>;
@@ -23,10 +26,10 @@ export const SearchField = forwardRef<Input, { value: string; onChange: (v: stri
   ref,
 ) {
   const p = usePalette();
-  const focusFace = useFocusFace();
   const [focus, setFocus] = useState(false);
+  const face = useFieldFace(focus);
   return (
-    <View style={[st.search, { backgroundColor: p.tint, borderColor: 'transparent' }, focus && focusFace]}>
+    <View style={[st.search, face]}>
       <Glyph kind="search" color={p.ink3} />
       <TextInput
         ref={ref}
@@ -43,7 +46,7 @@ export const SearchField = forwardRef<Input, { value: string; onChange: (v: stri
         onFocus={() => setFocus(true)}
         onBlur={() => setFocus(false)}
         selectionColor={p.accent}
-        style={[type.body, st.searchText, { color: p.ink }, noOutline]}
+        style={[oneLine(type.body), st.searchText, { color: p.ink }, noOutline]}
       />
       {value !== '' && (
         <Pressable testID={testID ? `${testID}-clear` : undefined} onPress={() => onChange('')} hitSlop={11} accessibilityRole="button" accessibilityLabel="지우기" style={[st.clear, { backgroundColor: p.ink4 }]}>
@@ -56,19 +59,28 @@ export const SearchField = forwardRef<Input, { value: string; onChange: (v: stri
 
 /** 고치기 화면의 칸: 라벨 위, 테두리 없는 채움 칸(높이 52). 바꿀 수 없는 칸은 흐린 글과 자물쇠. */
 export function FormField({
-  label, value, onChange, placeholder, locked, keyboardType, autoCapitalize = 'none', maxLength, testID, returnKeyType, onSubmit,
+  label, value, onChange, placeholder, locked, keyboardType, autoCapitalize = 'none', maxLength, testID, returnKeyType, onSubmit, onLeave, bad,
 }: {
   label: string; value: string; onChange?: (v: string) => void; placeholder?: string; locked?: boolean; keyboardType?: KeyboardTypeOptions;
-  autoCapitalize?: TextInputProps['autoCapitalize']; maxLength?: number; testID?: string; returnKeyType?: TextInputProps['returnKeyType']; onSubmit?: () => void;
+  autoCapitalize?: TextInputProps['autoCapitalize']; maxLength?: number; testID?: string; returnKeyType?: TextInputProps['returnKeyType']; onSubmit?: () => void; onLeave?: () => void;
+  /** 틀린 이유. 아래 칸을 밀지 않게 라벨 줄 오른쪽에 둔다. */
+  bad?: string;
 }) {
   const p = usePalette();
-  const focusFace = useFocusFace();
   const [focus, setFocus] = useState(false);
+  const face = useFieldFace(focus);
   return (
     <View style={st.field}>
-      <T v="label" c="ink3">
-        {label}
-      </T>
+      <View style={st.labelRow}>
+        <T v="label" c="ink3">
+          {label}
+        </T>
+        {bad && (
+          <T v="label" c="attention" testID={testID && `${testID}-bad`}>
+            {bad}
+          </T>
+        )}
+      </View>
       {locked ? (
         <View testID={testID} style={[st.box, { backgroundColor: p.tint, borderColor: 'transparent' }]} accessible accessibilityLabel={`${label} ${value}, 바꿀 수 없어요`}>
           <T v="value" c="ink3" lines={1} style={{ flex: 1 }}>
@@ -77,7 +89,7 @@ export function FormField({
           <Glyph kind="lock" color={p.ink4} size={16} />
         </View>
       ) : (
-        <View style={[st.box, { backgroundColor: p.tint, borderColor: 'transparent' }, focus && focusFace]}>
+        <View style={[st.box, face]}>
           <TextInput
             testID={testID}
             value={value}
@@ -93,9 +105,12 @@ export function FormField({
             returnKeyType={returnKeyType}
             onSubmitEditing={onSubmit}
             onFocus={() => setFocus(true)}
-            onBlur={() => setFocus(false)}
+            onBlur={() => {
+              setFocus(false);
+              onLeave?.();
+            }}
             selectionColor={p.accent}
-            style={[type.body, st.boxText, { color: p.ink }, noOutline]}
+            style={[oneLine(type.body), st.boxText, { color: p.ink }, noOutline]}
           />
         </View>
       )}
@@ -139,7 +154,7 @@ export const BigInput = forwardRef<
           maxLength={maxLength}
           onSubmitEditing={onSubmit}
           selectionColor={p.accent}
-          style={[type.askValue, st.underText, { color: p.ink }, noOutline]}
+          style={[oneLine(type.askValue), st.underText, { color: p.ink }, noOutline]}
         />
       </View>
       {bad ? (
@@ -154,11 +169,11 @@ export const BigInput = forwardRef<
 /** 여러 줄로 쓰는 칸(의견 보내기): 라벨 없이 자리 글만, 테두리 없는 채움 칸. 누르면 다른 칸과 같은 눌린 면. */
 export function NoteField({ value, onChange, placeholder, label, maxLength, testID }: { value: string; onChange: (v: string) => void; placeholder: string; label: string; maxLength?: number; testID?: string }) {
   const p = usePalette();
-  const focusFace = useFocusFace();
   const [focus, setFocus] = useState(false);
+  const face = useFieldFace(focus);
   const ref = useRef<Input>(null);
   return (
-    <Pressable onPress={() => ref.current?.focus()} accessibilityRole="none" style={[st.note, { backgroundColor: p.tint, borderColor: 'transparent' }, focus && focusFace]}>
+    <Pressable onPress={() => ref.current?.focus()} accessibilityRole="none" style={[st.note, face]}>
       <TextInput
         ref={ref}
         testID={testID}
@@ -177,6 +192,22 @@ export function NoteField({ value, onChange, placeholder, label, maxLength, test
         style={[type.body, st.noteText, { color: p.ink }, noOutline]}
       />
     </Pressable>
+  );
+}
+
+export function Toggle({ label, value, onChange, testID }: { label: string; value: boolean; onChange: (v: boolean) => void; testID?: string }) {
+  const p = usePalette();
+  return (
+    <Switch
+      testID={testID}
+      value={value}
+      onValueChange={onChange}
+      trackColor={{ true: p.switchOn, false: p.sunken }}
+      thumbColor={p.onCamera}
+      {...(Platform.OS === 'web' ? { activeThumbColor: p.onCamera } : {})}
+      ios_backgroundColor={p.sunken}
+      accessibilityLabel={label}
+    />
   );
 }
 
@@ -203,6 +234,7 @@ const st = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: space.s2, height: 44, paddingHorizontal: space.s3 + 2, borderRadius: radius.md, borderWidth: 1 },
   searchText: { flex: 1, minWidth: 0, paddingVertical: 0, height: 42 },
   clear: { width: 22, height: 22, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space.s2 },
   field: { gap: space.s1 + 2 },
   box: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: space.s4, borderRadius: radius.md, borderWidth: 1 },
   boxText: { flex: 1, minHeight: 50, paddingVertical: 0 },

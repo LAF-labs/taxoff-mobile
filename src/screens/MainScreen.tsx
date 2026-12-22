@@ -19,7 +19,8 @@ import { vatDefaultOf } from '../prefs';
 import { useCustomers } from '../customers';
 import { unreadNotices } from '../notify/inbox';
 import type { Counterparty } from '../issue';
-import { Shell, type ShellValue } from '../ui/float';
+import { FloatPill, Shell, type ShellValue } from '../ui/float';
+import { T } from '../ui/kit';
 import { Drawer, NavGap, NavPush, NavRow } from '../ui/drawer';
 import { Glyph, type GlyphKind } from '../ui/glyph';
 
@@ -37,9 +38,9 @@ const NAV: Array<{ key: Tab; label: string; icon: GlyphKind }> = [
 ];
 
 export function MainScreen({
-  tab, onTab, go, chat, draft, phone, menu, focusAfter, issue: issuePreview, issueCps, drawer: drawerOpen = false, customers: customersPreview, docs, report,
+  tab, onTab, go, onTour, chat, draft, phone, menu, focusAfter, issue: issuePreview, issueCps, drawer: drawerOpen = false, customers: customersPreview, docs, report,
 }: {
-  tab: Tab; onTab: (t: Tab) => void; go: (to: MainRoute) => void; chat?: ChatItem[]; draft?: string; phone?: OfflineChatView; menu?: boolean; focusAfter?: number;
+  tab: Tab; onTab: (t: Tab) => void; go: (to: MainRoute) => void; onTour?: () => void; chat?: ChatItem[]; draft?: string; phone?: OfflineChatView; menu?: boolean; focusAfter?: number;
   issue?: IssueSheetPreview; issueCps?: Counterparty[]; drawer?: boolean; customers?: CustomersPreview; docs?: DocsPreview; report?: ReportPreview;
 }) {
   const p = usePalette();
@@ -76,12 +77,16 @@ export function MainScreen({
     setDrawer(false);
     if (t !== tab) onTab(t);
   };
-  const right = s.data.pair ? <PcPill pc={s.pc} lastSeen={s.data.lastSeenPc} onPress={() => go('devices')} /> : null;
+  const right = s.tour ? (
+    <FloatPill testID="tour-end" label="둘러보기 끝내기" onPress={() => go('pair')}>
+      <T v="subStrong">둘러보기 끝내기</T>
+    </FloatPill>
+  ) : s.data.pair ? <PcPill pc={s.pc} lastSeen={s.data.lastSeenPc} onPress={() => go('devices')} /> : null;
   const shell = useMemo<ShellValue>(() => ({ onMenu: () => void captureScreen().finally(() => setDrawer(true)), badge: unread > 0, right }), [unread, s.pc, s.data.lastSeenPc, !!s.data.pair]);
 
   const scene =
     tab === 'home' ? (
-      <HomeScreen go={goMain} chat={chat} draft={ask ?? draft} phone={phone} menu={menu} focusAfter={focusAfter} onIssue={() => setIssueOpen(true)} onDocs={() => onTab('docs')} />
+      <HomeScreen go={goMain} onTour={onTour} chat={chat} draft={ask ?? draft} phone={phone} menu={menu} focusAfter={focusAfter} onIssue={() => setIssueOpen(true)} onDocs={() => onTab('docs')} />
     ) : tab === 'money' ? (
       <MoneyScreen go={goMain} />
     ) : tab === 'report' ? (
@@ -99,7 +104,7 @@ export function MainScreen({
       />
     ) : tab === 'docs' ? (
       <DocsScreen
-        preview={docs}
+        preview={docs ?? (s.tour && { items: s.tour.docs })}
         onAsk={(text) => {
           setAsk(text);
           onTab('home');

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Linking, Platform, Switch } from 'react-native';
+import { AppState, Linking } from 'react-native';
 import { DEFAULT_PREFS, wakeOn } from '../notify/events';
 import { NOTICE_KINDS, NOTICE_SAMPLE, NOTICE_TITLE, type NoticeKind } from '../notify/inbox';
 import { askPermission, permission, type Permission } from '../notify/local';
 import { useSession } from '../session';
-import { usePalette } from '../theme';
-import { Button, Group, Row, Screen, tap } from '../ui/kit';
+import { Toggle } from '../ui/form';
+import { Group, Row, Screen, tap } from '../ui/kit';
 
 const PHONE_ROWS = [
   { k: 'gate', label: '승인할 일', sample: '승인이 필요해요' },
@@ -14,7 +14,6 @@ const PHONE_ROWS = [
 
 export function NotifyScreen({ onDone, permPreview }: { onDone: () => void; permPreview?: Permission }) {
   const s = useSession();
-  const p = usePalette();
   const prefs = s.data.notify ?? DEFAULT_PREFS;
   const off = new Set(s.data.noticeOff ?? []);
   const last = s.data.noticeLast ?? {};
@@ -35,22 +34,15 @@ export function NotifyScreen({ onDone, permPreview }: { onDone: () => void; perm
   };
   const setPhone = (k: 'gate' | 'end', on: boolean) => {
     tap();
+    if (on && perm === 'denied') return void Linking.openSettings();
+    if (on && perm === 'undetermined') void askPermission().then(setPerm);
     void s.update((d) => ({ ...d, notify: { ...(d.notify ?? DEFAULT_PREFS), ...(k === 'gate' ? { wake: on } : { run: on }) } }));
   };
   const sw = (testID: string, label: string, value: boolean, onChange: (v: boolean) => void) => (
-    <Switch
-      testID={testID}
-      value={value}
-      onValueChange={onChange}
-      trackColor={{ true: p.ink, false: p.sunken }}
-      thumbColor={p.canvas}
-      {...(Platform.OS === 'web' ? { activeThumbColor: p.canvas } : {})}
-      ios_backgroundColor={p.sunken}
-      accessibilityLabel={label}
-    />
+    <Toggle testID={testID} label={label} value={value} onChange={onChange} />
   );
 
-  const denied = perm === 'denied';
+  const allowed = perm === 'granted';
   return (
     <Screen title="알림" onBack={onDone} testID="notify-settings">
       <Group title="알림함">
@@ -59,14 +51,10 @@ export function NotifyScreen({ onDone, permPreview }: { onDone: () => void; perm
         ))}
       </Group>
       <Group title="폰 알림">
-        {denied && <Row testID="notify-permission" label="폰 설정" value="꺼짐" valueInk="attention" onPress={() => void Linking.openSettings()} chevron />}
         {PHONE_ROWS.map((r) => (
-          <Row key={r.k} label={r.label} sub={last[r.k] ?? r.sample} accessory={sw(`notify-${r.k}`, r.label, r.k === 'gate' ? wakeOn(prefs) : prefs.run, (v) => setPhone(r.k, v))} />
+          <Row key={r.k} label={r.label} sub={last[r.k] ?? r.sample} accessory={sw(`notify-${r.k}`, r.label, allowed && (r.k === 'gate' ? wakeOn(prefs) : prefs.run), (v) => setPhone(r.k, v))} />
         ))}
       </Group>
-      {perm === 'undetermined' && (
-        <Button kind="secondary" label="알림 허용하기" onPress={() => void askPermission().then(setPerm)} testID="notify-ask" />
-      )}
     </Screen>
   );
 }

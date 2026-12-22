@@ -1,6 +1,6 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions } from 'react-native';
-import { MAX_FONT_SCALE, radius, space, textScale, type, usePalette } from '../theme';
+import { MAX_FONT_SCALE, oneLine, radius, space, textScale, type, usePalette } from '../theme';
 import { T } from './kit';
 
 export { masked, type Mask } from './mask.ts';
@@ -73,7 +73,7 @@ export function Field({
             autoCapitalize="none"
             autoComplete={mask === 'email' ? 'email' : undefined}
             selectTextOnFocus={mask !== 'text' && mask !== 'email'}
-            style={[mask === 'text' ? type.body : type.value, multiline && (KEEP_ALL as object), textScale.web !== 1 && { fontSize: 17 * textScale.web, lineHeight: 24 * textScale.web }, s.input, { color: p.ink }]}
+            style={[multiline ? type.body : oneLine(mask === 'text' ? type.body : type.value), multiline && (KEEP_ALL as object), textScale.web !== 1 && { fontSize: 17 * textScale.web, ...(multiline && { lineHeight: 24 * textScale.web }) }, s.input, { color: p.ink }]}
           />
           {unit && (
             <T v="value" c={empty ? 'ink4' : 'ink'}>

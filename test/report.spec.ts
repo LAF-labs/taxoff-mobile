@@ -15,7 +15,7 @@ registerHooks({
 });
 
 const { decodeEnvelope, encodeEnvelope, makeEnvelope, reportDocHtml, ulid } = await import('@sax/remote');
-const { clampMonth, headlineText, monthsFor, partnerMonths, periodText, reportDocOf, reportFileName, reportView, reportWait, spanText, topOf, whyOf } = await import('../src/report.ts');
+const { netLabel, clampMonth, headlineText, monthsFor, partnerMonths, periodText, reportDocOf, reportFileName, reportView, reportWait, spanText, topOf, whyOf } = await import('../src/report.ts');
 const { newerCopy } = await import('../src/net/pcCopy.ts');
 type Copy = import('@sax/remote').CopyReport;
 type Month = Copy['months'][number];
@@ -143,7 +143,12 @@ describe('폰 월 리포트 사본 읽기(tex ADR-068 결정 8)', () => {
     assert.deepEqual(doc.partnersSale?.rest, { n: 3, name: '그 밖에 3곳', count: 4, amount: 900, share: 0.03 });
     assert.equal(doc.partnersSale?.count, 8 + 4);
     const html = reportDocHtml(doc);
-    for (const want of ['가나상사 리포트', '2026년 11월', '매출은 어디서', '거래처1', '많이 판 품목', '계좌 잔액', '확인 못 함']) assert.ok(html.includes(want), want);
+    for (const want of ['가나상사 리포트', '2026년 11월', '매출은 어디서', '거래처1', '많이 판 품목', '지금 잔액', '확인 못 함']) assert.ok(html.includes(want), want);
+    for (const [net, label] of [[-500_000, '줄어든 돈'], [0, '늘어난 돈'], [500_000, '늘어난 돈']] as const) {
+      const bank = reportDocHtml({ ...doc, bankLinked: true, bank: { in: 1_000_000, out: 1_000_000 - net, net, ownOut: 0 } }).split('통장</').at(-1)!;
+      assert.equal(netLabel(net), label);
+      assert.ok(bank.includes(label) && !bank.includes('−'), label);
+    }
     const past = reportDocOf(COPY, reportView(COPY, '2026-10', 1), now);
     assert.equal(past.partnersSale, null);
     const pastHtml = reportDocHtml(past);
@@ -174,9 +179,13 @@ describe('폰 월 리포트 사본 읽기(tex ADR-068 결정 8)', () => {
     assert.equal(v.chart.at(-1)!.lastYear?.amount, 10_000_000);
     assert.equal(v.chart.at(-2)!.lastYear, null, '작년 값이 없는 달은 모름');
     assert.equal(headlineText(v, true), '11월 매출은 1,204만원이에요', '달이 덜 끝났는데 같은 날까지의 작년 값(lys)이 없으면 작년 달 전체와 비교하지 않는다');
-    const v6 = reportView({ ...copy, windows: [{ ...w1, lys: L(10_000_000) }, ...COPY.windows.slice(1)] }, '2026-11', 1);
+    assert.equal(headlineText(v, false), '11월 매출은 1,204만원이에요', 'report.v6 앞 PC가 보낸 지난달 전체와도 비교하지 않는다');
+    assert.equal(v.prev, null);
+    assert.equal(whyOf(v), null);
+    const v6 = reportView({ ...copy, windows: [{ ...w1, prev: { ...w1.prev, sd: { from: '2026-10-01', to: '2026-10-25' } }, lys: L(10_000_000) }, ...COPY.windows.slice(1)] }, '2026-11', 1);
+    assert.match(headlineText(v6, false)!, /^11월 매출은 1,204만원, 지난달 1~25일보다 9% 많아요$/);
     assert.equal(headlineText(v6, true), '11월 매출은 1,204만원, 작년 11월 같은 날보다 20% 많아요');
-    const why = whyOf(v)!;
+    const why = whyOf(v6)!;
     assert.equal(why.title, '11월 매출이 왜 늘었을까');
     assert.deepEqual(why.rows.map((r) => r.label), ['거래처1', '거래처2']);
   });

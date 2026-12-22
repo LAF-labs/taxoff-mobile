@@ -1,13 +1,8 @@
 import { amendCardOriginal, amendCardPlan, certDocByCode, PORTAL_NAME, certPickText, CERT_PICK_KEYS, CERT_PICK_LABEL, type AmendCard, type PhoneCertDraft } from '@sax/chat-core';
 import { ulid } from '@sax/remote';
-import { chatCopyOf } from './net/pcCopy';
-import { entrustNote } from './net/pcWhy';
-import { offlineChat } from './offline/device';
 import { issueRequest, type IssueTarget, type PhoneCmd } from './phoneCmd';
 import { useQueue } from './queueStore';
 import { useSession } from './session';
-
-const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 
 interface EntrustInput {
   cp: { name: string };
@@ -16,21 +11,22 @@ interface EntrustInput {
   total: number;
   item: string;
   draftId?: string;
+  itemId?: string;
 }
 
 export function useEntrust(): (x: EntrustInput) => Promise<boolean> {
   const s = useSession();
   const queue = useQueue();
-  return async ({ cp, target, supply, total, item, draftId }) => {
-    const cmd: PhoneCmd = { cmdId: ulid(), req: issueRequest({ target, supply, item }), cpName: cp.name, total, createdAt: Date.now() };
+  return async ({ cp, target, supply, total, item, draftId, itemId }) => {
+    const cmd: PhoneCmd = { cmdId: ulid(), req: issueRequest({ target, supply, item }), itemId, cpName: cp.name, total, createdAt: Date.now() };
     try {
       await s.update((d) => ({ ...d, cmds: [...(d.cmds ?? []), cmd] }));
     } catch {
       await s.update((d) => ({ ...d, cmds: (d.cmds ?? []).filter((c) => c.cmdId !== cmd.cmdId) })).catch(() => undefined);
       return false;
     }
-    if (draftId && s.data.pair) void offlineChat(s.data.pair, s.keys, () => chatCopyOf(s.data.pcCopy))?.entrust(draftId).catch(() => undefined);
-    queue.noteCmd(`cmd-${cmd.cmdId}`, entrustNote(s.pc, `${cp.name} 세금계산서 ${won(total)}`));
+    if (draftId) void s.chat?.entrust(draftId).catch(() => undefined);
+    queue.noteCmd(`cmd-${cmd.cmdId}`);
     void s.sync();
     return true;
   };
@@ -63,17 +59,17 @@ export function useEntrustAmend(): (card: AmendCard) => Promise<boolean> {
       await s.update((d) => ({ ...d, cmds: (d.cmds ?? []).filter((c) => c.cmdId !== cmd.cmdId) })).catch(() => undefined);
       return false;
     }
-    queue.noteCmd(`cmd-${cmd.cmdId}`, entrustNote(s.pc, `${o.counterpartName} 수정세금계산서`));
+    queue.noteCmd(`cmd-${cmd.cmdId}`);
     void s.sync();
     return true;
   };
 }
 
 /** 홈택스 증명서(ADR-074 결정 3): 카드에서 고른 값으로 PC에 맡긴다. 승인 없이 PC가 바로 뗀다. */
-export function useEntrustCert(): (cert: PhoneCertDraft) => Promise<boolean> {
+export function useEntrustCert(): (cert: PhoneCertDraft, itemId: string) => Promise<boolean> {
   const s = useSession();
   const queue = useQueue();
-  return async (cert) => {
+  return async (cert, itemId) => {
     const def = certDocByCode(cert.code);
     if (!def) return false;
     const rows = [...(def.portal === 'hometax' ? [] : [{ label: '발급처', value: PORTAL_NAME[def.portal] }]), ...CERT_PICK_KEYS.filter((k) => cert.inputs[k] !== undefined).map((k) => ({ label: CERT_PICK_LABEL[k], value: certPickText(k, cert.inputs[k]!) }))];
@@ -82,6 +78,7 @@ export function useEntrustCert(): (cert: PhoneCertDraft) => Promise<boolean> {
       req: issueRequest({ target: { counterpartyRef: def.code }, supply: 0, item: def.label }),
       cert: { playbookId: def.playbookId, inputs: { ...cert.inputs }, rows },
       title: def.label,
+      itemId,
       cpName: def.label,
       total: 0,
       createdAt: Date.now(),
@@ -92,7 +89,7 @@ export function useEntrustCert(): (cert: PhoneCertDraft) => Promise<boolean> {
       await s.update((d) => ({ ...d, cmds: (d.cmds ?? []).filter((c) => c.cmdId !== cmd.cmdId) })).catch(() => undefined);
       return false;
     }
-    queue.noteCmd(`cmd-${cmd.cmdId}`, null);
+    queue.noteCmd(`cmd-${cmd.cmdId}`);
     void s.sync();
     return true;
   };
