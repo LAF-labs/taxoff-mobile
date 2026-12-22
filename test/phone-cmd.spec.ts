@@ -96,10 +96,10 @@ describe('cmd.ack · run.event → 진행 화면', () => {
     assert.equal(runViewOf(silent, got + CHECK_MS - 1)?.kind, 'inDoubt');
     assert.deepEqual(runViewOf(JSON.parse(JSON.stringify(silent)), got + CHECK_MS), ended, '앱을 껐다 켜도 같은 때 끝난다');
     assert.equal(settled(silent, got + CHECK_MS), false, '늦게 온 PC의 답도 받는다');
-    assert.equal(checkEndsAt(doubt({ deadline: got + 3 * 60_000 })), got + 3 * 60_000);
-    assert.equal(checkEndsAt(doubt({ deadline: got + 3_600_000 })), got + CHECK_MS, 'PC 시계가 빨라도 10분을 넘지 않는다');
+    assert.equal(checkEndsAt(doubt({ deadline: T0 + 1 + 3 * 60_000 })), got + 3 * 60_000, 'PC와 폰의 시계가 달라도 남은 시간은 같다');
+    assert.equal(checkEndsAt(doubt({ deadline: T0 + 3_600_000 })), got + CHECK_MS, '10분을 넘지 않는다');
 
-    const over = doubt({ deadline: T0 + 1 });
+    const over = doubt({ deadline: T0 });
     assert.deepEqual(runViewOf(over, got), ended);
     const asked = askCheck(over, got);
     assert.equal(runViewOf(asked, got)?.kind, 'inDoubt');

@@ -188,7 +188,7 @@ export function applyEvent(c: PhoneCmd, e: RunEventBody, now = Date.now()): Phon
   if (e.code === 'in_doubt') {
     next.doubted = true;
     const asking = next.resumeAt !== undefined;
-    if (e.deadline !== undefined && !asking) next.checkUntil = Math.min(e.deadline, now + CHECK_MS);
+    if (e.deadline !== undefined && !asking) next.checkUntil = now + Math.min(e.deadline - e.at, CHECK_MS);
     else next.checkUntil ??= now + CHECK_MS;
   } else next.checkUntil = undefined;
   if (e.result) next.result = e.result;
