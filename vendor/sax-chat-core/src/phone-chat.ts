@@ -5,7 +5,7 @@ import { monthOf, newestFirst, salesOf, sumOf, supplyOfRow, tally } from './ledg
 import { PhoneChatError, type PhoneChatErrorCode, type PhoneModel, type PhoneRespondResult, type PhoneToolCall, type ReplayItem } from './phone-gateway.ts';
 import { ReplyShapeError, braceTokens, chatSecretShaped, checkAgentReply, contactShaped, unsafeText, type CheckedReply, type ReplyFilter } from './reply-check.ts';
 import { choiceLabel, choicesNote } from './names.ts';
-import { chatInput, hearAnswer, issueIntent, ownAmountWord, parseKrw, PICKED, pickCounterparty, pricedGoods, refused, registerChatRecords, saidCounterparties, unreadAmount, workedOutAmount, type ChatRecord, type CounterpartyAsk, type IssueIntent } from './rules.ts';
+import { chatInput, hearAnswer, issueIntent, ownAmountWord, parseKrw, PICKED, pickCounterparty, pricedGoods, refused, registerChatRecords, saidCounterparties, unreadAmount, type ChatRecord, type CounterpartyAsk, type IssueIntent } from './rules.ts';
 import {
   AGENT_ASKS,
   AGENT_SHOW_MAX,
@@ -14,7 +14,6 @@ import {
   CHAT_PHONE_MAX_TURNS,
   PHONE_REPLY_KINDS,
   SLOT_FIELDS,
-  SLOT_MONEY_PATHS,
   slotAnywhere,
   slotPattern,
   type AgentAsk,
@@ -32,7 +31,7 @@ import { draftDate, saidOtherDay } from './draft-extra.ts';
 import { amendCurrent } from './amend.ts';
 import { certDocOf, certInputsFor, personalLoginText, type CertCode } from './cert-docs.ts';
 import { asksForAmount, newCardVatSaid, vatSaid } from './turn-said.ts';
-import { amendAmountSaid, amountRole, amountToken, answersChange, asksNew, fillingOrder, fixesIssued, isDraftAmount, leavesOutAmount, newInvoiceFor, picksByDate, saidInvoiceDay, summedItem, type AmendAmountSaid, type CardAmount } from './amend-said.ts';
+import { unsaidAmount, amendAmountSaid, amountRole, amountToken, answersChange, asksNew, fillingOrder, fixesIssued, isDraftAmount, leavesOutAmount, newInvoiceFor, picksByDate, saidInvoiceDay, summedItem, type AmendAmountSaid, type CardAmount } from './amend-said.ts';
 import { amendCardNew, amendCardSay, amendKey, amendSaidMoney, type AmendCard, type AmendSaid, type AmendSource } from './amend-card.ts';
 import { ACK_REPLY_HINT, REACTIONS, TurnRecorder, capStreak, isReaction, reactedLine, replayRounds, routeAck, type ReactionId, type RouteAck, type TurnEvent } from './turn.ts';
 
@@ -795,11 +794,7 @@ export class PhoneChat {
     const amount = (v: unknown): DraftAmount => {
       if (v === null) return null;
       const t = String(v).trim();
-      const slot = slotPattern.exec(t);
-      if (slot) {
-        if (!this.results.has(slot[1]!) || !SLOT_MONEY_PATHS.includes(slot[2]!)) throw bad();
-        return { slot: t };
-      }
+      if (slotPattern.test(t)) return { slot: t };
       const raw = /^\[AMT_\d+\]$/.test(t) && turn.message.includes(t) ? s.red.map.valueOf(t) : undefined;
       if (raw === undefined) throw bad();
       const n = parseKrw(raw);
@@ -816,7 +811,8 @@ export class PhoneChat {
     const itemAsk = (ref: string | null): ToolOutput => out('needs_input', ref, ['item']);
     const badItem = (v: unknown): boolean => v !== null && v !== undefined && contactShaped(item(v) ?? '');
     const vat = (v: unknown): Vat | null => (v === 'separate' || v === 'included' ? v : null);
-    const unread = unreadAmount(s.red, turn.user.split(PICKED)[0]!, s.asked === null || s.asked === 'amount') || ownAmountWord(a.amount, turn.said) || workedOutAmount(a.amount, turn.user, turn.message) || this.goodsSaid(turn, a.amount);
+    const unsaid = unsaidAmount(a.amount, turn.said, st.phone.findLast((m) => m.from === 'app')?.text ?? null, turn.message, (ref) => this.results.has(ref));
+    const unread = unreadAmount(s.red, turn.user.split(PICKED)[0]!, s.asked === null || s.asked === 'amount') || ownAmountWord(a.amount, turn.said) || (unsaid && (c.name !== 'invoice_amend' || /\[AMT_\d+\]/.test(turn.user))) || this.goodsSaid(turn, a.amount);
     const cardAmount = (ref: string | undefined): CardAmount => ({ now: st.drafts.find((d) => d.ref === ref)?.amount ?? null, valueOf: (tok) => parseKrw(s.red.map.valueOf(tok) ?? '') });
     const cards = this.openCards(st, copy);
     const leftOut = (a.amount ?? null) === null && cards.length === 1 && leavesOutAmount(turn.said, s.asked === 'amount', cardAmount(cards[0]!.ref));
@@ -873,7 +869,7 @@ export class PhoneChat {
         const mo = a.date_month_offset;
         const day = a.date_day;
         const date = (mo === null || mo === undefined) && (day === null || day === undefined) ? null : { monthOffset: typeof mo === 'number' ? mo : null, day: day === null || day === undefined ? null : String(day).trim() };
-        return { tool: 'invoice_amend', invoice: ref && this.results.has(ref) ? ref : null, counterpartyId: id, amount: amount(a.amount ?? null), heard: amendAmountSaid(turn.said, amountToken(a.amount)), item: ownItem(a.item ?? null), date: picksByDate(turn.user) ? null : date, issued: saidInvoiceDay(turn.user, kstDate(this.ports.now())) };
+        return { tool: 'invoice_amend', invoice: ref && this.results.has(ref) ? ref : null, counterpartyId: id, amount: unsaid ? null : amount(a.amount ?? null), heard: amendAmountSaid(turn.said, amountToken(a.amount)), item: ownItem(a.item ?? null), date: picksByDate(turn.user) ? null : date, issued: saidInvoiceDay(turn.user, kstDate(this.ports.now())) };
       },
     };
     if (!Object.hasOwn(parse, c.name)) throw bad();
