@@ -115,12 +115,12 @@ describe('폰 대화(PC 꺼짐): 고정 사본 → 가짜 게이트웨이', () =
     assert.deepEqual(r.drafts.map((d) => [d.counterpartyId, d.amount]), [['c1', 220000]]);
   });
 
-  it('금액 옆에 쓴 날짜(251205, 20251205)는 금액으로 보내지 않는다. 251205원은 금액이다', async () => {
-    for (const [text, want] of [['한빛전자 251205 300만원', '251205 [AMT_1]'], ['한빛전자 300만원 261205로 끊어줘', '[AMT_1] 261205로 끊어줘'], ['한빛전자 20251205에 300만원', '20251205에 [AMT_1]'], ['한빛전자 251205원', '[AMT_1]']] as const) {
+  it('금액 옆에 쓴 날짜(251205, 20251205)는 금액으로 보내지 않는다. 251205원은 금액이고, 생년월일 251205는 가린다', async () => {
+    for (const [text, want] of [['한빛전자 251205 300만원', '251205 [AMT_1]'], ['한빛전자 300만원 261205로 끊어줘', '[AMT_1] 261205로 끊어줘'], ['한빛전자 20251205에 300만원', '20251205에 [AMT_1]'], ['한빛전자 251205원', '[AMT_1]'], ['한빛전자 300만원 생년월일 251205', '[AMT_1] 생년월일 [ACCT_1]'], ['한빛전자 공급가 251205 세액 25,120원', '공급가 [AMT_1] 세액 [AMT_2]']] as const) {
       const { chat, gw } = make([[message({ kind: 'ask', text: '얼마로 할까요?', show: [], ask: 'amount' })]]);
       await chat.send(text);
       const sent = JSON.stringify(gw.calls.find((c) => c.url.endsWith('/v1/respond'))!.body);
-      assert.ok(sent.includes(`사용자: [NAME_1] ${want}`) && !sent.includes('[AMT_2]'), text);
+      assert.ok(sent.includes(`사용자: [NAME_1] ${want}`) && sent.includes('[AMT_2]') === want.includes('[AMT_2]'), text);
     }
   });
 
