@@ -83,7 +83,7 @@ export default function App() {
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active') {
         setCover(false);
-        if (bgAt.current !== null && Date.now() - bgAt.current >= LOCK_AFTER_MS) lock();
+        if (bgAt.current !== null && Date.now() - bgAt.current >= LOCK_AFTER_MS && !tour) lock();
         bgAt.current = null;
       } else {
         setCover(true);
@@ -91,7 +91,7 @@ export default function App() {
       }
     });
     return () => sub.remove();
-  }, [lock]);
+  }, [lock, tour]);
 
   const onUnlocked = async (keys: DeviceKeys, created = false) => {
     await settling.current;

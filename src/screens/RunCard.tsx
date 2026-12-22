@@ -94,7 +94,7 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
       {r.kind === 'done' && job.cert ? (
         onDocs && (
           <Actions>
-            <Button label="PDF 보기" onPress={onDocs} testID="cert-pdf" />
+            <Button label="문서함 보기" onPress={onDocs} testID="cert-pdf" />
           </Actions>
         )
       ) : (

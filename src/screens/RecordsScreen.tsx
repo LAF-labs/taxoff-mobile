@@ -36,7 +36,7 @@ export function RecordsScreen({ go, onHome, onDocs, phone }: { go: (to: HomeRout
   const [open, setOpen] = useState<Rec | null>(null);
   const paired = !!s.data.pair;
   const copy = chatCopyOf(s.data.pcCopy);
-  const done = q.jobs.filter((j) => j.run?.kind === 'done').sort((a, b) => b.createdAt - a.createdAt);
+  const done = q.jobs.filter((j) => j.run?.kind === 'done' && !j.cert).sort((a, b) => b.createdAt - a.createdAt);
   const jobOf = (no: string | null | undefined) => (no ? (done.find((j) => j.run?.kind === 'done' && j.run.result.approvalNo === no) ?? null) : null);
   const fromCopy: Rec[] = (copy?.issued ?? [])
     .filter((r) => !r.amendOf)
@@ -97,7 +97,7 @@ export function RecordsScreen({ go, onHome, onDocs, phone }: { go: (to: HomeRout
               open.jobId && (
                 <Actions>
                   <Button
-                    label="PDF 보기"
+                    label="문서함 보기"
                     onPress={() => {
                       setOpen(null);
                       onDocs?.();

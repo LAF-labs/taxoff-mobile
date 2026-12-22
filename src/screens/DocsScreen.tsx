@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import type { File } from 'expo-file-system';
 import SaxNative from '../../modules/sax-native/src/SaxNativeModule';
@@ -11,8 +11,6 @@ import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
 import { Button, Empty, Group, josa, Ring, Row, Screen, Seg, T } from '../ui/kit';
 import { Actions, Card } from '../ui/card';
-import hometaxLogo from '../../assets/issuer-hometax.png';
-import wetaxLogo from '../../assets/issuer-wetax.png';
 import { SearchField } from '../ui/form';
 import { ConfirmSheet } from '../ui/sheet';
 import { Glyph } from '../ui/glyph';
@@ -36,7 +34,6 @@ const KIND_GROUP: Array<{ kind: DocKind; title: string }> = [
   { kind: 'other', title: '직접 올린 서류' },
   { kind: 'invoice', title: '세금계산서' },
 ];
-const LOGO: Record<string, number> = { 홈택스: hometaxLogo, 위택스: wetaxLogo };
 const SOON_DAYS = 7;
 
 /** 증명서를 낸 곳. 지방세는 위택스, 나머지 앱이 떼는 증명서는 홈택스다. */
@@ -44,13 +41,9 @@ const issuerOf = (it: DocItem): string => (/지방세/.test(it.name) ? '위택�
 
 function Mark({ it }: { it: DocItem }) {
   const p = usePalette();
-  const kind = kindOf(it.docType);
-  const tile = { width: 34, height: 34, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' } as const;
-  const logo = kind === 'cert' ? LOGO[issuerOf(it)] : undefined;
-  if (logo === undefined) return <View style={[tile, { backgroundColor: p.sunken }]}><Glyph kind={kind === 'invoice' ? 'receipt' : 'contract'} size={20} color={p.ink} /></View>;
   return (
-    <View style={[tile, { backgroundColor: p.overlay }]}>
-      <Image source={logo} style={{ width: 22, height: 22 }} accessibilityIgnoresInvertColors />
+    <View style={{ width: 34, height: 34, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: p.sunken }}>
+      <Glyph kind={kindOf(it.docType) === 'invoice' ? 'receipt' : 'contract'} size={20} color={p.ink} />
     </View>
   );
 }
