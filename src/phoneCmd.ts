@@ -295,10 +295,14 @@ export const portalOf = (c: Pick<PhoneCmd, 'cert'>): CertPortal => (c.cert && ce
 
 const approvedByPhone = (c: PhoneCmd): boolean => c.answer?.decision === 'approve' && !!c.answer.sentAt;
 
+/** 승인 기기가 아닌 폰이 맡긴 증명서: PC에서 사장님이 시작하기를 기다린다. */
+const heldOnPc = (c: PhoneCmd): boolean => c.ack === 'pc_only' && (c.phase === undefined || c.phase === 'prepare');
+
 /** 발급됐는지 모르는 채로 기다리는 일을 끝낼 때. PC가 꺼져 아무 소식이 없어도 이때 끝난다. */
 export function checkEndsAt(c: PhoneCmd): number | null {
-  if (c.cert || c.pcSwitched || c.turn || !c.runId) return null;
+  if (c.pcSwitched || c.turn || !c.runId || c.ack === 'rejected' || c.phase === 'done' || (c.phase === 'stopped' && c.code !== 'in_doubt')) return null;
   const heard = c.heardAt ?? c.at ?? c.sentAt ?? c.createdAt;
+  if (c.cert) return c.code === 'in_doubt' || c.phase === 'approve' || heldOnPc(c) ? null : heard + CHECK_MS;
   if (c.code === 'in_doubt') return c.checkUntil ?? heard + CHECK_MS;
   if (c.phase !== 'issue' && c.phase !== 'verify' && !(c.phase === 'approve' && approvedByPhone(c))) return null;
   return Math.max(heard + CHECK_MS, (c.answer?.sentAt ?? 0) + CHECK_MS, c.checkUntil ?? 0);
@@ -306,7 +310,7 @@ export function checkEndsAt(c: PhoneCmd): number | null {
 
 export function askCheck(c: PhoneCmd, now = Date.now()): PhoneCmd {
   const end = checkEndsAt(c);
-  return end !== null && now >= end ? { ...c, checkUntil: now + CHECK_MS, resumeAt: now, resumeSentAt: undefined } : c;
+  return !c.cert && end !== null && now >= end ? { ...c, checkUntil: now + CHECK_MS, resumeAt: now, resumeSentAt: undefined } : c;
 }
 
 export function runViewOf(c: PhoneCmd, now = Date.now()): RunView | null {
@@ -325,7 +329,7 @@ export function runViewOf(c: PhoneCmd, now = Date.now()): RunView | null {
     return { kind: 'myTurn', step, auth: { method: 'pc', ...(c.code ? { code: c.code } : {}), ...(c.simpleReq ? { canSimple: true } : {}), ...(c.simpleFailed ? { failed: true } : {}) }, startedAt };
   }
   const end = checkEndsAt(c);
-  if (end !== null && now >= end) return { kind: 'verify', again: true, startedAt };
+  if (end !== null && now >= end) return { kind: 'verify', ...(c.cert ? {} : { again: true as const }), startedAt };
   if (c.code === 'in_doubt' || (end !== null && c.checkUntil !== undefined)) return c.phase === 'stopped' && c.cert ? { kind: 'verify', startedAt } : { kind: 'inDoubt', tries: Math.max(1, c.attempt ?? 1), startedAt };
   switch (c.phase) {
     case undefined:

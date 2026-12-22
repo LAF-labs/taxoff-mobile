@@ -109,7 +109,21 @@ describe('cmd.ack · run.event → 진행 화면', () => {
     assert.equal(askCheck(silent, got), silent);
     assert.equal(runViewOf(applyEvent(asked, { runId: 'run1', event: 'end', at: T0 + 3, phase: 'stopped', code: 'not_issued' }, got), got)?.kind, 'stopped');
   });
-  it('승인한 뒤 PC가 꺼져 소식이 끊겨도 10분 뒤 끝난다. 승인 전 단계와 증명서는 그대로 둔다', () => {
+  it('증명서는 PC를 다시 켜면 이어지지 않으므로, 소식이 10분 끊기면 홈택스에서 확인하라고 끝낸다', () => {
+    const cert = { playbookId: 'H-03', inputs: {}, rows: [] } as unknown as NonNullable<PhoneCmd['cert']>;
+    const at = (ack: PhoneCmd['ack'], phase: RunEventBody['phase'], o: Partial<RunEventBody> = {}) =>
+      applyEvent(cmd({ cert, sentAt: T0, ack, runId: 'run1' }), { runId: 'run1', event: 'phase', at: T0 + 1, phase, ...o }, T0);
+    for (const phase of ['prepare', 'login', 'readback', 'issue', 'verify'] as const) {
+      assert.equal(runViewOf(at('accepted', phase), T0 + CHECK_MS - 1)?.kind, 'running', phase);
+      assert.deepEqual(runViewOf(at('accepted', phase), T0 + CHECK_MS), { kind: 'verify', startedAt: T0 }, phase);
+    }
+    assert.equal(checkEndsAt(at('pc_only', 'prepare')), null, 'PC에서 시작하기를 기다리는 증명서');
+    assert.equal(checkEndsAt(at('accepted', 'login', { event: 'turn', code: 'login.simple_auth' })), null, '사장님 차례');
+    const done = applyEvent(at('accepted', 'issue'), { runId: 'run1', event: 'end', at: T0 + 2, phase: 'done' }, T0 + CHECK_MS + 1);
+    assert.equal(runViewOf(done, T0 + 9 * CHECK_MS)?.kind, 'done', '늦게 온 PC의 답도 받는다');
+    assert.equal(checkEndsAt(at('accepted', 'stopped', { event: 'end', code: 'not_issued' })), null);
+  });
+  it('승인한 뒤 PC가 꺼져 소식이 끊겨도 10분 뒤 끝난다. 승인 전 단계는 그대로 둔다', () => {
     const base = applyAck(cmd({ sentAt: T0 }), { cmdId: cmd().cmdId, state: 'pc_only', runId: 'run1' });
     const at = (phase: RunEventBody['phase'], o: Partial<PhoneCmd> = {}) => applyEvent({ ...base, ...o }, { runId: 'run1', event: 'phase', at: T0 + 1, phase }, T0 + 1);
     for (const phase of ['issue', 'verify'] as const) {
