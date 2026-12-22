@@ -256,7 +256,7 @@ describe('앱을 껐다 켜도 폰 대화가 남는다', () => {
     const picked = { ...one!, card: { ...one!.card!, amend: { id: one!.card!.amend!.id, card: amendCardUpdate(one!.card!.amend!.card, { what: 'wrong_entry' }) } } };
     await first.keep([picked]);
 
-    const [two] = cards((await first.send('금액을 44만원으로')).items);
+    const [two] = cards((await first.send('금액을 44만원으로 고쳐줘')).items);
     assert.deepEqual([two!.card!.amend!.id, two!.card!.amend!.card.what, two!.card!.amend!.card.values!.supply], [one!.card!.amend!.id, 'wrong_entry', 440000]);
     assert.deepEqual(oneAmend([picked, two!]), [two], '화면에도 하나만 보인다');
     assert.deepEqual(cards(await reopen().items()).map((x) => x.id), [two!.id]);
