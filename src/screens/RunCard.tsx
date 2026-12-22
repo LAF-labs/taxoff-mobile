@@ -98,7 +98,7 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
           </Actions>
         )
       ) : (
-        compact && (!job.pcOnly || pcTurn(r) || r.kind === 'done' || (r.kind === 'stopped' && (STOP_COPY[r.reason].action === 'docs' || r.reason === 'notIssued'))) && <CardActions r={r} now={now} onAction={(a) => (a === 'docs' ? onDocs?.() : onAction?.(a))} onOpen={onOpen} />
+        compact && (!job.pcOnly || pcTurn(r) || (r.kind === 'verify' && r.again) || r.kind === 'done' || (r.kind === 'stopped' && (STOP_COPY[r.reason].action === 'docs' || r.reason === 'notIssued'))) && <CardActions r={r} now={now} onAction={(a) => (a === 'docs' ? onDocs?.() : onAction?.(a))} onOpen={onOpen} />
       )}
     </Card>
   );
@@ -249,7 +249,7 @@ function StateLines({ r, portal }: { r: RunView; portal?: CertPortal }) {
       return (
         <View style={{ gap: space.s1 }} testID="run-verify">
           <T v="sub" c="attention">
-            {PORTAL_NAME[portal ?? 'hometax']} 발급목록에서 직접 확인해 주세요
+            {r.again ? '발급됐는지 확인하지 못했어요.' : `${PORTAL_NAME[portal ?? 'hometax']} 발급목록에서 직접 확인해 주세요`}
           </T>
         </View>
       );
