@@ -1,13 +1,10 @@
 import { amendCardOriginal, amendCardPlan, certDocByCode, PORTAL_NAME, certPickText, CERT_PICK_KEYS, CERT_PICK_LABEL, type AmendCard, type PhoneCertDraft } from '@sax/chat-core';
 import { ulid } from '@sax/remote';
 import { chatCopyOf } from './net/pcCopy';
-import { entrustNote } from './net/pcWhy';
 import { offlineChat } from './offline/device';
 import { issueRequest, type IssueTarget, type PhoneCmd } from './phoneCmd';
 import { useQueue } from './queueStore';
 import { useSession } from './session';
-
-const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 
 interface EntrustInput {
   cp: { name: string };
@@ -30,7 +27,7 @@ export function useEntrust(): (x: EntrustInput) => Promise<boolean> {
       return false;
     }
     if (draftId && s.data.pair) void offlineChat(s.data.pair, s.keys, () => chatCopyOf(s.data.pcCopy))?.entrust(draftId).catch(() => undefined);
-    queue.noteCmd(`cmd-${cmd.cmdId}`, entrustNote(s.pc, `${cp.name} 세금계산서 ${won(total)}`));
+    queue.noteCmd(`cmd-${cmd.cmdId}`);
     void s.sync();
     return true;
   };
@@ -63,7 +60,7 @@ export function useEntrustAmend(): (card: AmendCard) => Promise<boolean> {
       await s.update((d) => ({ ...d, cmds: (d.cmds ?? []).filter((c) => c.cmdId !== cmd.cmdId) })).catch(() => undefined);
       return false;
     }
-    queue.noteCmd(`cmd-${cmd.cmdId}`, entrustNote(s.pc, `${o.counterpartName} 수정세금계산서`));
+    queue.noteCmd(`cmd-${cmd.cmdId}`);
     void s.sync();
     return true;
   };
@@ -92,7 +89,7 @@ export function useEntrustCert(): (cert: PhoneCertDraft) => Promise<boolean> {
       await s.update((d) => ({ ...d, cmds: (d.cmds ?? []).filter((c) => c.cmdId !== cmd.cmdId) })).catch(() => undefined);
       return false;
     }
-    queue.noteCmd(`cmd-${cmd.cmdId}`, null);
+    queue.noteCmd(`cmd-${cmd.cmdId}`);
     void s.sync();
     return true;
   };

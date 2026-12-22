@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { BackHandler, TextInput, View } from 'react-native';
+import { Alert, BackHandler, TextInput, View } from 'react-native';
 import { byName, byRecent, findCustomer, searchCustomers, type Customer } from '../book';
 import { validBizNo } from '../capture/parser';
 import { useCustomers } from '../customers';
@@ -57,9 +57,9 @@ export function CustomersScreen({ go, onIssue, preview }: { go: (to: HomeRoute) 
   }, [q.pickId, customers.list]);
 
   useEffect(() => {
-    if (view.at === 'list') return;
+    if (view.at !== 'detail') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setView(view.at === 'edit' ? { ...view, at: 'detail' } : { at: 'list' });
+      setView({ at: 'list' });
       return true;
     });
     return () => sub.remove();
@@ -276,6 +276,23 @@ function EditView({ c, onBack, onSave }: { c: Customer; onBack: () => void; onSa
   const [failed, setFailed] = useState(false);
   const badEmail = email.trim() !== '' && !EMAIL.test(email.trim());
   const [emailLeft, setEmailLeft] = useState(false);
+  const dirty = name !== c.name || rep !== (c.rep ?? '') || email !== '' || item !== (c.item ?? '');
+  const leave = () => {
+    if (!dirty) return onBack();
+    Alert.alert('저장하지 않고 나갈까요?', undefined, [
+      { text: '계속 고치기', style: 'cancel' },
+      { text: '나가기', style: 'destructive', onPress: onBack },
+    ]);
+  };
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      leaveRef.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
   const save = async () => {
     if (badEmail) return setEmailLeft(true);
     setBusy(true);
@@ -286,7 +303,7 @@ function EditView({ c, onBack, onSave }: { c: Customer; onBack: () => void; onSa
   return (
     <Screen
       title="수정"
-      onBack={onBack}
+      onBack={leave}
       backLabel="수정 그만두기"
       backText={c.name}
       gap={space.s4}
@@ -300,12 +317,7 @@ function EditView({ c, onBack, onSave }: { c: Customer; onBack: () => void; onSa
       <FormField label="받는 이메일" value={email} onChange={(v) => {
         setEmail(masked('email', v));
         setEmailLeft(false);
-      }} onLeave={() => setEmailLeft(true)} placeholder={c.emailHint ?? '세금계산서를 받을 메일'} keyboardType="email-address" maxLength={100} testID="cf-email" />
-      {badEmail && emailLeft && (
-        <T v="sub" c="attention" testID="cf-email-bad">
-          메일 주소가 맞지 않아요
-        </T>
-      )}
+      }} onLeave={() => setEmailLeft(true)} bad={badEmail && emailLeft ? '메일 주소가 맞지 않아요' : undefined} placeholder={c.emailHint ?? '세금계산서를 받을 메일'} keyboardType="email-address" maxLength={100} testID="cf-email" />
       <FormField label="품목" value={item} onChange={setItem} maxLength={60} returnKeyType="done" testID="cf-item" />
     </Screen>
   );

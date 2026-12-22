@@ -360,7 +360,8 @@ export function jobOf(c: PhoneCmd): Job {
   if (needsRedate(c)) return { ...base, state: 'phoneWaiting', wait: 'newDay', waitDay: c.req.day };
   if (busyWaiting(c)) return { ...base, state: 'phoneWaiting', wait: 'pcBusy' };
   const run = runViewOf(c);
-  if (!run) return { ...base, state: 'entrusted', ...(leftPhone(c) ? { sent: true } : {}) };
+  if (!run) return { ...base, state: 'entrusted', out: c.queuedAt ? 'queued' : 'held', ...(leftPhone(c) ? { sent: true } : {}) };
+  if (!c.ack && !c.phase && run.kind === 'running') return { ...base, state: 'running', run, out: 'sent' };
   const gate = c.phase === 'approve' ? openGate(c) : null;
   if (gate && run.kind === 'running') return { ...base, state: 'approval', run, gate };
   const reason = c.phase === 'approve' && c.code ? PC_CODE_REASON[c.code] : undefined;

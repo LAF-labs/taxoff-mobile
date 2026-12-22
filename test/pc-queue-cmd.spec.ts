@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { entrustNote } from '../src/net/pcWhy.ts';
+import { outLine } from '../src/net/pcWhy.ts';
 import { actionFor } from '../src/queue.ts';
 import { cmdsToQueue, jobOf, type PhoneCmd } from '../src/phoneCmd.ts';
 
@@ -16,18 +16,23 @@ describe('PC가 꺼져 있을 때 맡긴 발급을 큐로', () => {
     const old = cmd({ queuedAt: NOW - 25 * 3_600_000 });
     assert.deepEqual(cmdsToQueue([fresh, sent, acked, queued, old], 86_400_000, NOW).map((c) => c.cmdId), [fresh.cmdId, old.cmdId]);
   });
+});
+
+describe('맡긴 일이 어디까지 갔는지', () => {
+  const line = (pc: string, o: Partial<PhoneCmd>) => outLine(pc, jobOf(cmd({ createdAt: Date.now(), req: { ...cmd().req, day: '2999-01-01' }, ...o })).out!).text;
+  it('PC에 닿은 것이 아니면 보냈다고 하지 않는다', () => {
+    assert.equal(line('online', {}), 'PC로 보내는 중');
+    assert.equal(line('offline', {}), '아직 못 보냈어요. 연결되면 바로 보내요');
+    assert.equal(line('offline', { queueTriedAt: 1 }), '아직 못 보냈어요. 연결되면 바로 보내요');
+    assert.equal(line('queued', { queuedAt: 1 }), '맡겼어요. PC가 켜지면 바로 발급해요');
+    assert.equal(line('offline', { sentAt: 1 }), 'PC 답을 기다리는 중');
+    assert.equal(line('relink', {}), '다시 연결하면 바로 발급해요');
+    assert.equal(jobOf(cmd({ sentAt: 1, ack: 'accepted', runId: 'r' })).out, undefined);
+  });
   it('큐에 넣다가 답을 못 받은 일은 취소하지 못하고, 같은 번호로 다시 넣는다', () => {
     const c = cmd({ createdAt: Date.now(), queueTriedAt: 1 });
     assert.equal(actionFor(jobOf(c), 'entrusted'), null);
     assert.equal(actionFor(jobOf(cmd({ createdAt: Date.now() })), 'entrusted')?.key, 'cancel');
     assert.deepEqual(cmdsToQueue([c], 86_400_000).map((x) => x.cmdId), [c.cmdId]);
-  });
-});
-
-describe('맡긴 발급의 한 줄', () => {
-  it('PC가 꺼져 있으면 켜지는 대로 발급하고, 연결이 풀렸으면 다시 연결하라고 한다', () => {
-    assert.equal(entrustNote('online', 'A상사 세금계산서 1,100원'), null);
-    assert.equal(entrustNote('offline', 'A상사 세금계산서 1,100원'), 'A상사 세금계산서 1,100원을 맡겼어요. PC가 켜지면 바로 발급해요');
-    assert.equal(entrustNote('relink', 'A상사 세금계산서 1,100원'), 'A상사 세금계산서 1,100원을 이 폰에 두었어요. 다시 연결하면 바로 발급해요');
   });
 });

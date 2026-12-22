@@ -19,7 +19,6 @@ import { FeedbackSheet } from './FeedbackSheet';
 import { NotifyScreen } from './NotifyScreen';
 
 const HELP = {
-  guide: `${PUBLIC_ORIGIN}/guide/`,
   privacy: `${PUBLIC_ORIGIN}/privacy/`,
   terms: `${PUBLIC_ORIGIN}/terms/`,
 } as const;
@@ -131,7 +130,6 @@ export function SettingsScreen({
         </Group>
 
         <Group title="도움말">
-          <Row testID="settings-guide" label="사용 안내" onPress={open(HELP.guide)} />
           <Row testID="settings-feedback" label="의견 보내기" onPress={() => setFeedback(true)} />
           <Row testID="settings-terms" label="이용약관" onPress={open(HELP.terms)} />
           <Row testID="settings-privacy" label="개인정보 처리방침" onPress={open(HELP.privacy)} />
