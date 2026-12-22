@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from 'react';
-import { Animated, Easing, PanResponder, ScrollView, StyleSheet, View, useColorScheme, type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Animated, Easing, PanResponder, ScrollView, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import markDark from '../../assets/splash-icon-dark.png';
-import markLight from '../../assets/splash-icon.png';
+import mark from '../../assets/splash-icon.png';
 import { TextCapContext, space, usePalette, useReducedMotion } from '../theme';
 import { Button, T } from '../ui/kit';
 import { FIRST_RUN_STEPS, OnbArt, OnbFit, OnbFoot, OnbHead, OnbTop } from '../ui/onboard';
@@ -151,11 +150,10 @@ const SPLASH_BREATH_MS = 1500;
 
 function SplashCover({ cover, breath }: { cover: Animated.Value; breath: Animated.Value }) {
   const p = usePalette();
-  const dark = useColorScheme() === 'dark';
   return (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, st.cover, { backgroundColor: p.canvas, opacity: cover }]} testID="splash-cover">
       <Animated.Image
-        source={dark ? markDark : markLight}
+        source={mark}
         accessible={false}
         style={[
           st.splashMark,

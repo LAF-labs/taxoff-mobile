@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, Image, StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
+import mark from '../../assets/splash-icon.png';
 import { radius, space, usePalette, useReducedMotion, type Palette } from '../theme';
 import { T } from './kit';
-import { OnbChip, OnbIcon, OnbRow, OnbSurface, OnbTile, rise, stamp, useCycle, useOnce, useSwing } from './onboard';
+import { OnbChip, OnbIcon, OnbRow, OnbSurface, rise, stamp, useCycle, useOnce, useSwing } from './onboard';
 
 type V = Animated.Value;
 const clamp = 'clamp' as const;
@@ -153,7 +154,7 @@ export function DocsArt({ active }: { active: boolean }) {
   return (
     <View style={st.fill} accessible accessibilityLabel="사업자등록증명이 문서함에 들어왔다는 알림">
       <Animated.View style={[st.note, { backgroundColor: p.overlay, shadowColor: p.camera }, note]}>
-        <OnbTile kind="mark" tone="ink" size={32} />
+        <Image source={mark} style={st.noteMark} accessible={false} />
         <View style={st.grow}>
           <T v="label" style={st.semi}>
             사업자등록증명이 왔어요
@@ -326,6 +327,7 @@ const st = StyleSheet.create({
   month: { flex: 1, alignItems: 'center', gap: 6 },
   pair: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 86 },
   bar: { width: 10, borderTopLeftRadius: radius.xs, borderTopRightRadius: radius.xs, transformOrigin: 'bottom' },
+  noteMark: { width: 32, height: 32 },
   note: { position: 'absolute', zIndex: 3, top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: space.s3 - 2, paddingVertical: space.s3, paddingHorizontal: space.s3 + 2, borderRadius: radius.xl, shadowOpacity: 0.1, shadowRadius: 15, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
   list: { marginTop: 64, padding: space.s3 - 2, gap: 2, borderRadius: radius.xl },
   listTitle: { fontWeight: '700', paddingHorizontal: space.s2, paddingTop: space.s1 + 2, paddingBottom: space.s2 },

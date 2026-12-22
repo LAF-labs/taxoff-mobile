@@ -61,7 +61,7 @@
           "resizeMode": "contain",
           "backgroundColor": "#FCFCFC",
           "dark": {
-            "image": "./assets/splash-icon-dark.png",
+            "image": "./assets/splash-icon.png",
             "backgroundColor": "#181819"
           }
         }
@@ -109,6 +109,8 @@
       [
         "expo-notifications",
         {
+          "icon": "./assets/notification-icon.png",
+          "color": "#0064D4",
           "enableBackgroundRemoteNotifications": false
         }
       ],
