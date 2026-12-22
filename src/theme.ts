@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { AccessibilityInfo, useColorScheme, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, useColorScheme, useWindowDimensions, type TextStyle } from 'react-native';
 
 const light = {
   canvas: '#FCFCFC',
@@ -119,6 +119,9 @@ export const type = {
   sas: { fontSize: 40, lineHeight: 48, fontWeight: '600' as const, fontVariant: tnum, letterSpacing: 8 },
 };
 export type TypeName = keyof typeof type;
+
+/** 한 줄 입력칸의 글. iOS는 입력칸 글의 줄 높이를 가운데로 맞추지 않아(RCTApplyBaselineOffset은 Text만), 줄 높이를 주면 글이 아래로 처진다. */
+export const oneLine = ({ lineHeight: _, ...t }: TextStyle): TextStyle => t;
 
 export const MAX_FONT_SCALE = 1.6;
 export const textScale = { web: 1 };

@@ -1,6 +1,6 @@
 import { Children, isValidElement, useContext, useEffect, useId, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from 'react-native';
-import { LARGE_TEXT, MAX_FONT_SCALE, radius, size, space, type, useDrawnScale, usePalette } from '../theme';
+import { LARGE_TEXT, MAX_FONT_SCALE, oneLine, radius, size, space, type, useDrawnScale, usePalette } from '../theme';
 import { FieldTouched } from './fieldInView';
 import { useFieldFace } from './form';
 import { Chevron, OnCard, T, tap } from './kit';
@@ -204,7 +204,7 @@ export function CardInput({ value, onChange, label, placeholder, keyboardType, a
         selectionColor={p.accent}
         editable={editable}
         inputAccessoryViewID={pad ? doneId : undefined}
-        style={[plain ? type.subValue : type.subFigure, st.inText, { color: p.ink }, noOutline]}
+        style={[oneLine(plain ? type.subValue : type.subFigure), st.inText, { color: p.ink }, noOutline]}
       />
       {suffix && value !== '' && <T v={plain ? 'subValue' : 'subFigure'}>{suffix}</T>}
       {pad && <KeyboardDone id={doneId} />}

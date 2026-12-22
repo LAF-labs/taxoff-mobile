@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View,
+  ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View,
   type AccessibilityRole, type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
@@ -77,14 +77,10 @@ export function Screen({
       )}
       {}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={footer && Platform.OS === 'ios' ? 'padding' : undefined} enabled={!!footer}>
-      {scroll && cta ? (
-        <KeyboardAwareScrollView bottomOffset={CTA_SPACE} contentContainerStyle={[st.content, top, { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
+      {scroll ? (
+        <KeyboardAwareScrollView enabled={!footer} bottomOffset={cta ? CTA_SPACE : space.s5} contentContainerStyle={[st.content, top, !footer && { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
           {children}
         </KeyboardAwareScrollView>
-      ) : scroll ? (
-        <ScrollView contentContainerStyle={[st.content, top, !footer && { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets={!footer}>
-          {children}
-        </ScrollView>
       ) : (
         <View style={[st.content, top, { flex: 1 }, !footer && { paddingBottom: bottom }]}>{children}</View>
       )}
