@@ -26,6 +26,12 @@ const sum = (xs: readonly number[]) => xs.reduce((n, x) => n + x, 0);
 const monthBack = (month: string, n: number) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 - n, 1)).toISOString().slice(0, 7);
 const approvalNo = (day: string, n: number) => `${day.replace(/-/g, '')}-41000000-${String(n).padStart(8, '0')}`;
 
+/** 처음부터 있던 계산서 여섯 장 가운데 넷은 아직 받지 않았고, 그중 넷째(도담카페)는 기한이 지났다. 둘러보기에서 낸 것은 모두 받을 돈이다. */
+export function tourOwed(approval: string | null | undefined): 'due' | 'late' | 'paid' {
+  const n = PARTNERS.findIndex((p, i) => approval?.endsWith(`-41000000-${String(i + 1).padStart(8, '0')}`));
+  return n === 3 ? 'late' : n > 3 ? 'paid' : 'due';
+}
+
 function rank(names: readonly string[], total: number, partners: boolean): CopyRank {
   const weights = names.map((_, i) => names.length - i);
   const all = sum(weights) + 1;
