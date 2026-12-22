@@ -389,7 +389,7 @@ function PairedScene({ onStart, onNotMine, account, pcName }: { onStart: () => v
     <OnboardingStep
       testID="pair-done"
       title="연결됐어요"
-      body="이제 폰에서 PC에 일을 시키고, 발급을 승인하고, 영수증과 현금 매출을 보낼 수 있어요."
+      body="이제 폰에서 PC에 일을 시키고, 발급을 승인하고, 현금 매출을 보낼 수 있어요."
       action={
         <View style={st.doneActions}>
           <Button testID="pair-start" label="시작하기" onPress={onStart} />

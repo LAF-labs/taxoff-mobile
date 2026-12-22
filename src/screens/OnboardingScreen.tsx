@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactElem
 import { Animated, Easing, PanResponder, ScrollView, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import mark from '../../assets/splash-icon.png';
-import { space, usePalette, useReducedMotion } from '../theme';
+import { TextCapContext, space, usePalette, useReducedMotion } from '../theme';
 import { Button, T } from '../ui/kit';
 import { FIRST_RUN_STEPS, OnbArt, OnbFit, OnbFoot, OnbHead, OnbTop } from '../ui/onboard';
 import { DocsArt, MoneyArt, SafeArt, TalkArt } from '../ui/onboardArt';
@@ -16,7 +16,7 @@ interface Page {
 
 const ONBOARDING: Page[] = [
   { key: 'talk', title: '말로 시키면\n세금계산서가 발급돼요', line: '폰에서 보고 승인만 누르면 끝이에요', Art: TalkArt },
-  { key: 'money', title: '매출과 받을 돈을\n한눈에 보여 드려요', line: '종이 영수증도 찍어서 남겨요', Art: MoneyArt },
+  { key: 'money', title: '매출과 받을 돈을\n한눈에 보여 드려요', line: '현금 매출도 적어 남겨요', Art: MoneyArt },
   { key: 'docs', title: '증명서도 말하면\n폰으로 보내 드려요', line: '사업자등록증명, 납세증명서를 바로 받아요', Art: DocsArt },
   { key: 'safe', title: '내 정보는\n내 PC와 폰에만 둬요', line: '중요한 것은 밖으로 나가지 않아요', Art: SafeArt },
 ];
@@ -125,7 +125,11 @@ export function OnboardingScreen({ onDone, start = 0, fromSplash = false, reveal
                     <OnbHead title={pg.title} line={pg.line} active={live} />
                     <Animated.View style={[st.fill, drift]}>
                       <OnbArt active={live}>
-                        <pg.Art active={active} />
+                        <TextCapContext.Provider value={1}>
+                          <OnbFit>
+                            <pg.Art active={active} />
+                          </OnbFit>
+                        </TextCapContext.Provider>
                       </OnbArt>
                     </Animated.View>
                   </View>

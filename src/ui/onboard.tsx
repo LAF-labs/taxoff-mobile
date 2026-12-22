@@ -3,10 +3,10 @@ import { Animated, Easing, Image, Pressable, StyleSheet, View, type StyleProp, t
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import mark from '../../assets/splash-icon.png';
 import { BRAND } from '../config';
-import { motion, radius, space, usePalette, useReducedMotion, type Palette } from '../theme';
+import { TextCapContext, motion, radius, space, usePalette, useReducedMotion, type Palette } from '../theme';
 import { Chevron, T } from './kit';
 
-export type OnbIconKind = 'doc' | 'done' | 'faceid' | 'pc' | 'phone' | 'lock' | 'card' | 'camera';
+export type OnbIconKind = 'doc' | 'done' | 'faceid' | 'pc' | 'phone' | 'lock' | 'card';
 
 export function OnbIcon({ kind, color, size = 18, width = 1.7 }: { kind: OnbIconKind; color: string; size?: number; width?: number }) {
   const s = { stroke: color, strokeWidth: width, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
@@ -44,13 +44,6 @@ export function OnbIcon({ kind, color, size = 18, width = 1.7 }: { kind: OnbIcon
         </>
       )}
       {kind === 'card' && <Path d="M3 7h18v11H3zM3 11h18" {...s} />}
-      {kind === 'camera' && (
-        <>
-          <Rect x={3} y={7} width={18} height={13} rx={2} {...s} />
-          <Circle cx={12} cy={13.5} r={3.5} {...s} />
-          <Path d="M9 7l1.5-3h3L15 7" {...s} />
-        </>
-      )}
     </Svg>
   );
 }
@@ -168,9 +161,11 @@ export function OnbHead({ title, line, active = true }: { title: string; line: s
   return (
     <View style={st.head}>
       <Animated.View style={rise(a)}>
-        <T v="hero" role="header">
-          {title}
-        </T>
+        <TextCapContext.Provider value={TITLE_TEXT_CAP}>
+          <T v="hero" role="header">
+            {title}
+          </T>
+        </TextCapContext.Provider>
       </Animated.View>
       <Animated.View style={rise(b)}>
         <T v="body" c="ink2">
@@ -308,6 +303,7 @@ export function OnbFoot({ index, total, children, bottom }: { index?: number; to
 export const FIRST_RUN_STEPS = 5;
 export const STEP_PAIR = 4;
 const ART_HEIGHT = 380;
+const TITLE_TEXT_CAP = 1.15;
 
 const st = StyleSheet.create({
   top: { height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: space.s5, paddingRight: space.s2 },
