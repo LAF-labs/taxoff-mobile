@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Image, Pressable, StyleSheet, View, useColorScheme, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Easing, Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import markDark from '../../assets/splash-icon-dark.png';
-import markLight from '../../assets/splash-icon.png';
+import mark from '../../assets/splash-icon.png';
 import { BRAND } from '../config';
 import { motion, radius, space, usePalette, useReducedMotion, type Palette } from '../theme';
 import { Chevron, T } from './kit';
 
-export type OnbIconKind = 'doc' | 'done' | 'faceid' | 'pc' | 'phone' | 'lock' | 'card' | 'camera' | 'mark';
+export type OnbIconKind = 'doc' | 'done' | 'faceid' | 'pc' | 'phone' | 'lock' | 'card' | 'camera';
 
 export function OnbIcon({ kind, color, size = 18, width = 1.7 }: { kind: OnbIconKind; color: string; size?: number; width?: number }) {
   const s = { stroke: color, strokeWidth: width, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
@@ -52,7 +51,6 @@ export function OnbIcon({ kind, color, size = 18, width = 1.7 }: { kind: OnbIcon
           <Path d="M9 7l1.5-3h3L15 7" {...s} />
         </>
       )}
-      {kind === 'mark' && <Path d="M8.6 5.8h4.6l2.6 2.6v8.8a1 1 0 0 1-1 1H8.6a1 1 0 0 1-1-1V6.8a1 1 0 0 1 1-1z" fill={color} />}
     </Svg>
   );
 }
@@ -113,10 +111,9 @@ export function stamp(e: Animated.Value): Animated.WithAnimatedValue<ViewStyle> 
 }
 
 export function OnbBrand() {
-  const dark = useColorScheme() === 'dark';
   return (
     <View style={st.brand} accessible accessibilityRole="header" accessibilityLabel={BRAND}>
-      <Image source={dark ? markDark : markLight} style={st.brandMark} accessible={false} />
+      <Image source={mark} style={st.brandMark} accessible={false} />
       <T v="title" style={st.brandText}>
         {BRAND}
       </T>
@@ -126,7 +123,6 @@ export function OnbBrand() {
 
 export function OnbMark({ waiting }: { waiting: boolean }) {
   const p = usePalette();
-  const dark = useColorScheme() === 'dark';
   const reduce = useReducedMotion();
   const pop = useOnce(true, reduce, 700);
   const ring = useCycle(waiting, reduce, motion.pulse, 1);
@@ -135,7 +131,7 @@ export function OnbMark({ waiting }: { waiting: boolean }) {
       {waiting && !reduce && (
         <Animated.View style={[st.markRing, { borderColor: p.accent, opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.12] }) }] }]} />
       )}
-      <Image source={dark ? markDark : markLight} style={st.mark} accessibilityIgnoresInvertColors accessible={false} />
+      <Image source={mark} style={st.mark} accessibilityIgnoresInvertColors accessible={false} />
     </Animated.View>
   );
 }
@@ -230,15 +226,15 @@ export function OnbSurface({ children, style, testID }: { children: ReactNode; s
   return <View style={[st.surface, { backgroundColor: p.canvas, borderColor: p.line }, style]} testID={testID}>{children}</View>;
 }
 
-export type TileTone = 'plain' | 'accent' | 'ink';
+export type TileTone = 'plain' | 'accent';
 type AStyle = Animated.WithAnimatedValue<StyleProp<ViewStyle>>;
 
-export function OnbTile({ kind, tone = 'plain', size = 36 }: { kind: OnbIconKind; tone?: TileTone; size?: number }) {
+function OnbTile({ kind, tone = 'plain' }: { kind: OnbIconKind; tone?: TileTone }) {
   const p = usePalette();
-  const bg = tone === 'accent' ? p.accentSoft : tone === 'ink' ? p.ink : p.tint;
-  const fg = tone === 'accent' ? p.accent : tone === 'ink' ? p.canvas : p.ink;
+  const bg = tone === 'accent' ? p.accentSoft : p.tint;
+  const fg = tone === 'accent' ? p.accent : p.ink;
   return (
-    <View style={[st.tile, { width: size, height: size, backgroundColor: bg }]}>
+    <View style={[st.tile, { backgroundColor: bg }]}>
       <OnbIcon kind={kind} color={fg} size={18} />
     </View>
   );
@@ -333,7 +329,7 @@ const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingVertical: space.s3, paddingHorizontal: space.s3 + 2 },
   rowText: { flex: 1 },
   regular: { fontWeight: '400' },
-  tile: { borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   chipWrap: { alignSelf: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 36, paddingVertical: space.s1, paddingHorizontal: space.s3 + 2, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth },
   chipText: { flexShrink: 1 },
