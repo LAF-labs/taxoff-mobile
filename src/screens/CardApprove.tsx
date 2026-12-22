@@ -24,7 +24,7 @@ export function CardApprove({ job, gate, onDetail, now: fixedNow }: { job: Job; 
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [fixedNow]);
-  const key = useMemo(() => approvalKeyFor(job.id, q.approval.attest), [job.id, q.approval.attest]);
+  const key = useMemo(() => approvalKeyFor(s.px, job.id, q.approval.attest), [s.px, job.id, q.approval.attest]);
   const state = sheetState(gate, { now, openedAt: openedAt - 1000, attest: q.approval.attest, iosAllowed: q.approval.iosAllowed, acked: new Set(), inDoubt: job.state === 'verify' });
   const r = readGate(gate);
   const direct = state.kind === 'open' && !state.needsAck;

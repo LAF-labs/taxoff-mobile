@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import { AccessibilityInfo, Animated, Easing, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { ReplyGlyph, SwipeReply } from '../ui/SwipeReply';
@@ -9,9 +9,11 @@ import { bubbleGroup, chatFromData, clockRange, stampBefore, stateOf, type ChatC
 import { useOfflineChat, type OfflineChatView, type ReplyTo } from '../offline/useOfflineChat';
 import type { PhoneScreen, ReactionId } from '@sax/chat-core';
 import { BRAND } from '../config';
+import { useRedraft } from './IssueSheet';
 import { useQueue, type DraftEdit } from '../queueStore';
+import { AiConsent } from './AiConsent';
 import { RunCard } from './RunCard';
-import { Actions, AmountEdit, Card as ShownCard, CardInput, KeyboardDone, Kv, KvRow, TotalPick } from '../ui/card';
+import { Actions, AmountEdit, Card as ShownCard, CardInput, Kv, KvRow, TotalPick } from '../ui/card';
 import { useCustomers } from '../customers';
 import { useIssueSubmit, type IssueSubmit } from '../issueSubmit';
 import { useEntrustAmend, useEntrustCert } from '../entrust';
@@ -27,9 +29,10 @@ import { useSession } from '../session';
 import { dayLabel } from '../net/pcCopy';
 import { kstDay } from '../kst';
 import type { PcStatus } from '../net/pc';
-import { MAX_FONT_SCALE, TextSizeContext, radius, size, space, textScale, type, usePalette, useReducedMotion } from '../theme';
+import { MAX_FONT_SCALE, radius, size, space, textScale, type, useDrawnScale, usePalette, useReducedMotion } from '../theme';
 import { Button, Check, Chevron, Pill, T, ago, success, tap, won, type Tone } from '../ui/kit';
-import { CAPSULE_SIDE, Capsule, DOWN_GAP, DownButton, FloatPill, ShellTop, TOP_SPACE, useKeyboardShown } from '../ui/float';
+import { CAPSULE_SIDE, Capsule, DOWN_GAP, DOWN_SIZE, DownButton, FloatPill, ShellTop, TOP_SPACE, useKeyboardShown } from '../ui/float';
+import { FieldTouched, useFieldInView } from '../ui/fieldInView';
 
 export type HomeRoute = 'pair' | 'capture' | 'cash' | 'settings' | 'devices' | 'issue' | 'queue' | 'inbox' | 'run' | 'bizreg';
 
@@ -89,10 +92,10 @@ const FOLLOW_PX = 80;
 const KEEP_POSITION = { minIndexForVisible: 0, autoscrollToTopThreshold: FOLLOW_PX } as const;
 const SHOW_END_PX = 160;
 
-export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false, focusAfter, onIssue, onDocs }: { go: (to: HomeRoute) => void; onIssue?: () => void; onDocs?: () => void; chat?: ChatItem[]; draft?: string; phone?: OfflineChatView; menu?: boolean; focusAfter?: number }) {
+export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false, focusAfter, onIssue, onDocs, onTour }: { go: (to: HomeRoute) => void; onTour?: () => void; onIssue?: () => void; onDocs?: () => void; chat?: ChatItem[]; draft?: string; phone?: OfflineChatView; menu?: boolean; focusAfter?: number }) {
   const s = useSession();
   const p = usePalette();
-  useContext(TextSizeContext);
+  const drawn = useDrawnScale();
   const paired = !!s.data.pair;
   const q = useQueue();
   const inset = useSafeAreaInsets();
@@ -126,7 +129,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
     }
     const a = splitAmount(d.amount, d.vat === 'included' ? 'incl' : 'excl');
     if (a.supply <= 0) return 'sent';
-    const sent = await submitIssue({ cp, item: d.item ?? '', a, draftId: d.phone ? d.phone.draftId : d.id });
+    const sent = await submitIssue({ cp, item: d.item ?? '', a, draftId: d.phone ? d.phone.draftId : d.id, itemId });
     if (sent === 'sent' && d.phone) q.markSent(itemId);
     return sent;
   };
@@ -143,12 +146,13 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
   const certFrom = (it: Extract<ChatItem, { kind: 'msg' }>) => ({
     change: (c: PhoneCertDraft) => void offline.update?.({ ...it, card: { ...it.card!, cert: c } }),
     issue: async (c: PhoneCertDraft): Promise<boolean> => {
-      if (!(await entrustCert(c))) return false;
+      if (!(await entrustCert(c, it.id))) return false;
       await offline.update?.({ ...it, card: { ...it.card!, cert: c, sent: true } });
       return true;
     },
   });
   const list = useRef<FlatList<ChatItem>>(null);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [barH, setBarH] = useState(0);
   const y = useRef(0);
   const [endBtn, setEndBtn] = useState<null | 'end' | 'new'>(null);
@@ -165,8 +169,15 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
   };
   const toEnd = () => {
     setEnd(null);
+    fieldView.moved();
     list.current?.scrollToOffset({ offset: 0, animated: true });
   };
+  const frame = useRef<ComponentRef<typeof View>>(null);
+  const fieldView = useFieldInView({
+    frame, top: topPad, bottom: barH + DOWN_SIZE, skip: input,
+    at: () => y.current,
+    scrollTo: (to, animated) => list.current?.scrollToOffset({ offset: Math.max(0, to), animated }),
+  });
   const webNode = () => (Platform.OS === 'web' ? (list.current?.getScrollableNode?.() as HTMLElement | undefined) : undefined);
   const anchor = useRef<{ el: Element; top: number } | null>(null);
   const catchAnchor = () => {
@@ -201,11 +212,15 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
   const phoneAnswers = pcOff && canSend;
   const carded = new Set(q.notes.flatMap((n) => (n.kind === 'run' ? [n.jobId] : [])));
   const cmdRuns: ChatItem[] = q.jobs
-    .filter((j) => j.id.startsWith('cmd-') && j.run && !carded.has(j.id))
+    .filter((j) => j.id.startsWith('cmd-') && !carded.has(j.id))
     .map((j) => ({ kind: 'run', id: `run-${j.id}`, at: j.createdAt, jobId: j.id }));
-  const items = [...(chat ?? chatFromData(s.data)), ...q.notes, ...cmdRuns, ...mine, ...(chat && !phone ? [] : offline.items)].sort((a, b) => at(a) - at(b));
+  const entrusted = new Set(q.jobs.flatMap((j) => j.itemId ?? []));
+  const items = [...(chat ?? chatFromData(s.data)), ...q.notes, ...cmdRuns, ...mine, ...(chat && !phone ? [] : offline.items)]
+    .flatMap((it) => (it.kind === 'msg' && it.card && entrusted.has(it.id) ? (it.text === undefined ? [] : [{ ...it, card: undefined }]) : [it]))
+    .sort((a, b) => at(a) - at(b));
   const data = [...items].reverse();
   const last = items.at(-1);
+  const newestCard = items.filter((it) => it.kind === 'msg' && it.card).at(-1)?.id;
   const lastId = last?.id ?? '';
   const seen = useRef<string | null>(null);
   const dataRef = useRef(data);
@@ -230,7 +245,6 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
     if (last.kind === 'msg' && last.from === 'me') toEnd();
     else if (y.current > FOLLOW_PX) setEnd('new');
   }, [lastId]);
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
   useEffect(() => {
     if (focusAfter === undefined) return;
     const a = setTimeout(() => input.current?.focus(), focusAfter);
@@ -258,10 +272,11 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
     <SafeAreaView edges={['left', 'right']} style={[st.fill, { backgroundColor: p.canvas }]} testID="home">
       {}
       <KeyboardAvoidingView style={st.fill} behavior="translate-with-padding">
-        <View style={st.fill}>
+        <FieldTouched.Provider value={fieldView.touched}>
+        <View ref={frame} style={st.fill} onLayout={fieldView.later}>
         {!paired || items.length === 0 ? (
           <ScrollView style={st.fill} contentContainerStyle={[st.chat, { paddingTop: topPad }, !paired ? { justifyContent: 'center' } : { paddingBottom: space.s4 + barH }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" testID="chat">
-            {!paired ? <Intro onPair={() => go('pair')} /> : relink ? <RelinkCard onRelink={() => go('pair')} /> : <Starter phoneAnswers={phoneAnswers} partner={recentCounterparties(customers.counterparties, 1)[0]?.name ?? customers.counterparties[0]?.name ?? null} onPick={send} />}
+            {!paired ? <Intro onPair={() => go('pair')} onTour={onTour} /> : relink ? <RelinkCard onRelink={() => go('pair')} /> : <Starter phoneAnswers={phoneAnswers} partner={recentCounterparties(customers.counterparties, 1)[0]?.name ?? customers.counterparties[0]?.name ?? null} onPick={send} />}
           </ScrollView>
         ) : (
           <FlatList
@@ -276,6 +291,8 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
             onScroll={onScroll}
+            onContentSizeChange={() => fieldView.reveal(false)}
+            onScrollBeginDrag={fieldView.moved}
             onEndReached={offline.loadOlder}
             onEndReachedThreshold={0.5}
             scrollEventThrottle={16}
@@ -313,7 +330,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
                   {it.kind === 'run' ? (
                     <RunItem jobId={it.jobId} go={go} onDocs={onDocs} />
                   ) : (
-                    <Item it={it} group={bubbleGroup(items, i)} onRetry={(id) => void offline.retry(id)} retryOff={offline.busy} openDrafts={offline.openDrafts} onIssue={issueFrom} onAmend={offline.update ? amendFrom : undefined} onCert={offline.update ? certFrom : undefined} cpOf={cpOf} stale={s.pc === 'stale'} onHold={setHeld} onReply={canSend ? startReply : undefined} />
+                    <Item it={it} newest={it.id === newestCard} group={bubbleGroup(items, i)} onRetry={(id) => void offline.retry(id)} retryOff={offline.busy} openDrafts={offline.openDrafts} onIssue={issueFrom} onAmend={offline.update ? amendFrom : undefined} onCert={offline.update ? certFrom : undefined} cpOf={cpOf} stale={s.pc === 'stale'} onHold={setHeld} onReply={canSend ? startReply : undefined} />
                   )}
                 </View>
               );
@@ -338,7 +355,6 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
                   }}
                   testID="chip-issue"
                 />
-                <MenuRow label="증빙 찍기" hint="영수증이나 종이 세금계산서를 찍어 PC로 보내요" onPress={() => quick('capture')} testID="go-capture" />
                 <MenuRow label="현금 매출 적기" hint="현금으로 받은 돈을 적어 둬요" onPress={() => quick('cash')} testID="go-cash" />
               </View>
             )}
@@ -397,6 +413,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
                   type.body,
                   textScale.web !== 1 && { fontSize: type.body.fontSize * textScale.web, lineHeight: type.body.lineHeight * textScale.web },
                   st.input,
+                  { minHeight: Math.max(PLUS, type.body.lineHeight * drawn + 2 * INPUT_PAD) },
                   { color: p.ink },
                 ]}
               />
@@ -405,7 +422,17 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
           </View>
         )}
         </View>
+        </FieldTouched.Provider>
       </KeyboardAvoidingView>
+      {offline.consent && (
+        <AiConsent
+          onYes={() => void offline.consent!.yes()}
+          onClose={() => {
+            setText(offline.consent!.text);
+            offline.consent!.no();
+          }}
+        />
+      )}
       {held && (
         <HoldOverlay
           held={held}
@@ -447,6 +474,8 @@ export interface Held {
   corners: Record<string, number>;
 }
 
+const PLUS = 38;
+const INPUT_PAD = 7;
 const PICKS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const BAR_H = 52;
 const ROW_H = 48;
@@ -553,23 +582,24 @@ function NewReply({ fresh, onPress, lift }: { fresh: boolean; onPress: () => voi
   );
 }
 
-const SCREEN_LABEL: Record<PhoneScreen, string> = { capture: '증빙 찍기', cash: '현금 매출 적기', bizreg: '사업자등록증 찍기', issue: '세금계산서 발급' };
+const SCREEN_LABEL: Record<PhoneScreen, string> = { cash: '현금 매출 적기', bizreg: '사업자등록증 찍기', issue: '세금계산서 발급' };
 
 const CANT_SEND_TEXT = '이 폰에서는 아직 대화를 보낼 수 없어요. 앱을 다시 열거나 설정에서 PC 연결을 확인해 주세요.';
 
 const at = (it: ChatItem) => (it.kind === 'merged' ? it.from : it.at);
 
-function Intro({ onPair }: { onPair: () => void }) {
+function Intro({ onPair, onTour }: { onPair: () => void; onTour?: () => void }) {
   return (
     <ShownCard title="먼저 PC와 연결해 주세요" testID="unpaired">
       <T v="sub" c="ink2">
         PC의 {BRAND} 왼쪽 아래 [폰{'\u00A0'}연결]을 누르면 QR이 떠요. 이 폰으로 찍으면 끝나요.
       </T>
       <T v="sub" c="ink2">
-        연결하면 PC에 일을 시키고, 발급을 승인하고, 영수증과 현금 매출을 보낼 수 있어요.
+        연결하면 PC에 일을 시키고, 발급을 승인하고, 현금 매출을 보낼 수 있어요.
       </T>
       <Actions>
         <Button testID="go-pair" label="PC와 연결" onPress={onPair} />
+        {onTour && <Button testID="go-tour" kind="secondary" label="둘러보기" onPress={onTour} />}
       </Actions>
     </ShownCard>
   );
@@ -577,8 +607,9 @@ function Intro({ onPair }: { onPair: () => void }) {
 
 function RunItem({ jobId, go, onDocs }: { jobId: string; go: (to: HomeRoute) => void; onDocs?: () => void }) {
   const q = useQueue();
+  const redraft = useRedraft();
   const job = q.jobs.find((j) => j.id === jobId);
-  if (!job?.run) return null;
+  if (!job) return null;
   const open = (to: 'run') => {
     q.setFocus(job.id);
     go(to);
@@ -588,17 +619,27 @@ function RunItem({ jobId, go, onDocs }: { jobId: string; go: (to: HomeRoute) => 
       job={job}
       compact
       onOpen={() => open('run')}
-      onAction={(a) => q.runAction(job.id, a)}
+      onAction={(a) => (a === 'retryPrepare' && job.pcOnly ? redraft(job.id) : q.runAction(job.id, a))}
       onApprove={() => q.openSheet(job.id)}
       onDocs={onDocs}
+      onQueue={(a) => q.act(job.id, a)}
     />
   );
 }
 
-function Item({ it, group, onRetry, retryOff, openDrafts, onIssue, onAmend, onCert, cpOf, stale, onHold, onReply }: { it: Exclude<ChatItem, { kind: 'run' }>; group: { first: boolean; last: boolean }; onRetry: (noteId: string) => void; retryOff?: boolean; openDrafts?: ReadonlySet<string>; onIssue: OnIssue; onAmend?: OnAmend; onCert?: OnCert; cpOf: (id: string) => Counterparty | null; stale: boolean; onHold: (h: Held) => void; onReply?: (r: ReplyTo) => void }) {
+const openedItems = new Set<string>();
+/** 자판이나 고르는 시트를 스스로 여는 것은 새로 온 카드 하나, 처음 한 번뿐이다. 화면에 다시 들어와 옛 카드까지 함께 그려질 때 옛 카드가 자판을 가져가면 다른 거래처에 금액이 들어간다. */
+function useOpenNow(id: string, newest: boolean): boolean {
+  const [open] = useState(() => newest && !openedItems.has(id));
+  useEffect(() => void openedItems.add(id), [id]);
+  return open;
+}
+
+function Item({ it, newest, group, onRetry, retryOff, openDrafts, onIssue, onAmend, onCert, cpOf, stale, onHold, onReply }: { it: Exclude<ChatItem, { kind: 'run' }>; newest: boolean; group: { first: boolean; last: boolean }; onRetry: (noteId: string) => void; retryOff?: boolean; openDrafts?: ReadonlySet<string>; onIssue: OnIssue; onAmend?: OnAmend; onCert?: OnCert; cpOf: (id: string) => Counterparty | null; stale: boolean; onHold: (h: Held) => void; onReply?: (r: ReplyTo) => void }) {
   const p = usePalette();
   const q = useQueue();
   const bubble = useRef<ComponentRef<typeof Pressable>>(null);
+  const openNow = useOpenNow(it.id, newest);
   if (it.kind === 'merged') {
     return (
       <View style={st.mergedWrap} testID="chat-merged">
@@ -675,12 +716,13 @@ function Item({ it, group, onRetry, retryOff, openDrafts, onIssue, onAmend, onCe
       {it.card && (
         <View style={st.cardSlot}>
           {it.card.amend ? (
-            <AmendCard card={it.card.amend.card} sent={it.card.sent} stale={stale} onChange={onAmend?.(it).change ?? (() => undefined)} onIssue={onAmend && !it.card.sent ? onAmend(it).issue : undefined} />
+            <AmendCard card={it.card.amend.card} openNow={openNow} sent={it.card.sent} stale={stale} onChange={onAmend?.(it).change ?? (() => undefined)} onIssue={onAmend && !it.card.sent ? onAmend(it).issue : undefined} />
           ) : it.card.cert ? (
             <CertCard cert={it.card.cert} sent={it.card.sent} onChange={onCert?.(it).change ?? (() => undefined)} onIssue={onCert && !it.card.sent ? onCert(it).issue : undefined} />
           ) : (
             <Card
               card={it.card}
+              openNow={openNow}
               onIssue={(it.card.draft?.phone ? !it.card.sent : it.card.draft && (!openDrafts || openDrafts.has(it.card.draft.id))) ? (d) => onIssue(d, it.id) : undefined}
               cp={it.card.draft ? cpOf(it.card.draft.counterpartyId) : null}
               stale={stale}
@@ -827,8 +869,8 @@ type OnCardIssue = (d: Draft) => Promise<IssueSubmit>;
 type OnAmend = (it: Extract<ChatItem, { kind: 'msg' }>) => { change: (c: AmendState) => void; issue: (c: AmendState) => Promise<AmendIssue> };
 type OnCert = (it: Extract<ChatItem, { kind: 'msg' }>) => { change: (c: PhoneCertDraft) => void; issue: (c: PhoneCertDraft) => Promise<boolean> };
 
-function Card({ card, onIssue, cp, stale, edited, onEdit }: { card: ChatCard; onIssue?: OnCardIssue; cp: Counterparty | null; stale: boolean; edited?: DraftEdit; onEdit: (e: DraftEdit) => void }) {
-  if (card.draft) return <DraftCard card={card} draft={card.draft} onIssue={onIssue} cp={cp} stale={stale} edited={edited} onEdit={onEdit} />;
+function Card({ card, openNow, onIssue, cp, stale, edited, onEdit }: { card: ChatCard; openNow: boolean; onIssue?: OnCardIssue; cp: Counterparty | null; stale: boolean; edited?: DraftEdit; onEdit: (e: DraftEdit) => void }) {
+  if (card.draft) return <DraftCard card={card} openNow={openNow} draft={card.draft} onIssue={onIssue} cp={cp} stale={stale} edited={edited} onEdit={onEdit} />;
   return (
     <ShownCard kind={card.kind ?? 'doc'} title={card.title} testID="chat-card">
       {card.photo && <CardPhoto photo={card.photo} label={`${card.title} 사진`} />}
@@ -857,14 +899,13 @@ const VAT_TOTALS = [
 ];
 const digitsOf = (v: string) => Number(v.replace(/\D/g, ''));
 
-function DraftCard({ card, draft, onIssue, cp, stale, edited, onEdit }: { card: ChatCard; draft: Draft; onIssue?: OnCardIssue; cp: Counterparty | null; stale: boolean; edited?: DraftEdit; onEdit: (e: DraftEdit) => void }) {
+function DraftCard({ card, openNow, draft, onIssue, cp, stale, edited, onEdit }: { card: ChatCard; openNow: boolean; draft: Draft; onIssue?: OnCardIssue; cp: Counterparty | null; stale: boolean; edited?: DraftEdit; onEdit: (e: DraftEdit) => void }) {
   const val: DraftEdit = edited ?? { amount: draft.amount, vat: draft.vat === 'included' ? 'incl' : 'excl', item: draft.item ?? '' };
   const customers = useCustomers();
   const closed = cp?.status?.kind === 'closed' ? cp.status : null;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<Exclude<IssueSubmit, 'sent'> | null>(null);
   const [typed, setTyped] = useState(val.amount > 0 ? masked('won', String(val.amount)) : '');
-  const [typing, setTyping] = useState(false);
   const a = splitAmount(val.amount, val.vat);
   const set = (e: Partial<DraftEdit>) => onEdit({ ...val, ...e });
   const issue = async () => {
@@ -902,10 +943,8 @@ function DraftCard({ card, draft, onIssue, cp, stale, edited, onEdit }: { card: 
             set({ amount: digitsOf(v) });
           }}
           keyboardType="number-pad"
-          autoFocus={!!draft.phone && draft.amount <= 0 && !edited}
+          autoFocus={openNow && !!draft.phone && draft.amount <= 0 && !edited}
           placeholder="0원"
-          onFocus={() => setTyping(true)}
-          onDone={() => setTyping(false)}
         />
       </AmountEdit>
       {last !== undefined && val.amount <= 0 && (
@@ -947,7 +986,6 @@ function DraftCard({ card, draft, onIssue, cp, stale, edited, onEdit }: { card: 
       <Actions>
         <Button testID="card-issue" label={a.supply <= 0 ? '발급하기' : closed ? `그래도 ${won(a.total)} 발급` : `${won(a.total)} 발급하기`} onPress={() => void issue()} busy={busy} disabled={busy || stale || a.supply <= 0 || !val.item.trim()} />
       </Actions>
-      {typing && <KeyboardDone />}
     </ShownCard>
   );
 }
@@ -1060,7 +1098,7 @@ const st = StyleSheet.create({
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: CAPSULE_SIDE, paddingTop: space.s4, gap: space.s2 },
   menu: { borderRadius: radius.lg, paddingVertical: space.s1, overflow: 'hidden' },
   menuRow: { minHeight: size.row, flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingHorizontal: space.s4, paddingVertical: space.s2 },
-  plus: { width: 38, height: 38, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  plus: { width: PLUS, height: PLUS, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   send: { width: 32, height: 32, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },
   chip: { minHeight: size.hit, paddingHorizontal: space.s4, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   replyBar: { flexDirection: 'row', alignItems: 'center', gap: space.s2, borderRadius: radius.lg, paddingLeft: space.s4, paddingRight: space.s1, paddingVertical: space.s2 },
@@ -1073,5 +1111,5 @@ const st = StyleSheet.create({
   holdMenu: { position: 'absolute', minWidth: 200, borderRadius: radius.lg, paddingVertical: space.s1, overflow: 'hidden' },
   holdIcon: { width: 22, alignItems: 'center' },
   holdRow: { height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingHorizontal: space.s4 },
-  input: { flex: 1, minHeight: 38, maxHeight: 132, paddingLeft: space.s1, paddingRight: space.s2, paddingTop: 7, paddingBottom: 7 },
+  input: { flex: 1, maxHeight: 132, paddingLeft: space.s1, paddingRight: space.s2, paddingTop: INPUT_PAD, paddingBottom: INPUT_PAD },
 });

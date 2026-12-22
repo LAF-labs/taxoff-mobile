@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatItem } from '../chat';
 import { useSession } from '../session';
-import type { OfflineReply } from './chat';
+import { oneAmend, type OfflineReply } from './chat';
 import type { PhoneScreen } from '@sax/chat-core';
-import { offlineChat, setPcOnline, setVatDefault } from './device';
+import { setPcOnline, setVatDefault } from './device';
 import { ulid } from '@sax/remote';
 import { changeVatPref, vatDefaultOf, vatDefaultSaid, VAT_DEFAULT_SET_TEXT } from '../prefs';
-import { chatCopyOf } from '../net/pcCopy';
 
 export interface ReplyTo {
   id: string;
@@ -27,22 +26,21 @@ export interface OfflineChatView {
   /** 보인 항목을 바꾸거나 더해 남긴다(수정 카드에서 고친 값, 맡긴 표시, 기록 화면에서 연 수정 카드). */
   update?(item: ChatItem): Promise<void>;
   loadOlder?(): void;
+  /** AI 회사에 보내도 되는지 아직 묻지 않아 보내지 않고 둔 말. */
+  consent?: { text: string; yes(): Promise<void>; no(): void } | null;
 }
 
 const SEND_FAILED_TEXT = '연결이 잠깐 끊겨서 보내지 못했어요. 다시 보내 주세요.';
 
 export function useOfflineChat(): OfflineChatView {
   const s = useSession();
-  const pair = s.data.pair;
-  const copyRef = useRef(s.data.pcCopy);
-  copyRef.current = s.data.pcCopy;
   const pcRef = useRef(s.pc);
   pcRef.current = s.pc;
   useEffect(() => setPcOnline(() => pcRef.current === 'online'), []);
   const dataRef = useRef(s.data);
   dataRef.current = s.data;
   useEffect(() => setVatDefault(() => vatDefaultOf(dataRef.current.vatPref, dataRef.current.pcCopy)), []);
-  const chat = useMemo(() => (pair ? offlineChat(pair, s.keys, () => chatCopyOf(copyRef.current)) : null), [pair, s.keys]);
+  const chat = s.chat;
   const [log, setLog] = useState<ChatItem[]>([]);
   const [older, setOlder] = useState(0);
   const [archived, setArchived] = useState(0);
@@ -52,6 +50,7 @@ export function useOfflineChat(): OfflineChatView {
   const [screens, setScreens] = useState<PhoneScreen[]>([]);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
+  const [asking, setAsking] = useState<{ text: string; reply: ReplyTo | null } | null>(null);
   const [pending, setPending] = useState<ChatItem | null>(null);
 
   useEffect(() => {
@@ -65,8 +64,8 @@ export function useOfflineChat(): OfflineChatView {
     let live = true;
     const read = () => {
       void chat.items(older).then((x) => live && setLog(x), () => undefined);
-      void chat.core.archivedPages().then((n) => live && setArchived(n), () => undefined);
-      void chat.core.drafts().then((ds) => live && setOpenDrafts(new Set(ds.filter((d) => d.state === 'open').map((d) => d.id))), () => undefined);
+      void chat.archivedPages().then((n) => live && setArchived(n), () => undefined);
+      void chat.drafts().then((ds) => live && setOpenDrafts(new Set(ds.filter((d) => d.state === 'open').map((d) => d.id))), () => undefined);
     };
     read();
     const off = chat.subscribe(read);
@@ -77,7 +76,7 @@ export function useOfflineChat(): OfflineChatView {
   }, [chat, older]);
 
   const send = useCallback(
-    async (text: string, reply: ReplyTo | null = null) => {
+    async (text: string, reply: ReplyTo | null = null, agreed = !!s.data.aiConsentAt) => {
       if (!chat || sending.current) return;
       const replyTo = reply ? { replyTo: { text: reply.text, mine: reply.mine } } : {};
       const vat = vatDefaultSaid(text);
@@ -95,6 +94,7 @@ export function useOfflineChat(): OfflineChatView {
         void s.sync();
         return;
       }
+      if (!agreed) return setAsking({ text, reply });
       sending.current = true;
       setBusy(true);
       setChips([]);
@@ -125,7 +125,7 @@ export function useOfflineChat(): OfflineChatView {
         setBusy(false);
       }
     },
-    [chat, s.update, s.sync],
+    [chat, s.update, s.sync, s.data.aiConsentAt],
   );
 
   const retry = useCallback(
@@ -167,6 +167,16 @@ export function useOfflineChat(): OfflineChatView {
 
   const loadOlder = useCallback(() => setOlder((n) => (n < archived ? n + 1 : n)), [archived]);
 
+  const consent = asking && {
+    text: asking.text,
+    yes: async () => {
+      setAsking(null);
+      await s.update((d) => ({ ...d, aiConsentAt: Date.now() }));
+      await send(asking.text, asking.reply, true);
+    },
+    no: () => setAsking(null),
+  };
+
   const shownIds = new Set(log.map((x) => x.id));
-  return { available: !!chat, items: [...log, ...extra.filter((x) => !shownIds.has(x.id)), ...(pending ? [pending] : [])], busy, chips, openDrafts, screens, send, retry, react, update, loadOlder };
+  return { available: !!chat, items: oneAmend([...log, ...extra.filter((x) => !shownIds.has(x.id)), ...(pending ? [pending] : [])]), busy, chips, openDrafts, screens, send, retry, react, update, loadOlder, consent };
 }

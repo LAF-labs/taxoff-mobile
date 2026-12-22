@@ -1,18 +1,25 @@
 import { DeviceTokenCache, VM_PURPOSES, deviceAuthHeaders, requestDeviceToken, softSigner, type DpopSigner, type HttpJson } from '@sax/remote';
+import { HTTP_LIMIT_MS } from '../config';
 import { deviceModel } from '../deviceModel';
 import { DevicesError, parseDevices } from '../devices';
 import { accountOrigin } from './account';
 
 export const fetchJson: HttpJson = async (r) => {
-  const res = await fetch(r.url, { method: r.method, headers: r.headers, body: r.body });
-  const text = await res.text();
-  let body: unknown;
+  const limit = new AbortController();
+  const timer = setTimeout(() => limit.abort(), HTTP_LIMIT_MS);
   try {
-    body = text ? JSON.parse(text) : null;
-  } catch {
-    body = null;
+    const res = await fetch(r.url, { method: r.method, headers: r.headers, body: r.body, signal: limit.signal });
+    const text = await res.text();
+    let body: unknown;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch {
+      body = null;
+    }
+    return { status: res.status, body };
+  } finally {
+    clearTimeout(timer);
   }
-  return { status: res.status, body };
 };
 
 async function withVm<T>(vm: Uint8Array, f: (k: DpopSigner) => Promise<T>): Promise<T> {

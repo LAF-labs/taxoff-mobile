@@ -28,7 +28,7 @@ export function FeedbackSheet({ onClose, onSent }: { onClose: () => void; onSent
     const text = note.trim();
     const pair = s.data.pair;
     if (!text || busy) return;
-    if (!pair) return setBad(DONE.signed_out);
+    if (!pair || s.tour) return setBad(DONE.signed_out);
     setBusy(true);
     const v = SaxNative?.appVersion?.();
     const appVersion = v?.version ? `${v.version}${v.build ? ` (${v.build})` : ''}` : 'unknown';

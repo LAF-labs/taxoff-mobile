@@ -228,8 +228,8 @@ describe('승인 요청 모델', () => {
     c = markAnswered(c, g.reqId, T0 + 2000);
     assert.equal(c.gate, undefined);
     assert.equal(responseDue(c, T0 + 2500), null);
-    assert.deepEqual(runViewOf(c), { kind: 'running', step: 'issue', startedAt: T0 });
-    assert.equal(jobOf(c).state, 'running');
+    assert.deepEqual(runViewOf(c, T0 + 3000), { kind: 'running', step: 'issue', startedAt: T0 });
+    assert.equal(jobOf(c, T0 + 3000).state, 'running');
     assert.equal(settled(c), false);
   });
   it('다른 요청의 답, 값이 다른 답, 마감 뒤의 답은 적지 않는다', () => {

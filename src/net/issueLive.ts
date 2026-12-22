@@ -5,6 +5,7 @@ import { applyPrefAck, prefOpen, type VatPref } from '../prefs.ts';
 
 const WATCH_MS = 10 * 60_000;
 const TICK_MS = 2_000;
+const ACK_WAIT_MS = 15_000;
 const GATE_TICK_MS = 300;
 /** 거래처를 저장한 PC는 같은 연결로 새 사본을 보낸다. 그 사본을 받을 때까지만 더 기다린다. */
 const COPY_AFTER_SAVE_MS = 3_000;
@@ -35,6 +36,7 @@ export async function driveCmds(ch: Ch, peerCaps: readonly string[], io: CmdIo, 
   const pref = io.pref;
   if (!open.length && !books().some(bookReady) && !prefOpen(pref?.get())) return 'none';
   const ids = new Set<string>();
+  const unanswered = new Map<string, number>();
   const bookIds = new Set<string>();
   const t0 = now();
   let copyBy = 0;
@@ -86,6 +88,7 @@ export async function driveCmds(ch: Ch, peerCaps: readonly string[], io: CmdIo, 
       return;
     }
     ch.send('cmd.run', body);
+    unanswered.set(c.cmdId, now());
     if (!c.sentAt) await io.save((cs) => cs.map((x) => (x.cmdId === c.cmdId ? { ...x, sentAt: now() } : x)));
   };
   const retry = async (c: PhoneCmd) => {
@@ -167,7 +170,11 @@ export async function driveCmds(ch: Ch, peerCaps: readonly string[], io: CmdIo, 
     if (left <= 0) return 'timeout';
     const waiting = approves && io.cmds().some((c) => !!c.gate || (!!c.answer && !c.answer.sentAt) || !!c.refresh);
     const e = await ch.recv(Math.min(left, waiting ? GATE_TICK_MS : TICK_MS));
-    if (!e) continue;
+    if (!e) {
+      if ([...unanswered.values()].some((at) => now() - at >= ACK_WAIT_MS)) throw new Error('session: no answer');
+      continue;
+    }
+    if (e.type === 'cmd.ack') unanswered.delete((e.body as CmdAckBody).cmdId);
     if (e.type === 'cmd.ack' && book && bookIds.has((e.body as CmdAckBody).cmdId)) {
       const a = e.body as CmdAckBody;
       await book.save((bs) => linkBook(bs.map((x) => applyBookAck(x, a, now())), null));
@@ -198,7 +205,7 @@ export async function applyIncoming(e: Envelope, approves: boolean, io: Pick<Cmd
     await io.save((cs) => cs.map((c) => applyHumanRequest(c, b)));
   } else if (e.type === 'run.event') {
     const ev = e.body as RunEventBody;
-    await io.save((cs) => cs.map((c) => applyEvent(c, ev)).filter((c) => !foreignGone(c)));
+    await io.save((cs) => cs.map((c) => applyEvent(c, ev, now())).filter((c) => !foreignGone(c)));
   } else if (e.type === 'gate.request' && approves) {
     const g = e.body as GateRequestBody;
     await io.save((cs) => {

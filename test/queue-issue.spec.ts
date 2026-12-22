@@ -65,6 +65,8 @@ describe('발급 작성(P-10)', () => {
     assert.deepEqual(searchCounterparties(cps, '마트').map((c) => c.id), ['2']);
     assert.deepEqual(searchCounterparties(cps, '2208').map((c) => c.id), ['2']);
     assert.deepEqual(searchCounterparties(cps, ' '), []);
+    assert.deepEqual(searchCounterparties(cps, 'ㅅ').map((c) => c.id), ['1', '3']);
+    assert.deepEqual(searchCounterparties(cps, '동넴').map((c) => c.id), ['2']);
   });
   it('같은 사업자번호 거래처(하이픈 무시)', () => {
     assert.equal(findByBizNo(cps, '2208112345')?.id, '2');

@@ -1,4 +1,4 @@
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView } from 'expo-camera';
 import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { makeThumb } from '../capture/thumb';
@@ -18,6 +18,7 @@ import { kstDay } from '../kst';
 import { useSession } from '../session';
 import { deleteQuietly, sweepCaptureTemps } from '../storage/files';
 import { radius, space, usePalette } from '../theme';
+import { useCameraAccess } from '../ui/cameraAccess';
 import { Field, masked } from '../ui/field';
 import { Button, Group, Notice, Row, Screen, Seg, StatusDot, T, success, tap, warn, won } from '../ui/kit';
 
@@ -51,7 +52,7 @@ export { formFrom };
 export function CaptureScreen({ onDone, preview }: { onDone: () => void; preview?: CapturePreview }) {
   const s = useSession();
   const p = usePalette();
-  const [perm, requestPerm] = useCameraPermissions();
+  const camera = useCameraAccess();
   const cam = useRef<CameraView>(null);
   const [view, setView] = useState<LayoutRectangle | null>(null);
   const [mode, setMode] = useState<Mode>('receipt');
@@ -378,7 +379,7 @@ export function CaptureScreen({ onDone, preview }: { onDone: () => void; preview
         <View style={st.camClose} />
       </View>
       <View style={{ flex: 1 }} onLayout={(e) => setView(e.nativeEvent.layout)}>
-        {perm?.granted ? (
+        {camera.granted ? (
           <CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" animateShutter />
         ) : (
           <View style={[StyleSheet.absoluteFill, { backgroundColor: '#1C1D1F' }]} />
@@ -395,7 +396,7 @@ export function CaptureScreen({ onDone, preview }: { onDone: () => void; preview
             <StatusDot busy label="글자를 읽는 중" tone="quiet" />
           </View>
         )}
-        {!perm?.granted && (
+        {!camera.granted && (
           <View style={[StyleSheet.absoluteFill, st.center, { padding: space.s6, gap: space.s4 }]}>
             <View style={{ gap: space.s1 }}>
               <T v="subStrong" c="onCamera" center>
@@ -405,7 +406,7 @@ export function CaptureScreen({ onDone, preview }: { onDone: () => void; preview
                 사진 앱에는 저장하지 않아요. 앨범에서 골라도 돼요
               </T>
             </View>
-            <Button small kind="secondary" label="카메라 허용" onPress={() => void requestPerm()} />
+            <Button small kind="secondary" label={camera.label('카메라 허용')} onPress={camera.open} />
           </View>
         )}
       </View>
@@ -421,7 +422,7 @@ export function CaptureScreen({ onDone, preview }: { onDone: () => void; preview
               앨범
             </T>
           </Pressable>
-          {perm?.granted ? (
+          {camera.granted ? (
             <Pressable testID="shutter" accessibilityRole="button" accessibilityLabel="찍기" disabled={phase === 'reading'} onPress={() => void take()} style={st.shutter}>
               {({ pressed }) => <View style={[st.shutterIn, { transform: [{ scale: pressed ? 0.92 : 1 }] }]} />}
             </Pressable>

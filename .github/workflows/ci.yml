@@ -34,28 +34,23 @@ jobs:
       - if: failure()
         run: cat dummy-pc.log || true
   vendor:
-    # tex 고정 사본(sax-remote·sax-redaction·sax-chat-core)이 사본마다 적힌 VENDORED_FROM 커밋과 같은지.
-    # tex는 비공개라 읽기 토큰(TEX_READ_TOKEN)이 있을 때만 돈다.
+    # 정본(LAF-labs/taxoff, 공개) 고정 사본(sax-remote·sax-redaction·sax-chat-core)이 사본마다 적힌 VENDORED_FROM 커밋과 같은지.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - id: pin
-        env:
-          HAS_TOKEN: ${{ secrets.TEX_READ_TOKEN != '' }}
-        run: echo "run=$HAS_TOKEN" >> "$GITHUB_OUTPUT"
-      - if: steps.pin.outputs.run == 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          repository: LAF-labs/tex
-          token: ${{ secrets.TEX_READ_TOKEN }}
+          repository: LAF-labs/taxoff
           path: .tex
           fetch-depth: 0
           persist-credentials: false
-      - if: steps.pin.outputs.run == 'true'
-        run: |
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: |
           set -e
           for pkg in remote:sax-remote redaction:sax-redaction chat-core:sax-chat-core; do
             name=${pkg%%:*}; dir=${pkg#*:}

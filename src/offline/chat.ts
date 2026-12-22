@@ -1,5 +1,5 @@
 import type { VatDefault } from '@sax/remote';
-import { certDocByCode, PhoneChat, PhoneGateway, type ChatMessage, type ReactionId, type PhoneChatPorts, type PhoneCopy, type PhoneDraft, type PhoneGatewayOptions, type PhoneScreen, type PhoneShow, type PhoneTurnResult } from '@sax/chat-core';
+import { amendKey, certDocByCode, PhoneChat, PhoneGateway, type ChatMessage, type ReactionId, type PhoneAmend, type PhoneChatPorts, type PhoneCopy, type PhoneDraft, type PhoneGatewayOptions, type PhoneScreen, type PhoneShow, type PhoneTurnResult } from '@sax/chat-core';
 import type { ChatCard, ChatItem } from '../chat.ts';
 import { maskingSelfCheck, type SelfCheck } from './selfcheck.ts';
 
@@ -63,6 +63,15 @@ type Shown = Exclude<ChatItem, { kind: 'merged' }>;
 const isShown = (x: ChatItem): x is Shown => x.kind !== 'merged';
 const SHOWN_MAX = 100;
 
+const openAmend = (x: ChatItem): PhoneAmend | null => (x.kind === 'msg' && x.card?.amend && !x.card.sent ? x.card.amend : null);
+export const openAmends = (items: readonly ChatItem[]): PhoneAmend[] => items.flatMap((x) => openAmend(x) ?? []);
+
+/** 아직 맡기지 않은 고치기 카드는 같은 계산서에 하나만 둔다. 나중에 온 것이 앞 카드를 대신한다. */
+export function oneAmend<T extends ChatItem>(items: readonly T[]): T[] {
+  const last = new Map(items.flatMap((x) => { const a = openAmend(x); return a ? [[amendKey(a.card), x] as const] : []; }));
+  return items.filter((x) => { const a = openAmend(x); return !a || last.get(amendKey(a.card)) === x; });
+}
+
 export class OfflineChat {
   readonly core: PhoneChat;
   private readonly gateway: PhoneGateway;
@@ -77,7 +86,7 @@ export class OfflineChat {
   constructor(ports: OfflinePorts) {
     this.ports = ports;
     this.gateway = new PhoneGateway({ origin: ports.origin, fetch: ports.fetch, authHeaders: ports.authHeaders });
-    this.core = new PhoneChat({ model: this.gateway, store: ports.store, archive: ports.archive, copy: ports.copy, now: ports.now, newId: ports.newId, randomHex: ports.randomHex, pcOnline: () => ports.pcOnline?.() ?? false, onReaction: (r) => this.reactionSink?.(r) });
+    this.core = new PhoneChat({ model: this.gateway, store: ports.store, archive: ports.archive, copy: ports.copy, openAmends: async () => openAmends(await this.loadShown()), now: ports.now, newId: ports.newId, randomHex: ports.randomHex, pcOnline: () => ports.pcOnline?.() ?? false, onReaction: (r) => this.reactionSink?.(r) });
   }
 
   ready(): Promise<SelfCheck> {
@@ -151,7 +160,7 @@ export class OfflineChat {
   }
 
   private remember(items: Shown[]): Promise<void> {
-    return this.serialShown(async () => this.write([...(await this.loadShown()).filter((x) => !items.some((n) => n.id === x.id)), ...items].slice(-SHOWN_MAX)));
+    return this.serialShown(async () => this.write(oneAmend([...(await this.loadShown()).filter((x) => !items.some((n) => n.id === x.id)), ...items]).slice(-SHOWN_MAX)));
   }
 
   private serialShown(f: () => Promise<void>): Promise<void> {
@@ -178,6 +187,14 @@ export class OfflineChat {
     };
   }
 
+  archivedPages(): Promise<number> {
+    return this.core.archivedPages();
+  }
+
+  drafts(): Promise<PhoneDraft[]> {
+    return this.core.drafts();
+  }
+
   entrust(draftId: string): Promise<PhoneDraft | null> {
     return this.core.entrust(draftId);
   }
@@ -201,3 +218,6 @@ export class OfflineChat {
     return { items, chips: r.ask?.chips ?? [], drafts: r.show.flatMap((s) => (s.type === 'card' ? [s.draft] : [])), screens: r.show.flatMap((s) => (s.type === 'screen' ? [s.screen] : [])) };
   }
 }
+
+/** 화면이 대화에 쓰는 것. 진짜 대화와 둘러보기 대화가 같은 모양이다. */
+export type ChatPort = Pick<OfflineChat, 'reactionSink' | 'items' | 'archivedPages' | 'drafts' | 'subscribe' | 'send' | 'keep' | 'forget' | 'react' | 'entrust' | 'usage'>;

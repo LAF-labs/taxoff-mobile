@@ -6,7 +6,7 @@ import type { CachedPhoneCopy } from '../net/pcCopy';
 import type { PcWhy } from '../net/pcWhy';
 import type { PxState } from '../net/pxLive';
 import type { NotifyPrefs } from '../notify/events';
-import type { InboxItem } from '../notify/inbox';
+import type { NoticeKind } from '../notify/inbox';
 import type { TextSize } from '../theme';
 import { File } from 'expo-file-system';
 import { fromUtf8, utf8, xOpen, xSeal } from '@sax/remote';
@@ -81,9 +81,15 @@ export interface AppData {
   pushHash?: string | null;
   pushAsked?: boolean;
   simpleId?: SimpleId | null;
+  /** 대화 글을 AI 회사에 보내도 된다고 한 때. 설정에서 끄면 지운다. */
+  aiConsentAt?: number;
   textSize?: TextSize;
-  inbox?: InboxItem[];
   inboxSeenAt?: number;
+  /** 알림함에서 지운 알림(id|글). PC 사본에서 사라진 것은 다음 지우기 때 덜어 낸다. */
+  inboxGone?: string[];
+  noticeOff?: NoticeKind[];
+  /** 설정 > 알림 스위치 밑 글: 종류마다 마지막으로 받은 알림. */
+  noticeLast?: Partial<Record<NoticeKind | 'gate' | 'end', string>>;
 }
 
 export const emptyData = (): AppData => ({ v: 1, pair: null, ikTs: 0, lastSeenPc: null, cash: [], recent: [], queueSeq: 0, qbundleSeq: 0 });
@@ -95,6 +101,7 @@ async function openFile(f: File, fileKey: Uint8Array): Promise<AppData> {
   if (d.pcCopy?.ownerDesktopDeviceId && d.pcCopy.ownerDesktopDeviceId !== d.pair?.desktopDeviceId) delete d.pcCopy;
   // ADR-070: 예전 문서함용 계정 공유 열쇠는 더 이상 받지 않으니 남은 것을 지운다.
   delete (d as { share?: unknown }).share;
+  delete (d as { inbox?: unknown }).inbox;
   // ADR-080: AIK 서명 기기 목록과 기기 인증서는 서버 기기 목록으로 바뀌었다.
   delete (d as { deviceList?: unknown }).deviceList;
   delete (d as { seenListVersion?: unknown }).seenListVersion;

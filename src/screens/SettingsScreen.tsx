@@ -5,24 +5,21 @@ import { PUBLIC_ORIGIN } from '../config';
 import { useSession } from '../session';
 import { useBioInfo, type BioInfo } from '../biometry';
 import { ulid, type VatDefault } from '@sax/remote';
-import { chatCopyOf } from '../net/pcCopy';
 import { changeVatPref, vatDefaultOf } from '../prefs';
-import { offlineChat } from '../offline/device';
 import { bioName } from '../biometryLabel';
 import { DEFAULT_PREFS, wakeOn } from '../notify/events';
 import { permission, type Permission } from '../notify/local';
 import { space, type TextSize } from '../theme';
-import { Group, Row, Screen, Seg, T, Toast, success } from '../ui/kit';
+import { Toggle } from '../ui/form';
+import { Group, Row, Screen, Seg, T, Toast, success, tap } from '../ui/kit';
 import { pcLine } from './HomeScreen';
 import { kstParts } from '../kst';
 import { FeedbackSheet } from './FeedbackSheet';
 import { NotifyScreen } from './NotifyScreen';
 
 const HELP = {
-  guide: `${PUBLIC_ORIGIN}/guide/`,
   privacy: `${PUBLIC_ORIGIN}/privacy/`,
   terms: `${PUBLIC_ORIGIN}/terms/`,
-  mail: 'mailto:contact@laf-co.com?subject=%ED%83%9D%EC%8A%A4%EC%98%A4%ED%94%84%20%ED%8F%B0%20%EB%AC%B8%EC%9D%98',
 } as const;
 
 const open = (url: string) => () => void Linking.openURL(url).catch(() => {});
@@ -48,13 +45,13 @@ export function SettingsScreen({
   const hideToast = useCallback(() => setToast(null), []);
   const [perm, setPerm] = useState<Permission | null>(permPreview ?? null);
   const [usage, setUsage] = useState<{ percent: number; resetAt: number } | null>(usagePreview ?? null);
-  const pairNow = s.data.pair;
+  const chat = s.chat;
   useEffect(() => {
-    if (!pairNow || usagePreview) return;
+    if (!chat || usagePreview) return;
     let live = true;
-    void offlineChat(pairNow, s.keys, () => chatCopyOf(s.data.pcCopy))?.usage().then((u) => live && setUsage(u)).catch(() => undefined);
+    void chat.usage().then((u) => live && setUsage(u)).catch(() => undefined);
     return () => { live = false; };
-  }, [pairNow, s.keys]);
+  }, [chat]);
   useEffect(() => {
     if (permPreview || sub) return;
     void permission().then(setPerm);
@@ -102,7 +99,7 @@ export function SettingsScreen({
 
         <Group title="기기">
           {pair ? (
-            <Row testID="settings-pc" label={pair.desktopName ?? '내 PC'} value={line.label} valueInk={line.tone === 'attention' ? 'attention' : 'ink2'} onPress={onDevices} chevron />
+            <Row testID="settings-pc" label={pair.desktopName ?? '내 PC'} value={line.label} valueInk={line.tone === 'attention' ? 'attention' : 'ink2'} onPress={s.tour ? undefined : onDevices} chevron={!s.tour} />
           ) : (
             <Row testID="settings-pair" label="PC와 연결" onPress={onPair} />
           )}
@@ -127,13 +124,28 @@ export function SettingsScreen({
               />
             }
           />
+          {pair && (
+            <Row
+              testID="settings-ai"
+              label="AI 대화"
+              accessory={
+                <Toggle
+                  testID="settings-ai-switch"
+                  label="AI 대화"
+                  value={!!s.data.aiConsentAt}
+                  onChange={(on) => {
+                    tap();
+                    void s.update((d) => ({ ...d, aiConsentAt: on ? Date.now() : undefined }));
+                  }}
+                />
+              }
+            />
+          )}
           {usage && <Row testID="settings-usage" label="이번 주 남은 대화" value={`${100 - usage.percent}%`} />}
           {usage && <Row testID="settings-usage-reset" label="다시 채워지는 날" value={resetDay(usage.resetAt)} />}
         </Group>
 
         <Group title="도움말">
-          <Row testID="settings-guide" label="사용 안내" onPress={open(HELP.guide)} />
-          <Row testID="settings-mail" label="문의하기" onPress={open(HELP.mail)} />
           <Row testID="settings-feedback" label="의견 보내기" onPress={() => setFeedback(true)} />
           <Row testID="settings-terms" label="이용약관" onPress={open(HELP.terms)} />
           <Row testID="settings-privacy" label="개인정보 처리방침" onPress={open(HELP.privacy)} />

@@ -70,7 +70,7 @@ for (const key of picked) {
   fs.writeFileSync(path.join(dest, 'package.json'), `{ "type": "module", "private": true, "description": "tex ${sources[0][0].replace(/\/src$/, '')} 고정 사본(${name}). VENDORED_FROM 참고." }\n`);
   fs.writeFileSync(
     path.join(dest, 'VENDORED_FROM'),
-    `repo: LAF-labs/tex\ncommit: ${sha}\npaths: ${sources.map(([f]) => f).join(', ')}\n\n이 폴더는 tex 정본의 사본이다. 여기서 고치지 말고 tex에서 고친 뒤 pnpm sync:remote <tex 경로> ${key}로 다시 맞춘다.\n`,
+    `repo: LAF-labs/taxoff\ncommit: ${sha}\npaths: ${sources.map(([f]) => f).join(', ')}\n\n이 폴더는 tex 정본의 사본이다. 여기서 고치지 말고 tex에서 고친 뒤 pnpm sync:remote <tex 경로> ${key}로 다시 맞춘다.\n`,
   );
   process.stdout.write(`vendor/${dir} ← tex ${sha.slice(0, 12)}\n`);
 }

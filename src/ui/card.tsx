@@ -1,8 +1,10 @@
-import { Children, forwardRef, isValidElement, useContext, useState, type ComponentRef, type ReactNode } from 'react';
+import { Children, isValidElement, useContext, useEffect, useId, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from 'react-native';
-import { MAX_FONT_SCALE, radius, size, space, type, usePalette } from '../theme';
-import { useFocusFace } from './form';
+import { LARGE_TEXT, MAX_FONT_SCALE, oneLine, radius, size, space, type, useDrawnScale, usePalette } from '../theme';
+import { FieldTouched } from './fieldInView';
+import { useFieldFace } from './form';
 import { Chevron, OnCard, T, tap } from './kit';
+import { Glyph, type GlyphKind } from './glyph';
 import { shown } from './text';
 import type { Ink } from '../theme';
 
@@ -152,40 +154,46 @@ export function KvRow({ label, value, total, onPress, edit, children, quiet, war
   );
 }
 
-type Input = ComponentRef<typeof TextInput>;
-
 /** 카드 안 입력 칸(sx-amt-in): 높이 44, 모서리 12, 바탕색 면, 오른쪽 정렬 굵은 숫자. 누르면 어디서나 같은 누른 칸 모양. */
-export const CardInput = forwardRef<
-  Input,
-  {
-    value: string; onChange: (v: string) => void; label: string; placeholder?: string; keyboardType?: KeyboardTypeOptions; autoFocus?: boolean; onDone?: () => void; testID?: string;
-    /** 숫자가 아닌 값(날짜, 번호, 품목): 굵지 않게. */
-    plain?: boolean;
-    /** 값 뒤에 붙는 단위(원). */
-    suffix?: string;
-    editable?: boolean;
-    onFocus?: () => void;
-  }
->(function CardInput({ value, onChange, label, placeholder, keyboardType, autoFocus, onDone, testID, plain, suffix, editable = true, onFocus }, ref) {
+export function CardInput({ value, onChange, label, placeholder, keyboardType, autoFocus, onDone, testID, plain, suffix, editable = true, onFocus }: {
+  value: string; onChange: (v: string) => void; label: string; placeholder?: string; keyboardType?: KeyboardTypeOptions; autoFocus?: boolean; onDone?: () => void; testID?: string;
+  /** 숫자가 아닌 값(날짜, 번호, 품목): 굵지 않게. */
+  plain?: boolean;
+  /** 값 뒤에 붙는 단위(원). */
+  suffix?: string;
+  editable?: boolean;
+  onFocus?: () => void;
+}) {
   const p = usePalette();
-  const focusFace = useFocusFace();
+  const own = useRef<ComponentRef<typeof TextInput>>(null);
+  // iOS의 autoFocus는 [완료] 줄이 칸에 붙기 전에 자판을 띄워, 글자를 칠 때까지 그 줄이 없다.
+  useEffect(() => {
+    if (autoFocus) own.current?.focus();
+  }, []);
+  const touched = useContext(FieldTouched);
+  const doneId = useId();
+  const pad = keyboardType === 'number-pad' || keyboardType === 'phone-pad';
   const [focus, setFocus] = useState(!!autoFocus);
+  const face = useFieldFace(focus, 'canvas');
   return (
-    <View style={[st.in, { backgroundColor: p.canvas, borderColor: 'transparent' }, focus && focusFace]}>
+    <View style={[st.in, face]}>
       <TextInput
-        ref={ref}
+        ref={own}
         testID={testID}
         value={value}
-        onChangeText={onChange}
+        onChangeText={(v) => {
+          onChange(v);
+          touched();
+        }}
         accessibilityLabel={label}
         placeholder={placeholder}
         placeholderTextColor={p.ink4}
         keyboardType={keyboardType}
-        autoFocus={autoFocus}
         returnKeyType="done"
         blurOnSubmit
         onFocus={() => {
           setFocus(true);
+          touched();
           onFocus?.();
         }}
         onBlur={() => {
@@ -195,13 +203,14 @@ export const CardInput = forwardRef<
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         selectionColor={p.accent}
         editable={editable}
-        inputAccessoryViewID={keyboardType === 'number-pad' || keyboardType === 'phone-pad' ? KEYBOARD_DONE_ID : undefined}
-        style={[plain ? type.subValue : type.subFigure, st.inText, { color: p.ink }, noOutline]}
+        inputAccessoryViewID={pad ? doneId : undefined}
+        style={[oneLine(plain ? type.subValue : type.subFigure), st.inText, { color: p.ink }, noOutline]}
       />
       {suffix && value !== '' && <T v={plain ? 'subValue' : 'subFigure'}>{suffix}</T>}
+      {pad && <KeyboardDone id={doneId} />}
     </View>
   );
-});
+}
 const noOutline = { outlineStyle: 'none' } as object;
 
 /** 금액 고치기(sx-amt): 윗줄 이름과 기존 금액, 아랫줄 카드 폭을 다 쓰는 고칠 금액 칸. */
@@ -276,6 +285,42 @@ export function ListCard({ title, amount, line, lineInk = 'ink2', dim, strike, s
   );
 }
 
+/** 알림함 카드: 왼쪽 동그란 아이콘, 윗줄 종류와 때, 아랫줄 한 문장. */
+export function NoticeCard({ glyph, title, titleInk = 'ink3', when, text, onPress, a11yHint, testID }: { glyph: GlyphKind; title: string; titleInk?: Ink; when: string; text: string; onPress?: () => void; a11yHint?: string; testID?: string }) {
+  const p = usePalette();
+  const a11y = `${title}. ${text}. ${when}`;
+  const body = (
+    <>
+      <View style={[st.noticeIcon, { backgroundColor: p.canvas }]}>
+        <Glyph kind={glyph} color={p.ink2} size={16} />
+      </View>
+      <View style={st.noticeMain}>
+        <View style={st.noticeHead}>
+          <T v="meta" c={titleInk} lines={1} style={{ flex: 1 }}>
+            {title}
+          </T>
+          <T v="meta" c="ink3">
+            {when}
+          </T>
+        </View>
+        <T v="sub">{text}</T>
+      </View>
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View style={[st.notice, { backgroundColor: p.tint }]} testID={testID} accessible accessibilityLabel={a11y}>
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={a11y} accessibilityHint={a11yHint} onPress={onPress} style={({ pressed }) => [st.notice, { backgroundColor: pressed ? p.sunken : p.tint }]}>
+      {body}
+    </Pressable>
+  );
+}
+
 /**
  * 단추 한 줄: 폰 단추는 줄을 꽉 채운다. 하나면 가득, 둘이면 반씩, 셋 이상이면 한 줄에 하나씩(주 단추가 맨 위).
  * 가장 중요한 단추가 맨 앞. 폭이 덜 찬 단추를 두지 않는다.
@@ -316,8 +361,9 @@ export function CardChoice({ children, onPress, a11y, testID }: { children: Reac
 /** 합계 둘 중 하나 고르기(부가세 별도와 포함): 나란히 놓고, 고른 쪽은 accent 면과 테두리. */
 export function TotalPick<K extends string>({ options, value, onChange, testID }: { options: Array<{ key: K; label: string; total: string }>; value: K; onChange: (k: K) => void; testID: string }) {
   const p = usePalette();
+  const large = useDrawnScale() >= LARGE_TEXT;
   return (
-    <View style={st.row} accessibilityRole="radiogroup" testID={testID}>
+    <View style={large ? st.stack : st.row} accessibilityRole="radiogroup" testID={testID}>
       {options.map((o) => {
         const on = o.key === value;
         return (
@@ -331,7 +377,7 @@ export function TotalPick<K extends string>({ options, value, onChange, testID }
               tap();
               onChange(o.key);
             }}
-            style={({ pressed }) => [st.total, { backgroundColor: pressed && !on ? p.sunken : p.canvas, borderColor: on ? p.ink : 'transparent' }]}
+            style={({ pressed }) => [st.total, !large && st.cell, { backgroundColor: pressed && !on ? p.sunken : p.canvas, borderColor: on ? p.ink : 'transparent' }]}
           >
             <T v="meta" c="ink2" lines={1}>
               {o.label}
@@ -346,21 +392,22 @@ export function TotalPick<K extends string>({ options, value, onChange, testID }
   );
 }
 
-/** 숫자 자판 위 [완료] 줄(iOS 숫자 자판에는 완료 키가 없다). 숫자 CardInput은 저절로 붙는다. 입력 칸이 열린 카드 안에 한 번 둔다. */
-export const KEYBOARD_DONE_ID = 'keyboard-done';
-export function KeyboardDone() {
+/** 숫자 자판 위 [완료] 줄(iOS 숫자 자판에는 완료 키가 없다). 숫자 CardInput마다 하나씩 붙는다. */
+function KeyboardDone({ id }: { id: string }) {
   const p = usePalette();
   if (Platform.OS !== 'ios') return null;
   return (
-    <InputAccessoryView nativeID={KEYBOARD_DONE_ID} backgroundColor={p.tint}>
-      <View style={st.doneBar}>
-        <Pressable onPress={() => Keyboard.dismiss()} accessibilityRole="button" hitSlop={8} style={st.doneBtn} testID="keyboard-done">
-          <T v="subStrong" c="accent">
-            완료
-          </T>
-        </Pressable>
-      </View>
-    </InputAccessoryView>
+    <View style={st.doneHome} pointerEvents="none">
+      <InputAccessoryView nativeID={id} backgroundColor={p.tint}>
+        <View style={st.doneBar}>
+          <Pressable onPress={() => Keyboard.dismiss()} accessibilityRole="button" hitSlop={8} style={st.doneBtn} testID="keyboard-done">
+            <T v="subStrong" c="accent">
+              완료
+            </T>
+          </Pressable>
+        </View>
+      </InputAccessoryView>
+    </View>
   );
 }
 
@@ -388,11 +435,17 @@ const st = StyleSheet.create({
   stack: { gap: space.s2 },
   fit: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.s2, paddingTop: space.s2 },
   item: { alignSelf: 'stretch', borderRadius: radius.lg, padding: space.s4, gap: space.s1 },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: space.s3, borderRadius: radius.lg, paddingVertical: space.s3 + 2, paddingHorizontal: space.s4 },
+  noticeIcon: { width: 36, height: 36, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  noticeMain: { flex: 1, gap: 2, minWidth: 0 },
+  noticeHead: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   itemTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.s3 },
   itemLine: { flexDirection: 'row', alignItems: 'center', gap: space.s3 },
+  /** iOS는 [완료] 줄을 자판 위에 옮겨 그리고, 이 자리에는 같은 크기와 색의 빈 뷰를 남긴다. RN은 그 뷰를 숨기지만 뷰를 다시 쓸 때 숨김이 풀려 칸을 덮으므로 크기 0으로 자른다. */
+  doneHome: { position: 'absolute', width: 0, height: 0, overflow: 'hidden' },
   doneBar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space.s4, minHeight: 44, alignItems: 'center' },
   doneBtn: { paddingHorizontal: space.s2, minHeight: 44, justifyContent: 'center' },
-  total: { flex: 1, minWidth: 0, minHeight: 72, justifyContent: 'center', gap: 2, paddingHorizontal: space.s3, borderRadius: radius.md, borderWidth: 1.5 },
+  total: { minHeight: 72, justifyContent: 'center', gap: 2, paddingHorizontal: space.s3, paddingVertical: space.s2, borderRadius: radius.md, borderWidth: 1.5 },
   choice: { minHeight: size.row, borderRadius: radius.md, paddingHorizontal: space.s4, flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   choiceBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.s3 },
 });

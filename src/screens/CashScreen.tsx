@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { enqueueCash, makeCashEntry } from '@sax/remote';
 import { kstDay } from '../kst';
 import { useSession } from '../session';
-import { MAX_FONT_SCALE, radius, space, type, usePalette } from '../theme';
+import { MAX_FONT_SCALE, oneLine, radius, space, type, usePalette } from '../theme';
 import { masked } from '../ui/field';
 import { Button, Chevron, Group, Row, Screen, T, success, won } from '../ui/kit';
 
@@ -91,7 +91,7 @@ export function CashScreen({ onDone }: { onDone: () => void }) {
               placeholder="0"
               placeholderTextColor={p.ink4}
               maxFontSizeMultiplier={MAX_FONT_SCALE}
-              style={[type.figure, st.input, { color: p.ink }]}
+              style={[oneLine(type.figure), st.input, { color: p.ink }]}
               autoFocus
             />
             <T v="figure" c="ink2">

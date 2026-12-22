@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { answerGate, askRefresh, askRetryCert, askSimple, busyWaiting, deniedByPhone, jobOf, needsRedate, redate, reentrust, settled, simpleRequestValue } from './phoneCmd';
+import { answerGate, askCheck, askRefresh, askRetryCert, askSimple, busyWaiting, checkEndsAt, deniedByPhone, jobOf, leftPhone, needsRedate, redate, reentrust, settled, silenced, silentAt, simpleRequestValue } from './phoneCmd';
 import type { SimpleId } from './storage/state';
 import { SessionContext } from './session';
 import { jobTimers } from './jobTimers';
@@ -8,6 +8,7 @@ import type { AttestState } from './approval';
 import type { ChatItem } from './chat';
 import { actionsFor, applyAction, startAll as startAllJobs, stateAt, type DoneJob, type Job, type JobAction, type NeedPcReason } from './queue';
 import type { RunAction, RunView } from './run';
+import { pcAwayText } from './net/pcWhy';
 import type { Counterparty, VatMode } from './issue';
 
 export interface ApprovalSettings {
@@ -20,7 +21,7 @@ interface QueueStore {
   last: DoneJob | null;
   act: (id: string, action: JobAction) => void;
   startAll: () => void;
-  noteCmd: (jobId: string, text: string | null) => void;
+  noteCmd: (jobId: string) => void;
   add: (job: Job, note: string) => void;
   notes: ChatItem[];
   addCard: (item: ChatItem) => void;
@@ -77,7 +78,16 @@ export function QueueProvider({
   const [localJobs, setJobs] = useState<Job[]>(initial);
   const sess = useContext(SessionContext);
   const cmds = sess?.data.cmds;
-  const jobs = useMemo(() => [...localJobs, ...(cmds ?? []).filter((c) => !deniedByPhone(c)).map(jobOf)], [localJobs, cmds]);
+  const [ended, setEnded] = useState(0);
+  const away = sess ? pcAwayText(sess.pc, sess.data.pcLog?.at(-1)?.code) : null;
+  const jobs = useMemo(() => [...localJobs, ...(cmds ?? []).filter((c) => !deniedByPhone(c)).map((c) => silenced(c, jobOf(c), away))], [localJobs, cmds, ended, away]);
+  useEffect(() => {
+    const now = Date.now();
+    const next = Math.min(...(cmds ?? []).flatMap((c) => [checkEndsAt(c) ?? 0, silentAt(c) ?? 0]).filter((at) => at > now));
+    if (!Number.isFinite(next)) return;
+    const t = setTimeout(() => setEnded(next), next - now);
+    return () => clearTimeout(t);
+  }, [cmds, ended]);
   const pxOk = sess?.data.px?.state === 'enrolled';
   const approval = useMemo<ApprovalSettings>(
     () => approvalProp ?? { attest: pxOk ? 'ios_se' : 'none', iosAllowed: true },
@@ -109,11 +119,7 @@ export function QueueProvider({
       sheetJob: jobs.find((j) => j.id === sheetId && j.gate) ?? null,
       simpleJob: jobs.find((j) => j.id === simpleId) ?? null,
       closeSimple: () => setSimpleId(null),
-      noteCmd: (jobId, text) => {
-        const now = Date.now();
-        if (text === null) setNotes((n) => [...n, { kind: 'run', id: `run-${jobId}`, at: now, jobId }]);
-        else note(jobId, text);
-      },
+      noteCmd: (jobId) => setNotes((n) => [...n, { kind: 'run', id: `run-${jobId}`, at: Date.now(), jobId }]),
       act: (id, action) => {
         const now = Date.now();
         const j = jobs.find((x) => x.id === id);
@@ -135,7 +141,7 @@ export function QueueProvider({
         }
         if (action === 'cancel' && id.startsWith('cmd-')) {
           const cmdId = id.slice(4);
-          void sess?.update((d) => ({ ...d, cmds: (d.cmds ?? []).filter((c) => c.cmdId !== cmdId || ((!!c.sentAt || !!c.queuedAt) && !busyWaiting(c) && !needsRedate(c))) }));
+          void sess?.update((d) => ({ ...d, cmds: (d.cmds ?? []).filter((c) => c.cmdId !== cmdId || (leftPhone(c) && !busyWaiting(c) && !needsRedate(c))) }));
           return;
         }
         if (action === 'cancel') timers.clear(id);
@@ -196,9 +202,10 @@ export function QueueProvider({
             .then(() => sess?.sync());
           return;
         }
-        if (a === 'retryCert' && id.startsWith('cmd-')) {
+        if ((a === 'retryCert' || a === 'checkIssued') && id.startsWith('cmd-')) {
           const cmdId = id.slice(4);
-          void sess?.update((d) => ({ ...d, cmds: (d.cmds ?? []).map((c) => (c.cmdId === cmdId ? askRetryCert(c) : c)) })).then(() => sess?.sync());
+          const ask = a === 'retryCert' ? askRetryCert : askCheck;
+          void sess?.update((d) => ({ ...d, cmds: (d.cmds ?? []).map((c) => (c.cmdId === cmdId ? ask(c) : c)) })).then(() => sess?.sync());
           return;
         }
         const j = jobs.find((x) => x.id === id);

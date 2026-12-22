@@ -1,13 +1,12 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { Animated, Easing, Image, Pressable, StyleSheet, View, useColorScheme, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import markDark from '../../assets/splash-icon-dark.png';
-import markLight from '../../assets/splash-icon.png';
+import mark from '../../assets/splash-icon.png';
 import { BRAND } from '../config';
-import { motion, radius, space, usePalette, useReducedMotion, type Palette } from '../theme';
+import { TextCapContext, motion, radius, space, usePalette, useReducedMotion, type Palette } from '../theme';
 import { Chevron, T } from './kit';
 
-export type OnbIconKind = 'doc' | 'done' | 'faceid' | 'pc' | 'phone' | 'lock' | 'card' | 'camera' | 'mark';
+export type OnbIconKind = 'doc' | 'done' | 'faceid' | 'pc' | 'phone' | 'lock' | 'card';
 
 export function OnbIcon({ kind, color, size = 18, width = 1.7 }: { kind: OnbIconKind; color: string; size?: number; width?: number }) {
   const s = { stroke: color, strokeWidth: width, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
@@ -45,14 +44,6 @@ export function OnbIcon({ kind, color, size = 18, width = 1.7 }: { kind: OnbIcon
         </>
       )}
       {kind === 'card' && <Path d="M3 7h18v11H3zM3 11h18" {...s} />}
-      {kind === 'camera' && (
-        <>
-          <Rect x={3} y={7} width={18} height={13} rx={2} {...s} />
-          <Circle cx={12} cy={13.5} r={3.5} {...s} />
-          <Path d="M9 7l1.5-3h3L15 7" {...s} />
-        </>
-      )}
-      {kind === 'mark' && <Path d="M8.6 5.8h4.6l2.6 2.6v8.8a1 1 0 0 1-1 1H8.6a1 1 0 0 1-1-1V6.8a1 1 0 0 1 1-1z" fill={color} />}
     </Svg>
   );
 }
@@ -113,10 +104,9 @@ export function stamp(e: Animated.Value): Animated.WithAnimatedValue<ViewStyle> 
 }
 
 export function OnbBrand() {
-  const dark = useColorScheme() === 'dark';
   return (
     <View style={st.brand} accessible accessibilityRole="header" accessibilityLabel={BRAND}>
-      <Image source={dark ? markDark : markLight} style={st.brandMark} accessible={false} />
+      <Image source={mark} style={st.brandMark} accessible={false} />
       <T v="title" style={st.brandText}>
         {BRAND}
       </T>
@@ -126,7 +116,6 @@ export function OnbBrand() {
 
 export function OnbMark({ waiting }: { waiting: boolean }) {
   const p = usePalette();
-  const dark = useColorScheme() === 'dark';
   const reduce = useReducedMotion();
   const pop = useOnce(true, reduce, 700);
   const ring = useCycle(waiting, reduce, motion.pulse, 1);
@@ -135,12 +124,12 @@ export function OnbMark({ waiting }: { waiting: boolean }) {
       {waiting && !reduce && (
         <Animated.View style={[st.markRing, { borderColor: p.accent, opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.12] }) }] }]} />
       )}
-      <Image source={dark ? markDark : markLight} style={st.mark} accessibilityIgnoresInvertColors accessible={false} />
+      <Image source={mark} style={st.mark} accessibilityIgnoresInvertColors accessible={false} />
     </Animated.View>
   );
 }
 
-export function OnbTop({ onBack, onSkip }: { onBack?: () => void; onSkip?: () => void }) {
+export function OnbTop({ onBack, onSkip, skip = '건너뛰기' }: { onBack?: () => void; onSkip?: () => void; skip?: string }) {
   const p = usePalette();
   return (
     <View style={st.top}>
@@ -153,9 +142,9 @@ export function OnbTop({ onBack, onSkip }: { onBack?: () => void; onSkip?: () =>
         <OnbBrand />
       </View>
       {onSkip ? (
-        <Pressable testID="onboarding-skip" accessibilityRole="button" accessibilityLabel="건너뛰기" onPress={onSkip} hitSlop={4} style={({ pressed }) => [st.skip, pressed && { backgroundColor: p.tint }]}>
+        <Pressable testID="onboarding-skip" accessibilityRole="button" accessibilityLabel={skip} onPress={onSkip} hitSlop={4} style={({ pressed }) => [st.skip, pressed && { backgroundColor: p.tint }]}>
           <T v="subStrong" c="ink2">
-            건너뛰기
+            {skip}
           </T>
         </Pressable>
       ) : (
@@ -172,9 +161,11 @@ export function OnbHead({ title, line, active = true }: { title: string; line: s
   return (
     <View style={st.head}>
       <Animated.View style={rise(a)}>
-        <T v="hero" role="header">
-          {title}
-        </T>
+        <TextCapContext.Provider value={TITLE_TEXT_CAP}>
+          <T v="hero" role="header">
+            {title}
+          </T>
+        </TextCapContext.Provider>
       </Animated.View>
       <Animated.View style={rise(b)}>
         <T v="body" c="ink2">
@@ -212,20 +203,33 @@ export function OnbArt({ children, active = true, style, testID }: { children: R
   );
 }
 
+export function OnbFit({ children }: { children: ReactNode }) {
+  const [room, setRoom] = useState(0);
+  const [drawn, setDrawn] = useState(0);
+  const scale = drawn > room && room > 0 ? room / drawn : 1;
+  return (
+    <View style={st.fit} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+      <View style={{ transform: [{ scale }] }} onLayout={(e) => setDrawn(e.nativeEvent.layout.height)}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
 export function OnbSurface({ children, style, testID }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
   const p = usePalette();
   return <View style={[st.surface, { backgroundColor: p.canvas, borderColor: p.line }, style]} testID={testID}>{children}</View>;
 }
 
-export type TileTone = 'plain' | 'accent' | 'ink';
+export type TileTone = 'plain' | 'accent';
 type AStyle = Animated.WithAnimatedValue<StyleProp<ViewStyle>>;
 
-export function OnbTile({ kind, tone = 'plain', size = 36 }: { kind: OnbIconKind; tone?: TileTone; size?: number }) {
+function OnbTile({ kind, tone = 'plain' }: { kind: OnbIconKind; tone?: TileTone }) {
   const p = usePalette();
-  const bg = tone === 'accent' ? p.accentSoft : tone === 'ink' ? p.ink : p.tint;
-  const fg = tone === 'accent' ? p.accent : tone === 'ink' ? p.canvas : p.ink;
+  const bg = tone === 'accent' ? p.accentSoft : p.tint;
+  const fg = tone === 'accent' ? p.accent : p.ink;
   return (
-    <View style={[st.tile, { width: size, height: size, backgroundColor: bg }]}>
+    <View style={[st.tile, { backgroundColor: bg }]}>
       <OnbIcon kind={kind} color={fg} size={18} />
     </View>
   );
@@ -256,7 +260,7 @@ export function OnbChip({ icon, label, style }: { icon: OnbIconKind; label: stri
     <Animated.View style={[st.chipWrap, style]}>
       <View style={[st.chip, { backgroundColor: p.canvas, borderColor: p.line }]}>
         <OnbIcon kind={icon} color={p.ink2} />
-        <T v="sub">{label}</T>
+        <T v="sub" style={st.chipText}>{label}</T>
       </View>
     </Animated.View>
   );
@@ -299,6 +303,7 @@ export function OnbFoot({ index, total, children, bottom }: { index?: number; to
 export const FIRST_RUN_STEPS = 5;
 export const STEP_PAIR = 4;
 const ART_HEIGHT = 380;
+const TITLE_TEXT_CAP = 1.15;
 
 const st = StyleSheet.create({
   top: { height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: space.s5, paddingRight: space.s2 },
@@ -313,15 +318,17 @@ const st = StyleSheet.create({
   head: { gap: space.s2 + 2, paddingHorizontal: space.s5 + space.s1, paddingTop: space.s5 },
   body: { flex: 1, minHeight: 0, justifyContent: 'center', paddingHorizontal: space.s5, paddingTop: space.s5, paddingBottom: space.s2 },
   art: { flex: 1, maxHeight: ART_HEIGHT, borderRadius: radius.xl, overflow: 'hidden', justifyContent: 'center', gap: space.s3, padding: space.s5 },
+  fit: { flex: 1, justifyContent: 'center' },
   glowA: { position: 'absolute', width: 170, height: 170, top: -40, right: -30, borderRadius: radius.full, opacity: 0.9 },
   glowB: { position: 'absolute', width: 120, height: 120, bottom: -30, left: -20, borderRadius: radius.full, opacity: 0.6 },
   surface: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingVertical: space.s3, paddingHorizontal: space.s3 + 2 },
   rowText: { flex: 1 },
   regular: { fontWeight: '400' },
-  tile: { borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   chipWrap: { alignSelf: 'center' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: space.s2, height: 36, paddingHorizontal: space.s3 + 2, borderRadius: radius.full, borderWidth: StyleSheet.hairlineWidth },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 36, paddingVertical: space.s1, paddingHorizontal: space.s3 + 2, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth },
+  chipText: { flexShrink: 1 },
   dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, height: 6 },
   dot: { height: 6, borderRadius: radius.full },
   foot: { paddingHorizontal: space.s5, paddingTop: space.s3, gap: space.s4 },

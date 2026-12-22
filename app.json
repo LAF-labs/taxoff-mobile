@@ -3,7 +3,7 @@
     "name": "tex",
     "slug": "tex-mobile",
     "scheme": "tex",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -14,10 +14,7 @@
     "ios": {
       "bundleIdentifier": "com.lafco.tex",
       "supportsTablet": false,
-      "buildNumber": "3",
-      "config": {
-        "usesNonExemptEncryption": false
-      },
+      "buildNumber": "7",
       "entitlements": {
         "com.apple.developer.default-data-protection": "NSFileProtectionComplete"
       },
@@ -61,7 +58,7 @@
           "resizeMode": "contain",
           "backgroundColor": "#FCFCFC",
           "dark": {
-            "image": "./assets/splash-icon-dark.png",
+            "image": "./assets/splash-icon.png",
             "backgroundColor": "#181819"
           }
         }
@@ -89,7 +86,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "PC 연결 QR과 종이 영수증을 찍을 때 카메라를 써요. 사진은 사진 앱에 저장하지 않아요.",
+          "cameraPermission": "PC 연결 QR과 사업자등록증을 찍을 때 카메라를 써요. 사진은 사진 앱에 저장하지 않아요.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -109,6 +106,8 @@
       [
         "expo-notifications",
         {
+          "icon": "./assets/notification-icon.png",
+          "color": "#0064D4",
           "enableBackgroundRemoteNotifications": false
         }
       ],

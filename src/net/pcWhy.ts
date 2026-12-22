@@ -55,6 +55,12 @@ export function pcWhyText(code: string | null | undefined): string | null {
   return null;
 }
 
+/** PC에 닿지 않는 동안 멈춘 일에 보일 까닭. 켜져 있거나 찾는 중이면 없다. */
+export function pcAwayText(pc: string, code: string | null | undefined): string | null {
+  if (pc === 'online' || pc === 'connecting') return null;
+  return (pc === 'unpaired' ? null : pcWhyText(code)) ?? pcWhyText('peer:unknown');
+}
+
 /** 다시 살피는 동안에는 알던 상태를 그대로 둔다(1분마다 'PC 찾는 중'이 깜빡이지 않게). 처음 한 번만 찾는 중이다. */
 export function statusWhileSyncing<T extends string>(prev: T): T | 'connecting' {
   return prev === 'unpaired' ? 'connecting' : prev;
@@ -67,9 +73,16 @@ export function needsRelink(code: string | null | undefined): boolean {
   return /^(join|queue)$/.test(stage) && /^account\.(device_not_found|device_suspended|unauthorized)/.test(cause);
 }
 
-/** 맡긴 발급의 한 줄. 연결이 풀린 것과 PC가 꺼진 것은 다르다: 꺼져 있으면 켜지는 대로 발급하고, 풀렸으면 다시 연결해야 간다. */
-export function entrustNote(pc: string, what: string): string | null {
-  if (pc === 'online') return null;
-  if (pc === 'relink' || pc === 'stale') return `${what}을 이 폰에 두었어요. 다시 연결하면 바로 발급해요`;
-  return `${what}을 맡겼어요. PC가 켜지면 바로 발급해요`;
+/** 닿지 않은 것을 안 순간부터 켜짐이라고 하지 않는다. */
+export function statusWhenMissed<T extends string>(prev: T): T | 'connecting' {
+  return prev === 'online' ? 'connecting' : prev;
+}
+
+/** 맡긴 일이 지금 어디까지 갔는지 한 줄. */
+export function outLine(pc: string, out: 'held' | 'queued' | 'sent'): { text: string; busy: boolean } {
+  if (pc === 'online' || pc === 'connecting') return { text: 'PC로 보내는 중', busy: true };
+  if (pc === 'relink' || pc === 'stale' || pc === 'unpaired') return { text: '다시 연결하면 바로 발급해요', busy: false };
+  if (out === 'sent') return { text: 'PC 답을 기다리는 중', busy: true };
+  if (out === 'queued') return { text: '맡겼어요. PC가 켜지면 바로 발급해요', busy: false };
+  return { text: '아직 못 보냈어요. 연결되면 바로 보내요', busy: false };
 }

@@ -1,13 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View,
+  ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View,
   type AccessibilityRole, type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native';
+import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShellTop, TOP_SPACE } from './float';
 import { Glyph } from './glyph';
-import { MAX_FONT_SCALE, TextSizeContext, motion, radius, size, space, textScale, type, useReducedMotion, usePalette, type Ink, type TypeName } from '../theme';
+import { LARGE_TEXT, MAX_FONT_SCALE, TextCapContext, TextSizeContext, motion, radius, size, space, textScale, type, useDrawnScale, useReducedMotion, usePalette, type Ink, type TypeName } from '../theme';
 
 const keepAll = { wordBreak: 'keep-all', overflowWrap: 'anywhere' } as unknown as TextStyle;
 
@@ -25,13 +26,14 @@ export function T({
   const p = usePalette();
   const base = type[v];
   useContext(TextSizeContext);
-  const k = textScale.web;
+  const cap = useContext(TextCapContext);
+  const k = cap == null ? textScale.web : Math.min(textScale.web, cap);
   return (
     <Text
       testID={testID}
       accessibilityRole={role}
       numberOfLines={lines}
-      maxFontSizeMultiplier={MAX_FONT_SCALE}
+      maxFontSizeMultiplier={cap == null ? MAX_FONT_SCALE : cap / k}
       lineBreakStrategyIOS="hangul-word"
       style={[base, k !== 1 && { fontSize: base.fontSize * k, lineHeight: base.lineHeight * k }, { color: p[c] }, keepAll, center && { textAlign: 'center' }, style]}
     >
@@ -74,11 +76,11 @@ export function Screen({
         </View>
       )}
       {}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={(footer || cta) && Platform.OS === 'ios' ? 'padding' : undefined} enabled={!!(footer || cta)}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={footer && Platform.OS === 'ios' ? 'padding' : undefined} enabled={!!footer}>
       {scroll ? (
-        <ScrollView contentContainerStyle={[st.content, top, !footer && { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets={!footer && !cta}>
+        <KeyboardAwareScrollView enabled={!footer} bottomOffset={cta ? CTA_COVER : space.s5} contentContainerStyle={[st.content, top, !footer && { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
           {children}
-        </ScrollView>
+        </KeyboardAwareScrollView>
       ) : (
         <View style={[st.content, top, { flex: 1 }, !footer && { paddingBottom: bottom }]}>{children}</View>
       )}
@@ -124,6 +126,8 @@ export function TextButton({ label, onPress, testID, disabled }: { label: string
 }
 
 const CTA_SPACE = size.button + space.s6;
+/** 자판이 올라와 있을 때 주 단추 줄이 덮는 높이(흐림 24, 단추, 아래 여백)에 틈 4를 더한 값. */
+const CTA_COVER = space.s6 + size.button + space.s4;
 const CTA_FADE = Array.from({ length: 12 }, (_, i) => Number((((i + 1) / 12) ** 1.4).toFixed(2)));
 
 /** 바닥에 뜬 주 단추 줄: 화면 폭을 다 쓰는 단추. 위 24는 바탕색으로 서서히 덮어 본문이 흐려지며 지나간다. */
@@ -131,14 +135,14 @@ function FloatCta({ children }: { children: ReactNode }) {
   const p = usePalette();
   const inset = useSafeAreaInsets();
   return (
-    <View pointerEvents="box-none" style={st.cta}>
+    <KeyboardStickyView pointerEvents="box-none" style={st.cta} offset={{ opened: Math.max(inset.bottom - space.s4, 0) }}>
       <View pointerEvents="none">
         {CTA_FADE.map((o, i) => (
           <View key={i} style={{ height: 2, backgroundColor: p.canvas, opacity: o }} />
         ))}
       </View>
       <View style={[st.ctaRow, { backgroundColor: p.canvas, paddingBottom: Math.max(inset.bottom, space.s4) }]}>{children}</View>
-    </View>
+    </KeyboardStickyView>
   );
 }
 
@@ -237,10 +241,10 @@ export function Row({
   const p = usePalette();
   const at = mark ? label.toLowerCase().indexOf(mark.trim().toLowerCase()) : -1;
   const n = mark?.trim().length ?? 0;
-  const body = (
+  const large = useDrawnScale() >= LARGE_TEXT;
+  const words = (
     <>
-      {icon}
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={[{ gap: 2 }, large ? st.rowName : { flex: 1 }]}>
         <T v={strong ? 'strong' : 'body'} lines={lines ?? (sub ? 1 : undefined)}>
           {at >= 0 && n > 0 ? (
             <>
@@ -255,6 +259,12 @@ export function Row({
         {sub && <T v="meta" c={subInk}>{sub}</T>}
       </View>
       {value !== undefined && (typeof value === 'string' ? <T v="value" c={valueInk} lines={1} style={{ flexShrink: 1, textAlign: 'right' }}>{value}</T> : value)}
+    </>
+  );
+  const body = (
+    <>
+      {icon}
+      {large ? <View style={st.rowWords}>{words}</View> : words}
       {accessory}
       {(chevron ?? !!onPress) && <Chevron color={p.ink4} />}
     </>
@@ -448,7 +458,7 @@ export function Seg<K extends string>({ options, value, onChange, testID, style,
               tap();
               onChange(o.key);
             }}
-            style={[st.segItem, fill && { flex: 1 }, sel && { backgroundColor: on }]}
+            style={[st.segItem, fill && st.segItemFill, sel && { backgroundColor: on }]}
           >
             <T v={sel ? 'buttonSm' : 'sub'} c={sel ? 'ink' : 'ink2'} lines={1}>
               {o.label}
@@ -568,6 +578,8 @@ export const st = StyleSheet.create({
   group: { borderRadius: radius.lg, overflow: 'hidden' },
   sep: { height: StyleSheet.hairlineWidth, marginLeft: space.s4 },
   row: { minHeight: size.row, flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingHorizontal: space.s4, paddingVertical: space.s3 },
+  rowWords: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.s3, rowGap: 2 },
+  rowName: { flexGrow: 1, maxWidth: '100%' },
   noteRow: { gap: 2, paddingHorizontal: space.s4, paddingVertical: space.s3 + 2 },
   noteHead: { flexDirection: 'row', alignItems: 'center', gap: space.s3 },
   noteBody: { gap: 2, paddingLeft: 18 + space.s3 },
@@ -584,7 +596,8 @@ export const st = StyleSheet.create({
   seg: { flexDirection: 'row', borderRadius: radius.full, padding: 3 },
   segInline: { alignSelf: 'flex-start' },
   segFill: { alignSelf: 'stretch' },
-  segItem: { height: 32, paddingHorizontal: 14, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  segItem: { minHeight: 32, paddingHorizontal: 14, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  segItemFill: { flex: 1, paddingHorizontal: 2 },
 });
 
 

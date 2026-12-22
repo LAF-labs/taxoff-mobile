@@ -90,6 +90,8 @@ export function phoneErrorOf(code: string | undefined): { code: PhoneChatErrorCo
       return { code: 'chat.subscription_required' };
     case 'gateway.device_suspended':
       return { code: 'chat.device_suspended' };
+    case 'gateway.pii_tripwire':
+      return { code: 'chat.secret_rejected' };
     case 'policy.rate_limited':
       return { code: 'chat.rate_limited' };
     default:
@@ -127,7 +129,7 @@ export function validPhoneToolCall(name: unknown, args: unknown): args is Record
 }
 
 export const PHONE_TOOLSET_DIGESTS: Record<PhoneRespondRequest['toolset'], string> = {
-  chat_phone: 'faa30e2250cdbfe8fb8b24d4e9adba2d64c4a2be5c18c86cbfbd56eb13e7d328',
+  chat_phone: 'a85bbf1c6d9230682a6f2d6b9bd623986c494274b4d2d3051a99da307438c2e9',
   chat_digest: 'c081065b4f01588d61b71b534686db82b15d82f0c575b25314e6b763ea38b7de',
 };
 

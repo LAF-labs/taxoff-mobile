@@ -1,9 +1,9 @@
 # taxoff 폰 앱
 
-택스오프 PC 앱과 짝을 이루는 폰 앱(iOS·Android, Expo SDK 58 · React Native 0.88). 사장님이 폰으로 종이 증빙을 찍고 현금매출을 적으면, 릴레이를 거쳐 종단간 암호화로 내 PC에 보낸다. PC는 받은 원본과 데이터를 세무사 꾸러미에 넣는다.
+택스오프 PC 앱과 짝을 이루는 폰 앱(iOS·Android, Expo SDK 58 · React Native 0.88). 사장님이 폰에서 일을 시키고 발급을 승인하고 현금 매출을 적으면, 릴레이를 거쳐 종단간 암호화로 내 PC에 보낸다. 종이 증빙 찍기는 보관 중이라 들어가는 길이 없다(ADR-089).
 
 - 출발점: `LAF-labs/tex`의 `poc/apps/mobile`(실기기 페어링·전송 통과본). 그 이력과 설계 근거(D08, ADR-029·034)는 tex에 있다.
-- 프로토콜과 대화 코어: `vendor/sax-remote/`(@sax/remote, D08 정본), `vendor/sax-redaction/`(@sax/redaction, 가림 계층), `vendor/sax-chat-core/`(@sax/chat-core, PC가 꺼졌을 때 폰 대화, ADR-047)는 tex `poc/packages/`의 **고정 사본**이다. 여기서 고치지 않는다. tex에서 고친 뒤 `pnpm sync:remote <tex 체크아웃> [remote|redaction|chat-core]`으로 맞추고, 커밋은 사본마다 `vendor/<폴더>/VENDORED_FROM`에 남는다. CI의 `vendor` 작업이 사본마다 그 커밋과 같은지 본다(`TEX_READ_TOKEN` 비밀값이 있을 때).
+- 프로토콜과 대화 코어: `vendor/sax-remote/`(@sax/remote, D08 정본), `vendor/sax-redaction/`(@sax/redaction, 가림 계층), `vendor/sax-chat-core/`(@sax/chat-core, PC가 꺼졌을 때 폰 대화, ADR-047)는 tex `poc/packages/`의 **고정 사본**이다. 여기서 고치지 않는다. tex에서 고친 뒤 `pnpm sync:remote <tex 체크아웃> [remote|redaction|chat-core]`으로 맞추고, 커밋은 사본마다 `vendor/<폴더>/VENDORED_FROM`에 남는다. CI의 `vendor` 작업이 정본(`LAF-labs/taxoff`)의 그 커밋과 사본이 같은지 본다.
 - 릴레이 서버·계정 서비스는 tex `poc/services/*`에 있다. 이 레포의 `dev/`에는 Node 개발 대역(더미 PC·개발 릴레이·개발 계정)만 있다. 실제 계정·릴레이까지 붙는 개발 스택은 tex의 `poc/scripts/phone-stack/stack.ts`로 돌린다(먼저 `pnpm --dir poc/scripts/phone-stack install`).
 
 ### paseo와의 관계
@@ -18,7 +18,7 @@
 |---|---|---|
 | 잠금(생체, 백그라운드 30초 뒤 재잠금, 앱 전환기 가림) | P-01 | `src/screens/LockScreen.tsx`, `App.tsx` |
 | 앱 틀: 아래 탭 홈(대화) · 돈 · 기록, 설정은 홈 오른쪽 위 | 기획 v2 | `src/screens/MainScreen.tsx` |
-| 홈 = PC와 나누는 대화: PC 연결 한 줄, 승인 카드, 대화, 입력창 왼쪽 [+](세금계산서 발급, 증빙 찍기, 현금 매출 적기). 입력창과 탭바는 떠 있고 스크롤하면 함께 줄어든다(#68) | 기획 v2 | `src/screens/HomeScreen.tsx`, `src/chat.ts` |
+| 홈 = PC와 나누는 대화: PC 연결 한 줄, 승인 카드, 대화, 입력창 왼쪽 [+](세금계산서 발급, 현금 매출 적기). 입력창과 탭바는 떠 있고 스크롤하면 함께 줄어든다(#68) | 기획 v2 | `src/screens/HomeScreen.tsx`, `src/chat.ts` |
 | 돈: PC가 보낸 사본으로 받을 돈·낼 돈(기한 지남·기다리는 돈·입금 확인 전), 이달 통장, 앞으로 30일. PC가 꺼져 있으면 마지막 사본을 시각과 함께 | 기획 v2 PR 8 | `src/screens/MoneyScreen.tsx`, `src/money.ts` |
 | 기록(끝난 발급 목록, 비었으면 [세금계산서 발급]) | 기획 v2 | `src/screens/RecordsScreen.tsx` |
 | 설정(연결 · 알림 · 보안 · 도움말 · 앱 정보), 알림 설정과 앱 안 배너·기기 알림 | 기획 v2 | `src/screens/SettingsScreen.tsx`, `NotifyScreen.tsx`, `src/notify/*` |

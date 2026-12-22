@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import type { File } from 'expo-file-system';
 import SaxNative from '../../modules/sax-native/src/SaxNativeModule';
 import { dropTemp, kindOf, loadIndex, onIndex, readDoc, removeDoc, saveIndex, writeTemp, type DocIndex, type DocItem, type DocKind } from '../docs/box';
+import { findIn } from '../find';
 import { fullDay } from '../money';
 import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
 import { Empty, Group, Ring, Row, Screen, Seg } from '../ui/kit';
-import hometaxLogo from '../../assets/issuer-hometax.png';
-import wetaxLogo from '../../assets/issuer-wetax.png';
 import { SearchField } from '../ui/form';
 import { ConfirmSheet } from '../ui/sheet';
 import { Glyph } from '../ui/glyph';
@@ -33,20 +32,15 @@ const KIND_GROUP: Array<{ kind: DocKind; title: string }> = [
   { kind: 'other', title: '직접 올린 서류' },
   { kind: 'invoice', title: '세금계산서' },
 ];
-const LOGO: Record<string, number> = { 홈택스: hometaxLogo, 위택스: wetaxLogo };
 
 /** 증명서를 낸 곳. 지방세는 위택스, 나머지 앱이 떼는 증명서는 홈택스다. */
 const issuerOf = (it: DocItem): string => (/지방세/.test(it.name) ? '위택스' : /주민등록/.test(it.name) ? '정부24' : '홈택스');
 
 function Mark({ it }: { it: DocItem }) {
   const p = usePalette();
-  const kind = kindOf(it.docType);
-  const tile = { width: 34, height: 34, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' } as const;
-  const logo = kind === 'cert' ? LOGO[issuerOf(it)] : undefined;
-  if (logo === undefined) return <View style={[tile, { backgroundColor: p.sunken }]}><Glyph kind={kind === 'invoice' ? 'receipt' : 'contract'} size={20} color={p.ink} /></View>;
   return (
-    <View style={[tile, { backgroundColor: p.overlay }]}>
-      <Image source={logo} style={{ width: 22, height: 22 }} accessibilityIgnoresInvertColors />
+    <View style={{ width: 34, height: 34, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: p.sunken }}>
+      <Glyph kind={kindOf(it.docType) === 'invoice' ? 'receipt' : 'contract'} size={20} color={p.ink} />
     </View>
   );
 }
@@ -107,6 +101,7 @@ export function DocsScreen({ preview }: { preview?: DocsPreview }) {
   }, [preview, pairId, s.keys.fileKey]);
 
   const open = async (it: DocItem) => {
+    if (s.tour) return void s.tour.openDoc(it);
     if (busy || preview) return;
     setBusy(it.docId);
     let file: File | null = null;
@@ -130,8 +125,8 @@ export function DocsScreen({ preview }: { preview?: DocsPreview }) {
   };
 
   const all = index?.items ?? [];
-  const q = query.trim().toLowerCase();
-  const shown = all.filter((it) => (filter === 'all' || kindOf(it.docType) === filter) && (!q || it.name.toLowerCase().includes(q)));
+  const q = query.trim();
+  const shown = findIn(all.filter((it) => filter === 'all' || kindOf(it.docType) === filter), q, (it) => [it.name]);
 
   if (!all.length) {
     return (

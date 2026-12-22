@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { PhoneCopyBody } from '@sax/remote';
 import { clock } from '../chat';
 import { exactWon, shortWon, type PayableSummary } from '../money';
+import { netLabel } from '../report';
 import { useSession } from '../session';
 import { space, usePalette, type Ink } from '../theme';
 import { Button, Empty, Notice, Screen, T } from '../ui/kit';
@@ -79,8 +80,8 @@ function CopyMoney({ money, copy }: { money: NonNullable<PhoneCopyBody['money']>
       </T>
       {alert && <Notice testID={`money-alert-${alert.kind}`}>{alert.text}</Notice>}
 
-      <SideSection testID="money-recv" title="받을 돈" s={money.receivable} none={nothingYet(copy, 'recv')} />
-      <SideSection testID="money-pay" title="낼 돈" s={money.payable} none={nothingYet(copy, 'pay')} />
+      <SideSection testID="money-recv" title="받을 돈" unconfirmed="입금 확인 전" s={money.receivable} none={nothingYet(copy, 'recv')} />
+      <SideSection testID="money-pay" title="낼 돈" unconfirmed="출금 확인 전" s={money.payable} none={nothingYet(copy, 'pay')} />
 
       <Section title={noAcct || !cf ? '통장' : `${monthNo}월 통장`} testID={noAcct || !cf ? 'money-no-account' : 'money-month'}>
         {noAcct || !cf ? (
@@ -89,7 +90,7 @@ function CopyMoney({ money, copy }: { money: NonNullable<PhoneCopyBody['money']>
           <Kv>
             <KvRow label="들어온 돈" value={unsure && !cf.complete ? '확인 못 함' : moneyText(cf.inTotal)} warn={unsure && !cf.complete} />
             <KvRow label="나간 돈" value={unsure && !cf.complete ? '확인 못 함' : moneyText(cf.outTotal)} warn={unsure && !cf.complete} />
-            <KvRow label="남은 돈" value={unsure && !cf.complete ? '확인 못 함' : moneyText(cf.net)} warn={unsure && !cf.complete} total />
+            <KvRow label={unsure && !cf.complete ? netLabel(null) : netLabel(cf.net)} value={unsure && !cf.complete ? '확인 못 함' : moneyText(typeof cf.net === 'number' ? Math.abs(cf.net) : cf.net)} warn={unsure && !cf.complete} total />
           </Kv>
         )}
         {unsure && (
@@ -115,7 +116,7 @@ function CopyMoney({ money, copy }: { money: NonNullable<PhoneCopyBody['money']>
 const moneyText = (n: number | null | undefined) => (typeof n === 'number' ? (Math.abs(n) >= 100_000_000 ? shortWon(n) : exactWon(n)) : '확인 못 함');
 
 /** 받을 돈, 낼 돈 섹션(리포트 받을 돈과 PC 받을 돈과 같은 말): 남은 돈 한 줄 답, 막대, 기한 지남, 기다리는 돈, 입금 확인 전 */
-function SideSection({ title, s, none, testID }: { title: string; s: PayableSummary; none?: { title: string; sub?: string } | null; testID: string }) {
+function SideSection({ title, unconfirmed, s, none, testID }: { title: string; unconfirmed: string; s: PayableSummary; none?: { title: string; sub?: string } | null; testID: string }) {
   const p = usePalette();
   if (none) {
     return (
@@ -136,7 +137,7 @@ function SideSection({ title, s, none, testID }: { title: string; s: PayableSumm
         <Kv>
           {s.overdueCount > 0 && <KvRow label={`기한 지남 ${s.overdueCount}건`} value={moneyText(s.overdueTotal)} late />}
           {s.unpaidCount > 0 && <KvRow label="기다리는 돈" value={moneyText(waiting)} />}
-          {!!s.unconfirmedCount && <KvRow label={`입금 확인 전 ${s.unconfirmedCount}건`} value={moneyText(s.unconfirmedTotal ?? 0)} />}
+          {!!s.unconfirmedCount && <KvRow label={`${unconfirmed} ${s.unconfirmedCount}건`} value={moneyText(s.unconfirmedTotal ?? 0)} />}
         </Kv>
       )}
     </Section>

@@ -17,12 +17,16 @@ export interface PhoneCmd {
   fromPc?: true;
   /** 진행 카드와 기록에 보일 제목(수정이면 "거래처 세금계산서 고치기"). 없으면 "거래처 세금계산서". */
   title?: string;
+  /** 이 일을 맡긴 대화 카드. 맡긴 뒤에는 진행 카드 하나만 보인다. */
+  itemId?: string;
   cpName: string;
   total: number;
   createdAt: number;
   sentAt?: number;
   /** PC가 꺼져 있어 릴레이 큐에 맡긴 때. PC는 켜지자마자 큐에서 받아 시작한다. */
   queuedAt?: number;
+  /** 큐에 넣어 본 때. 답을 못 받았어도 들어갔을 수 있어 폰에서 거두지 않는다. */
+  queueTriedAt?: number;
   ack?: CmdAckState;
   runId?: string;
   reason?: CmdRejectReason | 'issue_date_stale';
@@ -31,6 +35,12 @@ export interface PhoneCmd {
   phase?: RunPhase;
   at?: number;
   code?: string;
+  /** PC가 발급 결과를 모른다고 한 적이 있다(in_doubt). 그 뒤 멈춤은 PC가 발급목록에서 발급 안 됨을 확인한 것이다. */
+  doubted?: true;
+  /** 발급됐는지 확인을 끝낼 때. PC가 알려 준 때를 따르고, 알려 주지 않으면 폰이 정한다. */
+  checkUntil?: number;
+  /** 마지막 사건을 폰이 받은 때(at은 PC 시계). */
+  heardAt?: number;
   turn?: boolean;
   resumeAt?: number;
   resumeSentAt?: number;
@@ -65,6 +75,7 @@ export interface CmdAnswer {
 }
 
 export const BUSY_RETRY_MS = 30_000;
+export const CHECK_MS = 10 * 60_000;
 export const BUSY_GIVE_UP_MS = 72 * 3_600_000;
 
 export function busyWaiting(c: PhoneCmd, now = Date.now()): boolean {
@@ -85,7 +96,7 @@ export function forRetry(c: PhoneCmd): PhoneCmd {
 }
 
 export function redate(c: PhoneCmd, now = Date.now()): PhoneCmd {
-  if (offlineNeedsRedate(c, now)) return { ...c, req: { ...c.req, day: kstDay(now) }, ack: undefined, reason: undefined, sentAt: undefined, queuedAt: undefined };
+  if (offlineNeedsRedate(c, now)) return { ...c, req: { ...c.req, day: kstDay(now) }, ack: undefined, reason: undefined, sentAt: undefined, queuedAt: undefined, queueTriedAt: undefined };
   if (!needsRedate(c, now)) return c;
   return { ...c, req: { ...c.req, day: kstDay(now) }, retryAt: now };
 }
@@ -93,7 +104,7 @@ export function redate(c: PhoneCmd, now = Date.now()): PhoneCmd {
 /** 3일 동안 PC에 닿지 못해 취소된 일을 오늘 날짜로 다시 맡긴다. PC가 받은 적 있는 일은 그대로 둔다. */
 export function reentrust(c: PhoneCmd, now = Date.now()): PhoneCmd {
   if (c.sentAt || c.ack || now - c.createdAt < EXPIRE_MS) return c;
-  return { ...c, req: { ...c.req, day: kstDay(now) }, createdAt: now, queuedAt: undefined };
+  return { ...c, req: { ...c.req, day: kstDay(now) }, createdAt: now, queuedAt: undefined, queueTriedAt: undefined };
 }
 
 
@@ -144,13 +155,13 @@ export function applyAck(c: PhoneCmd, a: CmdAckBody, now = Date.now()): PhoneCmd
   return { ...c, ack: a.state, runId, reason };
 }
 
-export function applyEvent(c: PhoneCmd, e: RunEventBody): PhoneCmd {
+export function applyEvent(c: PhoneCmd, e: RunEventBody, now = Date.now()): PhoneCmd {
   const mine = (c.runId && e.runId === c.runId) || (e.cmdId && e.cmdId === c.cmdId);
   if (!mine) return c;
   if (e.rev !== undefined && c.rev !== undefined) {
     if (e.rev <= c.rev) return c;
   } else if (c.at !== undefined && e.at < c.at) return c;
-  const next: PhoneCmd = { ...c, runId: c.runId ?? e.runId, at: e.at, rev: e.rev ?? c.rev };
+  const next: PhoneCmd = { ...c, runId: c.runId ?? e.runId, at: e.at, heardAt: now, rev: e.rev ?? c.rev };
   if (!next.ack || next.ack === 'rejected') next.ack = 'pc_only';
   if (e.phase) next.phase = e.phase;
   next.code = e.code;
@@ -174,6 +185,12 @@ export function applyEvent(c: PhoneCmd, e: RunEventBody): PhoneCmd {
     next.resumeSentAt = undefined;
   }
   if (e.attempt !== undefined) next.attempt = e.attempt;
+  if (e.code === 'in_doubt') {
+    next.doubted = true;
+    const asking = next.resumeAt !== undefined;
+    if (e.deadline !== undefined && !asking) next.checkUntil = now + Math.min(e.deadline - e.at, CHECK_MS);
+    else next.checkUntil ??= now + CHECK_MS;
+  } else next.checkUntil = undefined;
   if (e.result) next.result = e.result;
   return next;
 }
@@ -276,7 +293,35 @@ export const REJECT_LINE: Record<CmdRejectReason | 'pc_old', string> = {
 
 export const portalOf = (c: Pick<PhoneCmd, 'cert'>): CertPortal => (c.cert && certDocByCode(c.cert.playbookId)?.portal) || 'hometax';
 
-export function runViewOf(c: PhoneCmd): RunView | null {
+const approvedByPhone = (c: PhoneCmd): boolean => c.answer?.decision === 'approve' && !!c.answer.sentAt;
+
+/** 승인 기기가 아닌 폰이 맡긴 증명서: PC에서 사장님이 시작하기를 기다린다. */
+const heldOnPc = (c: PhoneCmd): boolean => c.ack === 'pc_only' && (c.phase === undefined || c.phase === 'prepare');
+
+/** 발급됐는지 모르는 채로 기다리는 일을 끝낼 때. PC가 꺼져 아무 소식이 없어도 이때 끝난다. */
+export function checkEndsAt(c: PhoneCmd): number | null {
+  if (c.pcSwitched || c.turn || !c.runId || c.ack === 'rejected' || c.phase === 'done' || (c.phase === 'stopped' && c.code !== 'in_doubt')) return null;
+  const heard = c.heardAt ?? c.at ?? c.sentAt ?? c.createdAt;
+  if (c.cert) return c.code === 'in_doubt' || c.phase === 'approve' || heldOnPc(c) ? null : heard + CHECK_MS;
+  if (c.code === 'in_doubt') return c.checkUntil ?? heard + CHECK_MS;
+  if (c.phase !== 'issue' && c.phase !== 'verify' && !(c.phase === 'approve' && approvedByPhone(c))) return null;
+  return Math.max(heard + CHECK_MS, (c.answer?.sentAt ?? 0) + CHECK_MS, c.checkUntil ?? 0);
+}
+
+/** 돌고 있는 카드가 이때까지 새 소식이 없고 PC에도 닿지 않으면 도는 표시를 끝낸다. */
+export const silentAt = (c: PhoneCmd): number | null => (c.sentAt === undefined && !c.runId ? null : Math.max(c.heardAt ?? c.at ?? c.sentAt ?? c.createdAt, c.answer?.sentAt ?? 0) + CHECK_MS);
+
+export function silenced(c: PhoneCmd, job: Job, away: string | null, now = Date.now()): Job {
+  const at = silentAt(c);
+  return away && job.state === 'running' && job.run?.kind === 'running' && at !== null && now >= at ? { ...job, silent: away } : job;
+}
+
+export function askCheck(c: PhoneCmd, now = Date.now()): PhoneCmd {
+  const end = checkEndsAt(c);
+  return !c.cert && end !== null && now >= end ? { ...c, checkUntil: now + CHECK_MS, resumeAt: now, resumeSentAt: undefined } : c;
+}
+
+export function runViewOf(c: PhoneCmd, now = Date.now()): RunView | null {
   const startedAt = c.sentAt ?? c.createdAt;
   if (c.pcOld) return { kind: 'refused', reason: 'pc_old', startedAt };
   if (c.pcSwitched) return { kind: 'verify', startedAt };
@@ -291,7 +336,9 @@ export function runViewOf(c: PhoneCmd): RunView | null {
     const step = (STEPS as readonly string[]).includes(c.phase) ? (c.phase as Step) : 'login';
     return { kind: 'myTurn', step, auth: { method: 'pc', ...(c.code ? { code: c.code } : {}), ...(c.simpleReq ? { canSimple: true } : {}), ...(c.simpleFailed ? { failed: true } : {}) }, startedAt };
   }
-  if (c.code === 'in_doubt') return c.phase === 'stopped' ? { kind: 'verify', startedAt } : { kind: 'inDoubt', tries: Math.max(1, c.attempt ?? 1), startedAt };
+  const end = checkEndsAt(c);
+  if (end !== null && now >= end) return { kind: 'verify', ...(c.cert ? {} : { again: true as const }), startedAt };
+  if (c.code === 'in_doubt' || (end !== null && c.checkUntil !== undefined)) return c.phase === 'stopped' && c.cert ? { kind: 'verify', startedAt } : { kind: 'inDoubt', tries: Math.max(1, c.attempt ?? 1), startedAt };
   switch (c.phase) {
     case undefined:
       return { kind: 'running', step: 'prepare', startedAt, pcApproval: true };
@@ -311,9 +358,10 @@ export function runViewOf(c: PhoneCmd): RunView | null {
         },
       };
     case 'stopped':
+      if (c.doubted) return { kind: 'stopped', step: 'verify', reason: c.amend ? 'notIssuedAmend' : 'notIssued', startedAt };
       return { kind: 'stopped', step: 'prepare', reason: (c.code && STOP_BY_CODE[c.code]) || 'pcStopped', startedAt };
     case 'approve':
-      if (c.answer?.sentAt && c.answer.decision === 'approve') return { kind: 'running', step: 'issue', startedAt };
+      if (approvedByPhone(c)) return { kind: 'running', step: 'issue', startedAt };
       return { kind: 'running', step: 'approve', startedAt, pcApproval: !c.gate && !c.answer && !c.cert };
     default:
       return { kind: 'running', step: c.phase, startedAt, pcApproval: true };
@@ -344,14 +392,19 @@ export function askSimple(c: PhoneCmd, value: string, app?: string): PhoneCmd {
   return { ...c, simpleOut: value, simpleOutSentAt: undefined, ...(app ? { simpleApp: app } : {}) };
 }
 
-export function jobOf(c: PhoneCmd): Job {
+/** 폰을 떠났을 수 있는 일. 거두면 PC가 받은 뒤 다시 맡겨 두 번 발급될 수 있다. */
+export const leftPhone = (c: PhoneCmd): boolean => !!c.sentAt || !!c.queuedAt || !!c.queueTriedAt;
+
+export function jobOf(c: PhoneCmd, now = Date.now()): Job {
   const named = shown(c.title) ?? joinShown([c.cpName, '세금계산서'], ' ');
   const title = c.cert && c.phase === 'done' ? `${named} 발급 완료` : named;
-  const base = { id: `cmd-${c.cmdId}`, title, amount: c.cert ? null : c.total, createdAt: c.createdAt, pcOnly: true, ...(c.cert ? { cert: c.cert.rows, portal: portalOf(c) } : {}) };
+  const issue = !c.cert && !c.amend && !c.fromPc ? { issue: { supply: c.req.supply, tax: c.total - c.req.supply, item: c.req.item } } : {};
+  const base = { id: `cmd-${c.cmdId}`, title, amount: c.cert ? null : c.total, createdAt: c.createdAt, pcOnly: true, itemId: c.itemId, ...issue, ...(c.cert ? { cert: c.cert.rows, portal: portalOf(c) } : {}) };
   if (needsRedate(c)) return { ...base, state: 'phoneWaiting', wait: 'newDay', waitDay: c.req.day };
   if (busyWaiting(c)) return { ...base, state: 'phoneWaiting', wait: 'pcBusy' };
-  const run = runViewOf(c);
-  if (!run) return { ...base, state: 'entrusted', ...(c.sentAt || c.queuedAt ? { sent: true } : {}) };
+  const run = runViewOf(c, now);
+  if (!run) return { ...base, state: 'entrusted', out: c.queuedAt ? 'queued' : 'held', ...(leftPhone(c) ? { sent: true } : {}) };
+  if (!c.ack && !c.phase && run.kind === 'running') return { ...base, state: 'running', run, out: 'sent' };
   const gate = c.phase === 'approve' ? openGate(c) : null;
   if (gate && run.kind === 'running') return { ...base, state: 'approval', run, gate };
   const reason = c.phase === 'approve' && c.code ? PC_CODE_REASON[c.code] : undefined;

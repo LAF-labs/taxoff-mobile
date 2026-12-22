@@ -1,4 +1,5 @@
 import { bizNoDashed, checkCounterpartySave, counterpartySaveCmd, type CmdAckBody, type CmdRejectReason, type CmdRunBody, type CopyCounterparty, type PhoneCopyBody, type PhoneCounterpartySave, type PhoneIssueRequest } from '@sax/remote';
+import { findIn } from './find.ts';
 
 /**
  * 폰에서 넣거나 고친 거래처 하나(tex ADR-066). PC 장부가 원본이라 폰은 이 명령을 PC에 보내고,
@@ -129,10 +130,10 @@ export function byRecent(list: readonly Customer[]): Customer[] {
 export const byName = (list: readonly Customer[]): Customer[] => [...list].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 
 export function searchCustomers(list: readonly Customer[], q: string): Customer[] {
-  const t = q.trim().toLowerCase();
-  if (!t) return [];
-  const d = digits(t);
-  return byName(list.filter((c) => c.name.toLowerCase().includes(t) || !!c.rep?.toLowerCase().includes(t) || (d.length >= 3 && (digits(c.bizNo).includes(d) || digits(c.tel).includes(d)))));
+  if (!q.trim()) return [];
+  const d = digits(q);
+  const named = new Set(findIn(list, q, (c) => [c.name, c.rep]));
+  return byName(list.filter((c) => named.has(c) || (d.length >= 3 && (digits(c.bizNo).includes(d) || digits(c.tel).includes(d)))));
 }
 
 export const findCustomer = (list: readonly Customer[], bizNo: string): Customer | null => list.find((c) => sameBiz(c.bizNo, bizNo)) ?? null;

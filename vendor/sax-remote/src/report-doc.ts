@@ -47,7 +47,7 @@ export interface ReportDoc {
   salesTotal: ReportDocLine;
   purchase: ReportDocLine[];
   purchaseTotal: ReportDocLine;
-  bank: { in: number; out: number; net: number };
+  bank: { in: number; out: number; net: number; ownOut: number };
   /** 달마다(오래된 달이 앞). on = 고른 기간 안 */
   months: Array<{ label: string; on: boolean; sales: DocAmount; purchase: DocAmount; in: number; out: number }>;
   /** 순위. null이면 이 기간 순위를 받지 못했다(폰 사본은 마지막 달에서 끝나는 기간만 싣는다). 그 묶음을 그리지 않는다 */
@@ -120,7 +120,7 @@ export function bigWon(n: number): string {
   return `${n < 0 && abs ? '−' : ''}${parts.join(' ')}원`;
 }
 const won = (n: DocAmount) => (n === null ? '확인 못 함' : bigWon(n));
-const pct = (s: number) => `${Math.round(s * 100)}%`;
+const pct = (s: number) => (s <= 0 ? '—' : s < 0.01 ? '1% 미만' : `${s < 1 ? Math.min(Math.round(s * 100), 99) : Math.round(s * 100)}%`);
 /** 화면과 같은 짧은 금액(887억원, 1.2조원, 4,031만원). 1만원 아래는 그대로(−3,000원) */
 export function shortWon(v: number): string {
   if (!Number.isFinite(v)) return '';
@@ -183,7 +183,7 @@ dt.t,dd.t{color:${C.ink};font-weight:700}
 .legend span{display:flex;align-items:center;gap:6px}
 .mix{display:grid;grid-template-columns:96px 1fr;gap:16px;align-items:center}
 .ranks{display:flex;flex-direction:column;gap:8px}
-.rank{display:grid;grid-template-columns:minmax(0,1fr) auto 34px;column-gap:8px;row-gap:4px;align-items:center}
+.rank{display:grid;grid-template-columns:minmax(0,1fr) auto 42px;column-gap:8px;row-gap:4px;align-items:center}
 .e{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rank .n{display:flex;gap:4px;min-width:0}
 .rank .v{font-weight:600;white-space:nowrap}
@@ -342,6 +342,11 @@ function receivableCard(r: NonNullable<ReportDoc['receivable']>): string {
   return card('받을 돈', `${stack}<dl><dt>${dot(C.lineStrong)}기다리는 돈</dt><dd>${bigWon(r.waiting)}</dd>${late}<dt class="t">남은 돈</dt><dd class="t">${bigWon(left)}</dd>${sure}</dl>`);
 }
 
+function netRows(b: ReportDoc['bank']): string {
+  const own = b.ownOut ? `<dt>${b.ownOut > 0 ? '내 다른 계좌로 보낸 돈' : '내 다른 계좌에서 받은 돈'}</dt><dd>${bigWon(Math.abs(b.ownOut))}</dd>` : '';
+  return `<dt class="t">${b.net < 0 ? '줄어든 돈' : '늘어난 돈'}</dt><dd class="t">${bigWon(Math.abs(b.net))}</dd>${own}`;
+}
+
 function bankCard(d: ReportDoc): string {
   if (d.bankLinked === false) return card('통장', '<span class="sub">계좌를 연결하면 들어온 돈과 나간 돈이 보여요</span>');
   const most = Math.max(1, d.bank.in, d.bank.out);
@@ -351,12 +356,12 @@ function bankCard(d: ReportDoc): string {
   };
   const legend = (list: Array<{ label: string; amount: number }>, t: Tone) => list.map((x, i) => `<dt>${dot(tone(t, i))}${esc(x.label)}</dt><dd>${bigWon(x.amount)}</dd>`).join('');
   const balTotal = d.balances.length && d.balances.every((b) => b.amount !== null) ? d.balances.reduce((s, b) => s + (b.amount ?? 0), 0) : null;
-  const bal = d.balances.length ? `<dt>계좌 잔액 ${num(d.balances.length)}곳${d.balanceDay ? ` ${esc(d.balanceDay)}` : ''}</dt><dd${balTotal === null ? ' class="u"' : ''}>${won(balTotal)}</dd>` : '';
+  const bal = d.balances.length ? `<dt>지금 잔액 ${num(d.balances.length)}곳${d.balanceDay ? ` ${esc(d.balanceDay)}` : ''}</dt><dd${balTotal === null ? ' class="u"' : ''}>${won(balTotal)}</dd>` : '';
   const gaps = (d.bankGaps ?? []).map((g) => `<div class="sub">${esc(g)}</div>`).join('');
-  if (d.bankKnown === false) return card('통장', `<dl><dt>들어온 돈</dt><dd class="u">확인 못 함</dd><dt>나간 돈</dt><dd class="u">확인 못 함</dd><dt class="t">남은 돈</dt><dd class="t u">확인 못 함</dd></dl>${gaps}`);
+  if (d.bankKnown === false) return card('통장', `<dl><dt>들어온 돈</dt><dd class="u">확인 못 함</dd><dt>나간 돈</dt><dd class="u">확인 못 함</dd><dt class="t">늘어난 돈</dt><dd class="t u">확인 못 함</dd></dl>${gaps}`);
   return card(
     '통장',
-    `${gaps}<div class="bank">${bar('들어온 돈', d.bankIn, d.bank.in, 'sale')}${bar('나간 돈', d.bankOut, d.bank.out, 'buy')}</div><dl>${legend(d.bankIn, 'sale')}${legend(d.bankOut, 'buy')}<dt class="t">남은 돈</dt><dd class="t">${bigWon(d.bank.net)}</dd>${bal}</dl>`,
+    `${gaps}<div class="bank">${bar('들어온 돈', d.bankIn, d.bank.in, 'sale')}${bar('나간 돈', d.bankOut, d.bank.out, 'buy')}</div><dl>${legend(d.bankIn, 'sale')}${legend(d.bankOut, 'buy')}${netRows(d.bank)}${bal}</dl>`,
   );
 }
 
@@ -369,12 +374,12 @@ export function reportDocHtml(d: ReportDoc, opts: { fonts?: ReportDocFonts } = {
   const faces = opts.fonts
     ? `@font-face{font-family:"SAX Report";font-weight:400;src:url(data:font/woff2;base64,${opts.fonts.regular}) format("woff2")}@font-face{font-family:"SAX Report";font-weight:700;src:url(data:font/woff2;base64,${opts.fonts.bold}) format("woff2")}`
     : '';
-  const meta = [d.bizNo ? `사업자등록번호 ${d.bizNo}` : null, `${d.made} 만듦`, !d.sources && d.bankTo ? `계좌 ${d.bankTo}` : null, !d.sources && d.hometaxTo ? `홈택스 자료 ${d.hometaxTo}` : null].filter((x): x is string => !!x);
+  const meta = [d.bizNo ? `사업자등록번호 ${d.bizNo.replace(/^(\d{3})(\d{2})(\d{5})$/, '$1-$2-$3')}` : null, `${d.made} 만듦`, !d.sources && d.bankTo ? `계좌 ${d.bankTo}` : null, !d.sources && d.hometaxTo ? `홈택스 자료 ${d.hometaxTo}` : null].filter((x): x is string => !!x);
   const third = d.vat
     ? vatCard(d.vat)
     : d.bankKnown === false || d.bankLinked === false
-      ? card('통장', `<dl><dt>들어온 돈</dt><dd class="u">확인 못 함</dd><dt>나간 돈</dt><dd class="u">확인 못 함</dd><dt class="t">남은 돈</dt><dd class="t u">확인 못 함</dd></dl>`)
-      : card('통장', `<dl><dt>들어온 돈</dt><dd>${bigWon(d.bank.in)}</dd><dt>나간 돈</dt><dd>${bigWon(d.bank.out)}</dd><dt class="t">남은 돈</dt><dd class="t">${bigWon(d.bank.net)}</dd></dl>`);
+      ? card('통장', `<dl><dt>들어온 돈</dt><dd class="u">확인 못 함</dd><dt>나간 돈</dt><dd class="u">확인 못 함</dd><dt class="t">늘어난 돈</dt><dd class="t u">확인 못 함</dd></dl>`)
+      : card('통장', `<dl><dt>들어온 돈</dt><dd>${bigWon(d.bank.in)}</dd><dt>나간 돈</dt><dd>${bigWon(d.bank.out)}</dd>${netRows(d.bank)}</dl>`);
   const pairs = [
     `<div class="g2">${rankCard('많이 판 품목', 'sale', d.itemsSale, '이 기간 품목이 없어요', (x) => [x.name, `${num(x.count)}건`])}${d.receivable ? (d.bankLinked === false ? card('받을 돈', '<span class="sub">통장을 연결하면 보여요</span>') : receivableCard(d.receivable)) : ''}</div>`,
     `<div class="g2">${bankCard(d)}${d.sources ? sourceCard(d.sources) : ''}</div>`,

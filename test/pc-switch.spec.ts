@@ -67,7 +67,7 @@ describe('PC를 바꿀 때', () => {
     const fromPcAsked = mk('E', { fromPc: true, phase: 'approve' });
     const fromPcApproved = mk('F', { fromPc: true, phase: 'approve', answer: { reqId: 'q', stepId: 's', decision: 'approve', actionHash: 'h', sig: 'g', exp: t0 + 1e6, sentAt: t0 + 5 } });
     const before = [running, queued, unsent, done];
-    assert.deepEqual(before.map((c) => jobOf(c).state), ['running', 'entrusted', 'entrusted', 'done']);
+    assert.deepEqual(before.map((c) => jobOf(c, t0 + 2000).state), ['running', 'entrusted', 'entrusted', 'done']);
     assert.equal(settled(running, t0 + 30 * 86_400_000), false);
 
     const next = carryToNewPc({ ...base, cmds: [running, queued, unsent, done, fromPcAsked, fromPcApproved] }).cmds!;
