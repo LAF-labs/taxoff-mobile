@@ -54,7 +54,7 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
   const r = job.run;
   const ticking = !!r && (r.kind === 'running' || r.kind === 'myTurn' || r.kind === 'inDoubt');
   const now = useNow(fixedNow, ticking);
-  if (!r || job.out) return <OutCard job={job} pc={pc} onQueue={onQueue} />;
+  if (!r || job.out) return <OutCard job={job} pc={pc} compact={compact} onQueue={onQueue} />;
   const chip = chipOf(r);
   const approving = !!onApprove && !!job.gate && job.state === 'approval';
   const kind: CardKind = r.kind === 'done' ? 'done' : r.kind === 'refused' || r.kind === 'stopped' ? 'failed' : chip.tone === 'attention' ? 'check' : 'doc';
@@ -73,11 +73,7 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
         <CardApprove job={job} gate={job.gate!} onDetail={onApprove!} now={fixedNow} />
       ) : (
         <>
-          {shown(job.amount) !== null && (
-            <Kv>
-              <KvRow label="합계" value={won(job.amount)} total />
-            </Kv>
-          )}
+          <JobRows job={job} full={compact} />
           <View style={st.chipLine}>
             <StatusDot tone={chip.tone} label={chip.label} busy={chip.busy} v="sub" />
             {ticking &&
@@ -108,17 +104,27 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
   );
 }
 
-function OutCard({ job, pc, onQueue }: { job: Job; pc: PcStatus; onQueue?: (a: JobAction) => void }) {
+function JobRows({ job, full }: { job: Job; full?: boolean }) {
+  const rows = full ? [...(job.issue ? [{ label: '공급가액', value: won(job.issue.supply) }, { label: '부가세', value: won(job.issue.tax) }, { label: '품목', value: job.issue.item }] : []), ...(job.cert ?? [])] : [];
+  const total = shown(job.amount) !== null;
+  if (!rows.length && !total) return null;
+  return (
+    <Kv>
+      {rows.map((x) => (
+        <KvRow key={x.label} label={x.label} value={x.value} />
+      ))}
+      {total && <KvRow label="합계" value={won(job.amount)} total />}
+    </Kv>
+  );
+}
+
+function OutCard({ job, pc, compact, onQueue }: { job: Job; pc: PcStatus; compact?: boolean; onQueue?: (a: JobAction) => void }) {
   const state = stateAt(job, Date.now());
   const line = job.out && state !== 'expired' ? outLine(pc, job.out) : { text: statusLine(job, state, pc), busy: false };
   const again = actionFor(job, state);
   return (
     <Card kind="doc" title={job.title} testID={`run-${job.id}`}>
-      {shown(job.amount) !== null && (
-        <Kv>
-          <KvRow label="합계" value={won(job.amount)} total />
-        </Kv>
-      )}
+      <JobRows job={job} full={compact} />
       <StatusDot tone="quiet" label={line.text} busy={line.busy} v="sub" />
       {onQueue && again && (again.key === 'redate' || again.key === 'retry') && (
         <Actions>

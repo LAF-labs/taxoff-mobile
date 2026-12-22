@@ -10,6 +10,7 @@ interface IssueInput {
   item: string;
   a: Amounts;
   draftId?: string;
+  itemId?: string;
 }
 
 export type IssueSubmit = 'sent' | 'save_failed' | 'no_counterparty';
@@ -37,9 +38,9 @@ export function useViaPc(): (cp: Counterparty | null) => boolean {
 export function useIssueSubmit(): (x: IssueInput) => Promise<IssueSubmit> {
   const entrust = useEntrust();
   const targetOf = useIssueTarget();
-  return async ({ cp, item, a, draftId }) => {
+  return async ({ cp, item, a, draftId, itemId }) => {
     const target = targetOf(cp);
     if (!cp || !target) return 'no_counterparty';
-    return (await entrust({ cp, target, supply: a.supply, total: a.total, item, draftId })) ? 'sent' : 'save_failed';
+    return (await entrust({ cp, target, supply: a.supply, total: a.total, item, draftId, itemId })) ? 'sent' : 'save_failed';
   };
 }

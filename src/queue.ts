@@ -36,6 +36,9 @@ export interface Job {
   /** 증명서 발급(ADR-074 결정 3): 카드에 보일 사용 용도, 제출처, 주민번호 공개 */
   cert?: Array<{ label: string; value: string }>;
   portal?: CertPortal;
+  /** 세금계산서 발급: 끝나기 전 카드에 보일 값 */
+  issue?: { supply: number; tax: number; item: string };
+  itemId?: string;
   waitDay?: string;
 }
 
