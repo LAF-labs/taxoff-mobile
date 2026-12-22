@@ -61,7 +61,7 @@
           "resizeMode": "contain",
           "backgroundColor": "#FCFCFC",
           "dark": {
-            "image": "./assets/splash-icon-dark.png",
+            "image": "./assets/splash-icon.png",
             "backgroundColor": "#181819"
           }
         }
@@ -89,7 +89,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "PC 연결 QR과 종이 영수증을 찍을 때 카메라를 써요. 사진은 사진 앱에 저장하지 않아요.",
+          "cameraPermission": "PC 연결 QR과 사업자등록증을 찍을 때 카메라를 써요. 사진은 사진 앱에 저장하지 않아요.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -109,6 +109,8 @@
       [
         "expo-notifications",
         {
+          "icon": "./assets/notification-icon.png",
+          "color": "#0064D4",
           "enableBackgroundRemoteNotifications": false
         }
       ],

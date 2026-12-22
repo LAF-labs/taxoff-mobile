@@ -122,6 +122,7 @@ export const textScale = { web: 1 };
 export type TextSize = 'small' | 'medium' | 'large';
 export const TEXT_SIZE_FACTOR: Record<TextSize, number> = { small: 0.88, medium: 1, large: 1.15 };
 export const TextSizeContext = createContext<number>(1);
+export const TextCapContext = createContext<number | null>(null);
 
 export const motion = { fast: 120, base: 160, slow: 220, pulse: 2400 } as const;
 
