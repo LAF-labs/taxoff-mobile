@@ -4,7 +4,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import markDark from '../../assets/splash-icon-dark.png';
 import markLight from '../../assets/splash-icon.png';
 import { BRAND } from '../config';
-import { motion, radius, space, usePalette, useReducedMotion, type Palette } from '../theme';
+import { TextCapContext, motion, radius, space, usePalette, useReducedMotion, type Palette } from '../theme';
 import { Chevron, T } from './kit';
 
 export type OnbIconKind = 'doc' | 'done' | 'faceid' | 'pc' | 'phone' | 'lock' | 'card' | 'camera' | 'mark';
@@ -172,9 +172,11 @@ export function OnbHead({ title, line, active = true }: { title: string; line: s
   return (
     <View style={st.head}>
       <Animated.View style={rise(a)}>
-        <T v="hero" role="header">
-          {title}
-        </T>
+        <TextCapContext.Provider value={TITLE_TEXT_CAP}>
+          <T v="hero" role="header">
+            {title}
+          </T>
+        </TextCapContext.Provider>
       </Animated.View>
       <Animated.View style={rise(b)}>
         <T v="body" c="ink2">
@@ -312,6 +314,7 @@ export function OnbFoot({ index, total, children, bottom }: { index?: number; to
 export const FIRST_RUN_STEPS = 5;
 export const STEP_PAIR = 4;
 const ART_HEIGHT = 380;
+const TITLE_TEXT_CAP = 1.15;
 
 const st = StyleSheet.create({
   top: { height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: space.s5, paddingRight: space.s2 },

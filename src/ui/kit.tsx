@@ -7,7 +7,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShellTop, TOP_SPACE } from './float';
 import { Glyph } from './glyph';
-import { MAX_FONT_SCALE, TextSizeContext, motion, radius, size, space, textScale, type, useReducedMotion, usePalette, type Ink, type TypeName } from '../theme';
+import { MAX_FONT_SCALE, TextCapContext, TextSizeContext, motion, radius, size, space, textScale, type, useReducedMotion, usePalette, type Ink, type TypeName } from '../theme';
 
 const keepAll = { wordBreak: 'keep-all', overflowWrap: 'anywhere' } as unknown as TextStyle;
 
@@ -25,13 +25,14 @@ export function T({
   const p = usePalette();
   const base = type[v];
   useContext(TextSizeContext);
-  const k = textScale.web;
+  const cap = useContext(TextCapContext);
+  const k = cap == null ? textScale.web : Math.min(textScale.web, cap);
   return (
     <Text
       testID={testID}
       accessibilityRole={role}
       numberOfLines={lines}
-      maxFontSizeMultiplier={MAX_FONT_SCALE}
+      maxFontSizeMultiplier={cap == null ? MAX_FONT_SCALE : cap / k}
       lineBreakStrategyIOS="hangul-word"
       style={[base, k !== 1 && { fontSize: base.fontSize * k, lineHeight: base.lineHeight * k }, { color: p[c] }, keepAll, center && { textAlign: 'center' }, style]}
     >

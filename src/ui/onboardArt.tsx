@@ -100,9 +100,8 @@ export function MoneyArt({ active }: { active: boolean }) {
   const reduce = useReducedMotion();
   const grow = useOnce(active, reduce, 1500, 300);
   const r1 = useOnce(active, reduce, 600, 1050);
-  const r2 = useOnce(active, reduce, 600, 1250);
   return (
-    <View style={st.stackTight} accessible accessibilityLabel="11월 매출 1,240만원, 받을 돈 420만원. 영수증도 찍어서 남겨요">
+    <View style={st.stackTight} accessible accessibilityLabel="11월 매출 1,240만원, 받을 돈 420만원">
       <OnbSurface style={[st.card, st.gap12]}>
         <View>
           <T v="label" c="ink2" style={st.regular}>
@@ -131,7 +130,6 @@ export function MoneyArt({ active }: { active: boolean }) {
         </View>
       </OnbSurface>
       <OnbRow style={rise(r1)} icon="card" tone="accent" title="받을 돈" sub="3곳에서 안 들어왔어요" side={<T v="figure" style={st.bold}>420만원</T>} />
-      <OnbRow style={rise(r2)} icon="camera" title="영수증 찍어 남기기" />
     </View>
   );
 }
@@ -216,7 +214,7 @@ export function SafeArt({ active }: { active: boolean }) {
       <View style={st.stackTight}>
         <OnbRow style={rise(r[0]!)} icon="pc" tone="accent" title="홈택스 비밀번호와 인증서" sub="내 PC에만 있어요" />
         <OnbRow style={rise(r[1]!)} icon="lock" title="폰과 PC 사이는 잠가서" sub="중간 서버도 열어 볼 수 없어요" />
-        <OnbRow style={rise(r[2]!)} icon="faceid" title="발급 승인은 매번 Face ID로" sub="승인 전에 내용을 다시 보여 줘요" />
+        <OnbRow style={rise(r[2]!)} icon="faceid" title="승인은 매번 얼굴이나 지문으로" sub="승인 전에 내용을 다시 보여 줘요" />
       </View>
     </View>
   );
