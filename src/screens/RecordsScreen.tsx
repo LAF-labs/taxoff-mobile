@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { amendCardNew, amendCardUpdate, amendSourcesOf, amendStateText, mdText, type CopyRow } from '@sax/chat-core';
+import { amendCardNew, amendCardToday, amendCardUpdate, amendKey, amendSourcesOf, amendStateText, mdText, type CopyRow } from '@sax/chat-core';
 import { ulid } from '@sax/remote';
 import { fullDay } from '../money';
 import { chatCopyOf } from '../net/pcCopy';
+import { openAmends } from '../offline/chat';
 import { useOfflineChat, type OfflineChatView } from '../offline/useOfflineChat';
 import { kstDay } from '../kst';
 import { useQueue } from '../queueStore';
@@ -53,10 +54,12 @@ export function RecordsScreen({ go, onHome, onDocs, phone }: { go: (to: HomeRout
     if (!copy || !r.row) return;
     const src = amendSourcesOf(copy, [r.row]);
     if (!src.length) return;
-    let card = amendCardNew(src, {}, kstDay());
+    const fresh = amendCardNew(src, {}, kstDay());
+    const had = openAmends(chat.items).find((x) => amendKey(x.card) === amendKey(fresh));
+    let card = had ? amendCardToday(had.card, kstDay()) : fresh;
     if (cancel) card = amendCardUpdate(card, { what: 'deal_cancelled' });
     setOpen(null);
-    await chat.update?.({ kind: 'msg', id: `amend-${ulid()}`, from: 'pc', via: 'phone', at: Date.now(), card: { title: card.view.title, rows: [], amend: { id: ulid(), card } } });
+    await chat.update?.({ kind: 'msg', id: `amend-${ulid()}`, from: 'pc', via: 'phone', at: Date.now(), card: { title: card.view.title, rows: [], amend: { id: had?.id ?? ulid(), card } } });
     onHome?.();
   };
 

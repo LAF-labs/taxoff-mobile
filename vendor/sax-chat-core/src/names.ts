@@ -8,7 +8,7 @@ export const LEGAL_FORMS = /주식회사|유한책임회사|유한회사|합자�
 /** 사장님이 흔히 부르는 상호: 법인 표기를 빼고 공백을 하나로 줄인 이름("주식회사 케이리뷰" → "케이리뷰"). */
 export const nameCore = (name: string): string => normalizeForRedaction(name).replace(LEGAL_FORMS, ' ').replace(/\s+/g, ' ').trim();
 
-const nameKey = (name: string): string => nameCore(name).replace(/ /g, '').toLowerCase();
+export const nameKey = (name: string): string => nameCore(name).replace(/ /g, '').toLowerCase();
 
 /** 이름으로 고르게 띄우는 거래처 수의 끝. 이보다 많이 맞으면 상호를 더 묻는다. */
 export const CP_CHOICES_MAX = 8;
@@ -20,7 +20,7 @@ export const CP_CHOICES_MAX = 8;
 export function counterpartiesNamed(said: string, recs: readonly ChatRecord[]): string[] {
   const key = nameKey(said);
   if ([...key].length < 2) return [];
-  const cps = recs.filter((r) => r.recordId.startsWith('cp:'));
+  const cps = recs.filter((r) => r.recordId.startsWith('cp:') && !r.deleted);
   const byName = cps.filter((r) => nameKey(r.names[0] ?? '') === key);
   return (byName.length ? byName : cps.filter((r) => r.names.slice(1).some((n) => nameKey(n) === key))).map((r) => r.recordId);
 }
@@ -29,7 +29,7 @@ export function counterpartiesNamed(said: string, recs: readonly ChatRecord[]): 
 export function counterpartiesLike(said: string, recs: readonly ChatRecord[]): string[] {
   const key = nameKey(said);
   if ([...key].length < 2) return [];
-  return recs.filter((r) => r.recordId.startsWith('cp:') && nameKey(r.names[0] ?? '').includes(key)).map((r) => r.recordId);
+  return recs.filter((r) => r.recordId.startsWith('cp:') && !r.deleted && nameKey(r.names[0] ?? '').includes(key)).map((r) => r.recordId);
 }
 
 /** 말한 이름이 상호의 띄어 쓴 낱말 하나와 같은가("이마트24" → "이마트24 역삼점", "강남점" → "스마일카페 강남점"). */
@@ -55,5 +55,7 @@ export function counterpartyChoiceText(name: string | null, n: number): string {
  * 사장님이 칩 대신 "두 번째 거"처럼 답하면 모델이 그 사업자번호 토큰으로 부를 수 있다.
  */
 export function choicesNote(red: Redactor, cps: ReadonlyArray<{ name: string; bizNo?: string | null }>): string {
-  return cps.length ? ` (고를 곳: ${cps.map((c) => red.apply(`${c.name} ${bizNoText(c.bizNo ?? '')}`.trim(), { frame: 'none' }).redacted).join(', ')})` : '';
+  return cps.length ? ` (고를 곳: ${cps.map((c) => red.apply(choiceLabel(c), { frame: 'none' }).redacted).join(', ')})` : '';
 }
+
+export const choiceLabel = (c: { name: string; bizNo?: string | null }): string => `${c.name} ${bizNoText(c.bizNo ?? '')}`.trim();

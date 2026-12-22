@@ -15,7 +15,8 @@ registerHooks({
   },
 });
 
-const { OfflineChat, cardOf, itemOf } = await import('../src/offline/chat.ts');
+const { OfflineChat, cardOf, itemOf, oneAmend } = await import('../src/offline/chat.ts');
+const { amendCardUpdate } = await import('../vendor/sax-chat-core/src/index.ts');
 const { bubbleGroup, stampBefore, stampText, stateOf } = await import('../src/chat.ts');
 const { phoneCopyFrom } = await import('../src/offline/copy.ts');
 const { maskingSelfCheck } = await import('../src/offline/selfcheck.ts');
@@ -100,6 +101,18 @@ describe('폰 대화(PC 꺼짐): 고정 사본 → 가짜 게이트웨이', () =
     assert.equal(card.card?.note, undefined);
     if (card.card?.draft?.vat !== undefined) assert.notEqual(card.card.draft.vat, null);
     assert.ok(!JSON.stringify(card.card).includes('정하지 않음'));
+  });
+
+  it('"한빛전자인쇄에 계산서" 다음에 금액만 말해도 어느 거래처인지 묻고, 칩으로 골라야 카드를 만든다', async () => {
+    const draft = (amount: string | null) => [fnCall('call_a', 'invoice_draft', { counterparty: '[NAME_1]', amount, vat: null, item: null, date_month_offset: null, date_day: null, quantity: null, unit_price: null })];
+    const { chat } = make([draft(null), draft('[AMT_1]'), draft('[AMT_1]'), [message({ kind: 'did', text: '카드를 만들었어요.', show: [], ask: null })]]);
+    const chip = '한빛전자 220-81-62517';
+    for (const text of ['한빛전자인쇄에 계산서', '22만원']) {
+      const r = await chat.send(text);
+      assert.deepEqual([r.drafts.length, r.chips.map((c) => c.text)], [0, [chip]], text);
+    }
+    const r = await chat.send(chip);
+    assert.deepEqual(r.drafts.map((d) => [d.counterpartyId, d.amount]), [['c1', 220000]]);
   });
 
   it('카드 만들기: 게이트웨이에는 가린 글과 기기 인증 헤더만 가고, 답과 카드가 홈 대화 줄이 된다', async () => {
@@ -195,7 +208,7 @@ describe('폰 대화 줄 표시', () => {
 });
 
 describe('앱을 껐다 켜도 폰 대화가 남는다', () => {
-  function twoRuns(outputs: Array<Array<Record<string, unknown>>>, status = 200) {
+  function twoRuns(outputs: Array<Array<Record<string, unknown>>>, status = 200, now = copy) {
     const disk = { chat: null as string | null, shown: null as string | null };
     const open = (o: Array<Array<Record<string, unknown>>>, st = 200) => {
       const gw = fakeGateway(o, st);
@@ -207,7 +220,7 @@ describe('앱을 껐다 켜도 폰 대화가 남는다', () => {
         store: { load: async () => disk.chat, save: async (d) => void (disk.chat = d) },
         archive: { load: async () => null, save: async () => undefined },
         shownStore: { load: async () => disk.shown, save: async (d) => void (disk.shown = d) },
-        copy: () => copy,
+        copy: () => now,
         now: () => NOW,
         newId: () => `01KC${String(++n).padStart(22, '0')}`,
         randomHex: () => randomBytes(16).toString('hex'),
@@ -228,6 +241,30 @@ describe('앱을 껐다 켜도 폰 대화가 남는다', () => {
     const card = again.find((x) => x.kind === 'msg' && x.card);
     assert.ok(card && card.kind === 'msg' && card.card?.title === '한빛전자 세금계산서', JSON.stringify(again));
     assert.equal(again.filter((x) => x.kind === 'msg' && x.from === 'me').length, 1);
+  });
+
+  it('같은 계산서를 다시 고치자고 하면 떠 있던 카드에 새 금액만 더해 하나만 남기고, 맡긴 카드는 그대로 둔다', async () => {
+    const amend = (amount: string | null) => [
+      [fnCall('call_a', 'invoice_amend', { invoice: null, counterparty: '[NAME_1]', amount, vat: null, item: null, date_month_offset: null, date_day: null })],
+      [message({ kind: 'did', text: '고칠 계산서를 띄웠어요.', show: [], ask: null })],
+    ];
+    const issued = [{ counterpartyId: 'c1', counterparty: '한빛전자', date: '2026-11-03', total: 550000, supply: 500000, tax: 50000, approvalNo: '20261103-41000000-00000001' }];
+    const { first, reopen } = twoRuns([...amend(null), ...amend('[AMT_1]'), ...amend(null)], 200, { ...copy, issued });
+    const cards = (items: Awaited<ReturnType<typeof first.items>>) => items.flatMap((x) => (x.kind === 'msg' && x.card?.amend ? [x] : []));
+
+    const [one] = cards((await first.send('한빛전자 계산서 고쳐줘')).items);
+    const picked = { ...one!, card: { ...one!.card!, amend: { id: one!.card!.amend!.id, card: amendCardUpdate(one!.card!.amend!.card, { what: 'wrong_entry' }) } } };
+    await first.keep([picked]);
+
+    const [two] = cards((await first.send('금액을 44만원으로')).items);
+    assert.deepEqual([two!.card!.amend!.id, two!.card!.amend!.card.what, two!.card!.amend!.card.values!.supply], [one!.card!.amend!.id, 'wrong_entry', 440000]);
+    assert.deepEqual(oneAmend([picked, two!]), [two], '화면에도 하나만 보인다');
+    assert.deepEqual(cards(await reopen().items()).map((x) => x.id), [two!.id]);
+
+    await first.keep([{ ...two!, card: { ...two!.card!, sent: true } }]);
+    const [three] = cards((await first.send('한빛전자 계산서 또 고쳐줘')).items);
+    assert.notEqual(three!.card!.amend!.id, two!.card!.amend!.id);
+    assert.deepEqual(cards(await reopen().items()).map((x) => x.id), [two!.id, three!.id]);
   });
 
   it('못 보낸 말과 이유 줄도 남기고, 지우면 다시 열어도 없다', async () => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatItem } from '../chat';
 import { useSession } from '../session';
-import type { OfflineReply } from './chat';
+import { oneAmend, type OfflineReply } from './chat';
 import type { PhoneScreen } from '@sax/chat-core';
 import { offlineChat, setPcOnline, setVatDefault } from './device';
 import { ulid } from '@sax/remote';
@@ -168,5 +168,5 @@ export function useOfflineChat(): OfflineChatView {
   const loadOlder = useCallback(() => setOlder((n) => (n < archived ? n + 1 : n)), [archived]);
 
   const shownIds = new Set(log.map((x) => x.id));
-  return { available: !!chat, items: [...log, ...extra.filter((x) => !shownIds.has(x.id)), ...(pending ? [pending] : [])], busy, chips, openDrafts, screens, send, retry, react, update, loadOlder };
+  return { available: !!chat, items: oneAmend([...log, ...extra.filter((x) => !shownIds.has(x.id)), ...(pending ? [pending] : [])]), busy, chips, openDrafts, screens, send, retry, react, update, loadOlder };
 }
