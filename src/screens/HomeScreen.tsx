@@ -30,7 +30,8 @@ import { kstDay } from '../kst';
 import type { PcStatus } from '../net/pc';
 import { MAX_FONT_SCALE, TextSizeContext, radius, size, space, textScale, type, usePalette, useReducedMotion } from '../theme';
 import { Button, Check, Chevron, Pill, T, ago, success, tap, won, type Tone } from '../ui/kit';
-import { CAPSULE_SIDE, Capsule, DOWN_GAP, DownButton, FloatPill, ShellTop, TOP_SPACE, useKeyboardShown } from '../ui/float';
+import { CAPSULE_SIDE, Capsule, DOWN_GAP, DOWN_SIZE, DownButton, FloatPill, ShellTop, TOP_SPACE, useKeyboardShown } from '../ui/float';
+import { useFieldInView } from '../ui/fieldInView';
 
 export type HomeRoute = 'pair' | 'capture' | 'cash' | 'settings' | 'devices' | 'issue' | 'queue' | 'inbox' | 'run' | 'bizreg';
 
@@ -150,6 +151,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
     },
   });
   const list = useRef<FlatList<ChatItem>>(null);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [barH, setBarH] = useState(0);
   const y = useRef(0);
   const [endBtn, setEndBtn] = useState<null | 'end' | 'new'>(null);
@@ -168,6 +170,11 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
     setEnd(null);
     list.current?.scrollToOffset({ offset: 0, animated: true });
   };
+  const frame = useRef<ComponentRef<typeof View>>(null);
+  const revealField = useFieldInView({
+    frame, top: topPad, bottom: barH + DOWN_SIZE, skip: input,
+    scrollUpBy: (px, animated) => list.current?.scrollToOffset({ offset: Math.max(0, y.current + px), animated }),
+  });
   const webNode = () => (Platform.OS === 'web' ? (list.current?.getScrollableNode?.() as HTMLElement | undefined) : undefined);
   const anchor = useRef<{ el: Element; top: number } | null>(null);
   const catchAnchor = () => {
@@ -231,7 +238,6 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
     if (last.kind === 'msg' && last.from === 'me') toEnd();
     else if (y.current > FOLLOW_PX) setEnd('new');
   }, [lastId]);
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
   useEffect(() => {
     if (focusAfter === undefined) return;
     const a = setTimeout(() => input.current?.focus(), focusAfter);
@@ -259,7 +265,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
     <SafeAreaView edges={['left', 'right']} style={[st.fill, { backgroundColor: p.canvas }]} testID="home">
       {}
       <KeyboardAvoidingView style={st.fill} behavior="translate-with-padding">
-        <View style={st.fill}>
+        <View ref={frame} style={st.fill}>
         {!paired || items.length === 0 ? (
           <ScrollView style={st.fill} contentContainerStyle={[st.chat, { paddingTop: topPad }, !paired ? { justifyContent: 'center' } : { paddingBottom: space.s4 + barH }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" testID="chat">
             {!paired ? <Intro onPair={() => go('pair')} /> : relink ? <RelinkCard onRelink={() => go('pair')} /> : <Starter phoneAnswers={phoneAnswers} partner={recentCounterparties(customers.counterparties, 1)[0]?.name ?? customers.counterparties[0]?.name ?? null} onPick={send} />}
@@ -277,6 +283,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
             onScroll={onScroll}
+            onContentSizeChange={() => revealField(false)}
             onEndReached={offline.loadOlder}
             onEndReachedThreshold={0.5}
             scrollEventThrottle={16}
