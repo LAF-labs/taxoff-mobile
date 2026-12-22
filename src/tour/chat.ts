@@ -1,4 +1,4 @@
-import { certDocOf, certInputsFor, type PhoneDraft } from '@sax/chat-core';
+import { certDocOf, certInputsFor, parseKrw, type PhoneDraft } from '@sax/chat-core';
 import { ulid, type PhoneCopyBody, type VatDefault } from '@sax/remote';
 import type { ChatItem } from '../chat';
 import { kstDay } from '../kst';
@@ -9,10 +9,11 @@ const ANSWER_MS = 700;
 const none: OfflineReply = { items: [], chips: [], drafts: [], screens: [] };
 const bare = (name: string) => name.replace(/\(주\)|\s/g, '');
 
+/** 말 속의 금액. "올려 줘", "줄여 줘"처럼 얼마만큼 바꾸라는 말은 금액으로 읽지 않는다(0이면 얼마인지 묻는다). */
 export function wonIn(text: string): number {
-  const m = /([\d,]+(?:\.\d+)?)\s*(만|천)?\s*원?/.exec(text);
-  if (!m) return 0;
-  return Math.round(Number(m[1]!.replace(/,/g, '')) * (m[2] === '만' ? 10_000 : m[2] === '천' ? 1_000 : 1));
+  if (/올려|늘려|줄여|깎|빼|낮춰|내려/.test(text)) return 0;
+  const found = [...text.matchAll(/(?<![가-힣\d-])[\d.,일이삼사오육칠팔구십백천만억 ]*[\d백천만억](?: ?원|(?![가-힣\d-])|(?=[으에을를만짜]))/g)];
+  return Math.max(0, ...found.map((m) => parseKrw(m[0]) ?? 0).filter((n) => n >= 100));
 }
 
 /** 둘러보기의 대화. 아무 데도 보내지 않고, 정해 둔 일만 알아듣는다. */
