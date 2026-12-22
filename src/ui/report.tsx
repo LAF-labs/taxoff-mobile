@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, View, type PanResponderGestureState } from 'react-native';
+import { BlurView } from 'expo-blur';
+import { Animated, PanResponder, Pressable, StyleSheet, useColorScheme, View, type PanResponderGestureState } from 'react-native';
 import Svg, { Circle, Line as SvgLine, Path, Polyline } from 'react-native-svg';
 import { radius, size, space, usePalette, useReducedMotion } from '../theme';
 import { Glyph } from './glyph';
@@ -60,6 +61,38 @@ export function MonthStep({ label, prev, next, onPdf, pdfBusy, testID = 'report-
         </Pressable>
       )}
     </View>
+  );
+}
+
+/**
+ * 리포트 첫 화면(PC rp-first): 예시 리포트를 흐리게 깔고 가운데 카드 하나. 예시는 누를 수 없고 읽어 주지도 않는다.
+ */
+export function ReportFirst({ example, sub, action, testID }: { example: ReactNode; sub: string; action?: ReactNode; testID?: string }) {
+  const p = usePalette();
+  const dark = useColorScheme() === 'dark';
+  return (
+    <>
+      <View style={st.example} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View style={st.exampleBody}>{example}</View>
+        <BlurView intensity={14} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+      </View>
+      <View style={st.first}>
+        <View style={[st.exampleTag, { backgroundColor: p.sunken }]}>
+          <T v="meta" c="ink2">
+            예시 화면
+          </T>
+        </View>
+        <View style={[st.firstBox, !dark && st.firstShadow, { backgroundColor: p.overlay, shadowColor: p.ink }]} testID={testID}>
+          <T v="heading" role="header">
+            {'가게 돈 흐름을\n한 장으로 보여 드려요'}
+          </T>
+          <T v="sub" c="ink2">
+            {sub}
+          </T>
+          {action}
+        </View>
+      </View>
+    </>
   );
 }
 
@@ -400,6 +433,12 @@ export function InfoMark({ color, size = 16 }: { color: string; size?: number })
 }
 
 const st = StyleSheet.create({
+  example: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
+  exampleBody: { ...StyleSheet.absoluteFill, paddingHorizontal: space.s5, paddingTop: space.s7 * 3 + space.s4, gap: space.s6, opacity: 0.55 },
+  first: { flex: 1, justifyContent: 'center' },
+  exampleTag: { position: 'absolute', top: 0, alignSelf: 'center', paddingHorizontal: space.s3, paddingVertical: space.s1, borderRadius: radius.full },
+  firstBox: { borderRadius: radius.xl, padding: space.s5, gap: space.s4 },
+  firstShadow: { shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
   monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   month: { flexDirection: 'row', alignItems: 'center', gap: space.s1 },
   monthText: { paddingHorizontal: space.s1 },

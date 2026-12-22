@@ -15,7 +15,7 @@ registerHooks({
 });
 
 const { decodeEnvelope, encodeEnvelope, makeEnvelope, reportDocHtml, ulid } = await import('@sax/remote');
-const { clampMonth, headlineText, monthsFor, partnerMonths, periodText, reportDocOf, reportFileName, reportView, reportWait, spanText, topOf, whyOf } = await import('../src/report.ts');
+const { clampMonth, exampleReport, headlineText, monthsFor, partnerMonths, periodText, reportDocOf, reportFileName, reportView, reportWait, spanText, topOf, whyOf } = await import('../src/report.ts');
 const { newerCopy } = await import('../src/net/pcCopy.ts');
 type Copy = import('@sax/remote').CopyReport;
 type Month = Copy['months'][number];
@@ -76,6 +76,14 @@ describe('폰 월 리포트 사본 읽기(tex ADR-068 결정 8)', () => {
     assert.equal(reportView(COPY, '2026-05', 3).bank, null);
     const blank = { ...COPY, months: COPY.months.map((m, i) => (i === 11 ? { ...m, sales: { inv: L(null), cr: L(null), card: L(null), cash: L(null) } } : m)) };
     assert.deepEqual(reportView(blank, '2026-11', 1).sales.total, { amount: null, partial: false }, '받은 칸이 하나도 없는 달은 0원이 아니라 모름');
+  });
+
+  it('첫 화면 예시는 막대 여섯 칸이 다 차고 확인 못 한 값이 없다', () => {
+    const v = reportView(exampleReport('2026-12-22'), '2026-12', 1);
+    assert.deepEqual(v.sales.total, { amount: 31_500_000, partial: false });
+    assert.deepEqual(v.purchase.total, { amount: 14_200_000, partial: false });
+    assert.deepEqual(v.prev?.sales, { amount: 27_900_000, partial: false });
+    assert.ok(v.chart.every((c) => (c.sales.total.amount ?? 0) > 0 && (c.purchase.total.amount ?? 0) > 0));
   });
 
   it('막대는 6칸(1년이면 12칸), 고른 기간 밖은 흐리게, 고른 달 표시', () => {

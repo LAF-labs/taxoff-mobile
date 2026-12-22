@@ -5,10 +5,11 @@ import { clock } from '../chat';
 import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
 import { Kv, KvRow, Section } from '../ui/card';
-import { bigWon, Button, Empty, Group, josa, Notice, Row, Screen, Seg, T, TextButton } from '../ui/kit';
-import { BarChart, Donut, InfoMark, Legend, midColor, MonthStep, RankRows, Stack, Tip, Trend, type BarCol, type RankItem } from '../ui/report';
+import { bigWon, Button, Group, josa, Notice, Row, Screen, Seg, T, TextButton } from '../ui/kit';
+import { BarChart, Donut, InfoMark, Legend, midColor, MonthStep, RankRows, ReportFirst, Stack, Tip, Trend, type BarCol, type RankItem } from '../ui/report';
 import { Sheet } from '../ui/sheet';
-import { averageOf, clampMonth, ddayText, headlineText, partnerMonths, periodText, prevName, trendText, vatDueOf, vatTitle, whyOf, reportView, reportWait, shiftMonth, spanText, topOf, WINDOWS, type ChartCol, type Line, type Months, type Rank, type RankRow, type ReportWait } from '../report';
+import { averageOf, clampMonth, ddayText, exampleReport, headlineText, partnerMonths, periodText, prevName, trendText, vatDueOf, vatTitle, whyOf, reportView, reportWait, shiftMonth, spanText, topOf, WINDOWS, type ChartCol, type Line, type Months, type Rank, type RankRow, type ReportWait } from '../report';
+import { kstDay } from '../kst';
 import { canReportPdf, shareReportPdf } from '../reportPdf';
 import type { HomeRoute } from './HomeScreen';
 
@@ -48,26 +49,41 @@ const WAIT_TEXT: Record<ReportWait, string> = {
 export function ReportScreen({ go, onMoney, onAsk, preview }: { go: (to: HomeRoute) => void; onMoney: () => void; onAsk?: (text: string) => void; preview?: ReportPreview }) {
   const s = useSession();
   const copy = s.data.pcCopy?.report ?? null;
-  if (!s.data.pair) {
-    return (
-      <Screen title="리포트" shell scroll={false} testID="report">
-        <Empty testID="report-unpaired" title="PC와 연결하면 리포트가 보여요" action={<Button label="PC와 연결" onPress={() => go('pair')} />} />
-      </Screen>
-    );
-  }
+  if (!s.data.pair) return <First testID="report-unpaired" sub="PC와 연결하면 우리 가게 숫자로 채워져요" action={<Button label="PC와 연결" onPress={() => go('pair')} />} />;
   if (!copy) {
     const wait = reportWait(s.pc, s.data.pcCopy);
-    return (
-      <Screen title="리포트" shell scroll={false} testID="report">
-        <Empty
-          testID={`report-none-${wait}`}
-          title={WAIT_TEXT[wait]}
-          action={wait === 'off' ? <Button kind="secondary" label="연결한 PC 보기" onPress={() => go('devices')} /> : undefined}
-        />
-      </Screen>
-    );
+    return <First testID={`report-none-${wait}`} sub={WAIT_TEXT[wait]} action={wait === 'off' ? <Button label="연결한 PC 보기" onPress={() => go('devices')} /> : undefined} />;
   }
+  if (copy.hometaxTo === null) return <First testID="report-no-hometax" sub="홈택스 자료를 받으면 우리 가게 숫자로 채워져요" />;
   return <Report copy={copy} copyAt={s.data.pcCopy?.reportAsOf ?? s.data.pcCopy?.asOf ?? null} onMoney={onMoney} onAsk={onAsk} preview={preview} />;
+}
+
+function First({ sub, action, testID }: { sub: string; action?: ReactNode; testID: string }) {
+  const p = usePalette();
+  const v = useMemo(() => {
+    const copy = exampleReport(kstDay());
+    return reportView(copy, copy.month, 1);
+  }, []);
+  const total = { months: 1 as const, days: v.days, gone: v.gone, comparable: true };
+  return (
+    <Screen title="리포트" shell scroll={false} testID="report">
+      <ReportFirst
+        testID={testID}
+        sub={sub}
+        action={action}
+        example={
+          <>
+            <TotalCard {...total} title="매출" testID="example-sales" total={v.sales.total} prev={v.prev?.sales} trend={<Trend values={v.chart.map((c) => c.sales.total.amount)} labels={[v.chart[0]!.label, v.chart.at(-1)!.label]} color={p.dataSale} />} />
+            <Section title="달마다">
+              <Legend a="매출" b="매입" />
+              <BarChart cols={v.chart.map((c) => barOf(c, true))} label="예시" tip={() => null} testID="example-chart" />
+            </Section>
+            <TotalCard {...total} title="매입" testID="example-purchase" total={v.purchase.total} prev={v.prev?.purchase} />
+          </>
+        }
+      />
+    </Screen>
+  );
 }
 
 function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; copyAt: number | null; onMoney: () => void; onAsk?: (text: string) => void; preview?: ReportPreview }) {
@@ -162,23 +178,15 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
           }
         >
           {vatInfo && <T v="sub" c="ink2" testID="report-vat-period">{`${v.vat.h === 1 ? '1월부터 6월' : '7월부터 12월'} 매출과 매입, ${monthNo(v.vat.dl)}월 ${Number(v.vat.dl.slice(8, 10))}일 신고`}</T>}
-          {v.vat.s === null ? (
-            <View style={{ gap: space.s0 }} testID="report-vat-waiting">
-              <T v="strong">아직 계산하지 못했어요</T>
-              <T v="sub" c="ink2">{vatWaitingLine(v.vat.waiting)}</T>
-            </View>
-          ) : (
-            <>
-              <T v="strong">{vatDue === null ? `매출 부가세 ${won(v.vat.s)}` : vatDue >= 0 ? `${won(vatDue)} 낼 것 같아요` : `${won(-vatDue)} 돌려받을 것 같아요`}</T>
-              {vatDue !== null && v.vat.s ? <Stack parts={[{ share: Math.max(0, vatDue) / v.vat.s, color: p.dataSale }, { share: 1 - Math.max(0, vatDue) / v.vat.s, color: p.sunken }]} /> : null}
-            </>
-          )}
-          {(v.vat.s !== null || v.vat.p !== null) && (
-            <Kv>
-              {v.vat.s !== null && <KvRow label="매출 부가세" value={won(v.vat.s)} />}
-              {v.vat.p !== null && <KvRow label="매입 부가세" value={won(v.vat.p)} />}
-            </Kv>
-          )}
+          <View style={{ gap: space.s0 }} testID={vatDue === null ? 'report-vat-waiting' : 'report-vat-due'}>
+            <T v="amount" c={vatDue === null ? 'attention' : 'ink'}>{vatDue === null ? '확인 못 함' : won(Math.abs(vatDue))}</T>
+            <T v="sub" c="ink2">{vatDue === null ? vatWaitingLine(v.vat.waiting) : vatDue >= 0 ? '낼 것 같아요' : '돌려받을 것 같아요'}</T>
+          </View>
+          {vatDue !== null && v.vat.s ? <Stack parts={[{ share: Math.max(0, vatDue) / v.vat.s, color: p.dataSale }, { share: 1 - Math.max(0, vatDue) / v.vat.s, color: p.sunken }]} /> : null}
+          <Kv>
+            <KvRow label="매출 부가세" value={v.vat.s === null ? '일부만 받았어요' : won(v.vat.s)} warn={v.vat.s === null} />
+            <KvRow label="매입 부가세" value={v.vat.p === null ? '일부만 받았어요' : won(v.vat.p)} warn={v.vat.p === null} />
+          </Kv>
         </Section>
       )}
       <Section title={chartPurchase ? '달마다' : '달마다 매출'} testID="report-monthly">
@@ -286,7 +294,7 @@ function TotalCard({ title, total, prev, comparable, months, days, gone, trend, 
   return (
     <Section title={title} testID={testID}>
       <View style={{ gap: 2 }}>
-        <T v="figure" testID={`${testID}-total`}>{amountText(total)}</T>
+        <T v="amount" testID={`${testID}-total`}>{amountText(total)}</T>
         {t && <T v="sub" c="ink2">{t}</T>}
       </View>
       {trend}
