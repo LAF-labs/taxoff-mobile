@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { amendCardUpdate, type AmendCard as AmendState, type AmendField, type AmendWhat } from '@sax/chat-core';
 import { space } from '../theme';
-import { Actions, AmountEdit, Card, CardChoice, CardInput, KeyboardDone, Kv, KvRow } from '../ui/card';
+import { Actions, AmountEdit, Card, CardChoice, CardInput, Kv, KvRow } from '../ui/card';
 import { Button, Notice, T } from '../ui/kit';
 import { PickRows, Sheet } from '../ui/sheet';
 
@@ -170,7 +170,6 @@ function AmendCardView(props: Props) {
           <Button testID="amend-modify" kind="secondary" label="수정" onPress={() => (first ? setEditing(first) : setWhyOpen(true))} disabled={busy} />
         </Actions>
       )}
-      {editing && <KeyboardDone />}
       {why}
     </Card>
   );

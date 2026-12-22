@@ -1,6 +1,7 @@
-import { Children, forwardRef, isValidElement, useContext, useState, type ComponentRef, type ReactNode } from 'react';
+import { Children, isValidElement, useContext, useEffect, useId, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from 'react-native';
 import { MAX_FONT_SCALE, radius, size, space, type, usePalette } from '../theme';
+import { FieldTouched } from './fieldInView';
 import { useFieldFace } from './form';
 import { Chevron, OnCard, T, tap } from './kit';
 import { Glyph, type GlyphKind } from './glyph';
@@ -153,40 +154,46 @@ export function KvRow({ label, value, total, onPress, edit, children, quiet, war
   );
 }
 
-type Input = ComponentRef<typeof TextInput>;
-
 /** 카드 안 입력 칸(sx-amt-in): 높이 44, 모서리 12, 바탕색 면, 오른쪽 정렬 굵은 숫자. 누르면 어디서나 같은 누른 칸 모양. */
-export const CardInput = forwardRef<
-  Input,
-  {
-    value: string; onChange: (v: string) => void; label: string; placeholder?: string; keyboardType?: KeyboardTypeOptions; autoFocus?: boolean; onDone?: () => void; testID?: string;
-    /** 숫자가 아닌 값(날짜, 번호, 품목): 굵지 않게. */
-    plain?: boolean;
-    /** 값 뒤에 붙는 단위(원). */
-    suffix?: string;
-    editable?: boolean;
-    onFocus?: () => void;
-  }
->(function CardInput({ value, onChange, label, placeholder, keyboardType, autoFocus, onDone, testID, plain, suffix, editable = true, onFocus }, ref) {
+export function CardInput({ value, onChange, label, placeholder, keyboardType, autoFocus, onDone, testID, plain, suffix, editable = true, onFocus }: {
+  value: string; onChange: (v: string) => void; label: string; placeholder?: string; keyboardType?: KeyboardTypeOptions; autoFocus?: boolean; onDone?: () => void; testID?: string;
+  /** 숫자가 아닌 값(날짜, 번호, 품목): 굵지 않게. */
+  plain?: boolean;
+  /** 값 뒤에 붙는 단위(원). */
+  suffix?: string;
+  editable?: boolean;
+  onFocus?: () => void;
+}) {
   const p = usePalette();
+  const own = useRef<ComponentRef<typeof TextInput>>(null);
+  // iOS의 autoFocus는 [완료] 줄이 칸에 붙기 전에 자판을 띄워, 글자를 칠 때까지 그 줄이 없다.
+  useEffect(() => {
+    if (autoFocus) own.current?.focus();
+  }, []);
+  const touched = useContext(FieldTouched);
+  const doneId = useId();
+  const pad = keyboardType === 'number-pad' || keyboardType === 'phone-pad';
   const [focus, setFocus] = useState(!!autoFocus);
   const face = useFieldFace(focus, 'canvas');
   return (
     <View style={[st.in, face]}>
       <TextInput
-        ref={ref}
+        ref={own}
         testID={testID}
         value={value}
-        onChangeText={onChange}
+        onChangeText={(v) => {
+          onChange(v);
+          touched();
+        }}
         accessibilityLabel={label}
         placeholder={placeholder}
         placeholderTextColor={p.ink4}
         keyboardType={keyboardType}
-        autoFocus={autoFocus}
         returnKeyType="done"
         blurOnSubmit
         onFocus={() => {
           setFocus(true);
+          touched();
           onFocus?.();
         }}
         onBlur={() => {
@@ -196,13 +203,14 @@ export const CardInput = forwardRef<
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         selectionColor={p.accent}
         editable={editable}
-        inputAccessoryViewID={keyboardType === 'number-pad' || keyboardType === 'phone-pad' ? KEYBOARD_DONE_ID : undefined}
+        inputAccessoryViewID={pad ? doneId : undefined}
         style={[plain ? type.subValue : type.subFigure, st.inText, { color: p.ink }, noOutline]}
       />
       {suffix && value !== '' && <T v={plain ? 'subValue' : 'subFigure'}>{suffix}</T>}
+      {pad && <KeyboardDone id={doneId} />}
     </View>
   );
-});
+}
 const noOutline = { outlineStyle: 'none' } as object;
 
 /** 금액 고치기(sx-amt): 윗줄 이름과 기존 금액, 아랫줄 카드 폭을 다 쓰는 고칠 금액 칸. */
@@ -383,13 +391,12 @@ export function TotalPick<K extends string>({ options, value, onChange, testID }
   );
 }
 
-/** 숫자 자판 위 [완료] 줄(iOS 숫자 자판에는 완료 키가 없다). 숫자 CardInput은 저절로 붙는다. 입력 칸이 열린 카드 안에 한 번 둔다. */
-export const KEYBOARD_DONE_ID = 'keyboard-done';
-export function KeyboardDone() {
+/** 숫자 자판 위 [완료] 줄(iOS 숫자 자판에는 완료 키가 없다). 숫자 CardInput마다 하나씩 붙는다. */
+function KeyboardDone({ id }: { id: string }) {
   const p = usePalette();
   if (Platform.OS !== 'ios') return null;
   return (
-    <InputAccessoryView nativeID={KEYBOARD_DONE_ID} backgroundColor={p.tint}>
+    <InputAccessoryView nativeID={id} backgroundColor={p.tint}>
       <View style={st.doneBar}>
         <Pressable onPress={() => Keyboard.dismiss()} accessibilityRole="button" hitSlop={8} style={st.doneBtn} testID="keyboard-done">
           <T v="subStrong" c="accent">
