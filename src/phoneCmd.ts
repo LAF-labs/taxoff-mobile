@@ -23,6 +23,8 @@ export interface PhoneCmd {
   sentAt?: number;
   /** PC가 꺼져 있어 릴레이 큐에 맡긴 때. PC는 켜지자마자 큐에서 받아 시작한다. */
   queuedAt?: number;
+  /** 큐에 넣어 본 때. 답을 못 받았어도 들어갔을 수 있어 폰에서 거두지 않는다. */
+  queueTriedAt?: number;
   ack?: CmdAckState;
   runId?: string;
   reason?: CmdRejectReason | 'issue_date_stale';
@@ -87,7 +89,7 @@ export function forRetry(c: PhoneCmd): PhoneCmd {
 }
 
 export function redate(c: PhoneCmd, now = Date.now()): PhoneCmd {
-  if (offlineNeedsRedate(c, now)) return { ...c, req: { ...c.req, day: kstDay(now) }, ack: undefined, reason: undefined, sentAt: undefined, queuedAt: undefined };
+  if (offlineNeedsRedate(c, now)) return { ...c, req: { ...c.req, day: kstDay(now) }, ack: undefined, reason: undefined, sentAt: undefined, queuedAt: undefined, queueTriedAt: undefined };
   if (!needsRedate(c, now)) return c;
   return { ...c, req: { ...c.req, day: kstDay(now) }, retryAt: now };
 }
@@ -95,7 +97,7 @@ export function redate(c: PhoneCmd, now = Date.now()): PhoneCmd {
 /** 3일 동안 PC에 닿지 못해 취소된 일을 오늘 날짜로 다시 맡긴다. PC가 받은 적 있는 일은 그대로 둔다. */
 export function reentrust(c: PhoneCmd, now = Date.now()): PhoneCmd {
   if (c.sentAt || c.ack || now - c.createdAt < EXPIRE_MS) return c;
-  return { ...c, req: { ...c.req, day: kstDay(now) }, createdAt: now, queuedAt: undefined };
+  return { ...c, req: { ...c.req, day: kstDay(now) }, createdAt: now, queuedAt: undefined, queueTriedAt: undefined };
 }
 
 
@@ -348,6 +350,9 @@ export function askSimple(c: PhoneCmd, value: string, app?: string): PhoneCmd {
   return { ...c, simpleOut: value, simpleOutSentAt: undefined, ...(app ? { simpleApp: app } : {}) };
 }
 
+/** 폰을 떠났을 수 있는 일. 거두면 PC가 받은 뒤 다시 맡겨 두 번 발급될 수 있다. */
+export const leftPhone = (c: PhoneCmd): boolean => !!c.sentAt || !!c.queuedAt || !!c.queueTriedAt;
+
 export function jobOf(c: PhoneCmd): Job {
   const named = shown(c.title) ?? joinShown([c.cpName, '세금계산서'], ' ');
   const title = c.cert && c.phase === 'done' ? `${named} 발급 완료` : named;
@@ -355,7 +360,7 @@ export function jobOf(c: PhoneCmd): Job {
   if (needsRedate(c)) return { ...base, state: 'phoneWaiting', wait: 'newDay', waitDay: c.req.day };
   if (busyWaiting(c)) return { ...base, state: 'phoneWaiting', wait: 'pcBusy' };
   const run = runViewOf(c);
-  if (!run) return { ...base, state: 'entrusted', ...(c.sentAt || c.queuedAt ? { sent: true } : {}) };
+  if (!run) return { ...base, state: 'entrusted', ...(leftPhone(c) ? { sent: true } : {}) };
   const gate = c.phase === 'approve' ? openGate(c) : null;
   if (gate && run.kind === 'running') return { ...base, state: 'approval', run, gate };
   const reason = c.phase === 'approve' && c.code ? PC_CODE_REASON[c.code] : undefined;

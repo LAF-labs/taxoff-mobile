@@ -2,7 +2,7 @@ import {
   CAP, QUEUE, flushOutbox, vatDefaultCmd, fromB64, monotonicClock, openMobileSession, queueCmd, queueLeave, queueOutbox, queuedFrame, relayOrigin, relayQueue, softNoiseStatic, softSigner, verifyQBundle,
   wsRelayClient, VM_PURPOSES, type Channel, type FlushResult, type Link, type PhoneCopyBody, type QueueSendResult, type WebSocketLike,
 } from '@sax/remote';
-import { APP_VERSION, DEV_RELAY_HOST, DEV_STACK, PUBLIC_ORIGIN, RECONNECT_MS } from '../config';
+import { APP_VERSION, DEV_RELAY_HOST, DEV_STACK, PING_MS, PUBLIC_ORIGIN, RECONNECT_MS } from '../config';
 import { deviceAuthFor, fetchJson, type Htm } from './devauth';
 import type { DeviceKeys } from '../keyring';
 import type { FileOutbox } from '../storage/outbox';
@@ -29,6 +29,7 @@ interface SyncDeps {
   update: (f: (d: AppData) => AppData) => Promise<void>;
   outbox: FileOutbox;
   onLive?: () => void;
+  onMiss?: () => void;
   alive?: () => boolean;
   px?: PxDevice | null;
 }
@@ -53,6 +54,7 @@ export function relayFor(host: string, deviceAuth?: (htm: Htm, htu: string) => P
     insecureLocal: DEV_STACK && host === DEV_RELAY_HOST,
     open,
     deviceAuth,
+    pingMs: PING_MS,
   });
 }
 
@@ -80,6 +82,7 @@ export async function syncWithPc(d: SyncDeps): Promise<SyncResult> {
   const live = pcAway(pair.mbxId) ? { why: whyCode('peer', 'away') } : await viaLive(d, pair);
   if ('status' in live) return live;
   if (d.alive && !d.alive()) return { status: 'offline', why: live.why };
+  d.onMiss?.();
   const q = await viaQueue(d, pair);
   const why = q.why ?? live.why;
   await d.update((x) => ({ ...x, pcLog: pushWhy(x.pcLog, { code: why, at: Date.now() }) })).catch(() => undefined);
@@ -367,6 +370,11 @@ async function viaQueue(d: SyncDeps, pair: Pair): Promise<SyncResult> {
     if (prefQueued) {
       const at = Date.now();
       await d.update((x) => ({ ...x, vatPref: x.vatPref?.cmdId === pref.cmdId ? { ...x.vatPref, queuedAt: at } : x.vatPref }));
+    }
+    if (bodies.length) {
+      const trying = new Set(bodies.map((b) => b.cmdId));
+      const at = Date.now();
+      await d.update((x) => ({ ...x, cmds: (x.cmds ?? []).map((c) => (trying.has(c.cmdId) ? { ...c, queueTriedAt: at } : c)) }));
     }
     const cmdsQueued: string[] = [];
     for (const c of bodies) if ((await queueCmd(c.body, send).catch(() => 'failed' as const)) === 'ok') cmdsQueued.push(c.cmdId);

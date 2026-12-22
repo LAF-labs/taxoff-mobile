@@ -20,6 +20,8 @@ export const relayAllowlist = (): readonly string[] => DEV.relayAllowlist;
 export const LOCK_AFTER_MS = 30_000;
 export const LOCK_DRAIN_MS = 15_000;
 export const RECONNECT_MS = 60_000;
+export const HTTP_LIMIT_MS = 15_000;
+export const PING_MS = 10_000;
 export const PHOTO_MAX_EDGE = 2400;
 export const PHOTO_QUALITY = 0.85;
 

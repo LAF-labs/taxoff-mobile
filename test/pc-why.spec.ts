@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { PC_LOG_MAX, causeOf, pcWhyText, pushWhy, statusWhileSyncing, needsRelink, whyCode } from '../src/net/pcWhy.ts';
+import { PC_LOG_MAX, causeOf, pcWhyText, pushWhy, statusWhenMissed, statusWhileSyncing, needsRelink, whyCode } from '../src/net/pcWhy.ts';
 
 describe('원인 코드', () => {
   it('기기 토큰 거절은 계정 서비스 코드와 상태를 남긴다', () => {
@@ -59,6 +59,8 @@ describe('다시 동기화하는 동안', () => {
     assert.equal(statusWhileSyncing('offline'), 'offline');
     assert.equal(statusWhileSyncing('queued'), 'queued');
     assert.equal(statusWhileSyncing('unpaired'), 'connecting');
+    assert.equal(statusWhenMissed('online'), 'connecting');
+    assert.equal(statusWhenMissed('offline'), 'offline');
   });
 });
 

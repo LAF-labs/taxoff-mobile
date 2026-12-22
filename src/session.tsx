@@ -7,7 +7,7 @@ import type { DeviceKeys } from './keyring';
 import SaxNative from '../modules/sax-native/src/SaxNativeModule';
 import { deviceApprovalKey } from './approvalKey';
 import { closeLive, onPresence, syncWithPc, type PcStatus } from './net/pc';
-import { statusWhileSyncing } from './net/pcWhy';
+import { statusWhenMissed, statusWhileSyncing } from './net/pcWhy';
 import { failed, netChanged, NET_SETTLE_MS, retryDelay, type NetShape } from './net/reconnect';
 import { FileOutbox } from './storage/outbox';
 import { saveData, type AppData } from './storage/state';
@@ -95,7 +95,7 @@ export function SessionProvider({ keys, initial, children }: { keys: DeviceKeys;
     let ok = false;
     try {
       const r = await inflight(() =>
-        syncWithPc({ keys, data: () => dataRef.current, update, outbox, px, onLive: () => current() && setPc('online'), alive: current }),
+        syncWithPc({ keys, data: () => dataRef.current, update, outbox, px, onLive: () => current() && setPc('online'), onMiss: () => current() && setPc(statusWhenMissed), alive: current }),
       );
       if (current()) {
         setPc(r.status);

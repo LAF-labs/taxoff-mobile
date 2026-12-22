@@ -67,6 +67,11 @@ export function needsRelink(code: string | null | undefined): boolean {
   return /^(join|queue)$/.test(stage) && /^account\.(device_not_found|device_suspended|unauthorized)/.test(cause);
 }
 
+/** 닿지 않은 것을 안 순간부터 켜짐이라고 하지 않는다. */
+export function statusWhenMissed<T extends string>(prev: T): T | 'connecting' {
+  return prev === 'online' ? 'connecting' : prev;
+}
+
 /** 맡긴 발급의 한 줄. 연결이 풀린 것과 PC가 꺼진 것은 다르다: 꺼져 있으면 켜지는 대로 발급하고, 풀렸으면 다시 연결해야 간다. */
 export function entrustNote(pc: string, what: string): string | null {
   if (pc === 'online') return null;
