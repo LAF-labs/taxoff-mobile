@@ -1,5 +1,5 @@
 repo: LAF-labs/taxoff
-commit: f1e20119f122e75d50d049b7489c0f36d6c3dd59
+commit: 7bcb410b1fc90defffb22c307cccdebf2610c011
 paths: poc/packages/chat-core/src
 
 이 폴더는 tex 정본의 사본이다. 여기서 고치지 말고 tex에서 고친 뒤 pnpm sync:remote <tex 경로> chat-core로 다시 맞춘다.
