@@ -1,7 +1,7 @@
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView } from 'expo-camera';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { useEffect, useRef, useState } from 'react';
-import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, View, type LayoutRectangle } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, View, type LayoutRectangle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { UNSURE_BELOW, parseBizReg, type BizRegFields, type BizRegKey } from '../capture/bizreg';
 import { GUIDE_RATIO, fitEdge, guideCrop, guideRect } from '../capture/crop';
@@ -16,6 +16,7 @@ import { useQueue } from '../queueStore';
 import { deleteQuietly, sweepCaptureTemps } from '../storage/files';
 import { radius, space, usePalette } from '../theme';
 import { glueAddress } from '../ui/address';
+import { useCameraAccess } from '../ui/cameraAccess';
 import { Field } from '../ui/field';
 import { Button, Group, Notice, Screen, StatusDot, T, tap } from '../ui/kit';
 
@@ -53,8 +54,7 @@ export function BizRegScreen({
   const customers = useCustomers();
   const existing = given ?? customers.counterparties;
   const [saveFailed, setSaveFailed] = useState(false);
-  const [realPerm, requestPerm] = useCameraPermissions();
-  const perm = preview?.denied ? { granted: false, canAskAgain: false } : realPerm;
+  const camera = useCameraAccess(preview);
   const cam = useRef<CameraView>(null);
   const [view, setView] = useState<LayoutRectangle | null>(null);
   const [phase, setPhase] = useState<'camera' | 'reading' | 'confirm'>(preview?.phase ?? 'camera');
@@ -272,7 +272,7 @@ export function BizRegScreen({
         사업자등록증 전체가 보이게 찍어 주세요
       </T>
       <View style={{ flex: 1 }} onLayout={(e) => setView(e.nativeEvent.layout)}>
-        {perm?.granted ? (
+        {camera.granted ? (
           <CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" animateShutter />
         ) : (
           <View style={[StyleSheet.absoluteFill, { backgroundColor: '#1C1D1F' }]} />
@@ -289,7 +289,7 @@ export function BizRegScreen({
             <StatusDot busy label="글자를 읽는 중" tone="quiet" />
           </View>
         )}
-        {!perm?.granted && (
+        {!camera.granted && (
           <View style={[StyleSheet.absoluteFill, st.center, { padding: space.s6, gap: space.s4 }]} testID="bizreg-perm">
             <View style={{ gap: space.s1 }}>
               <T v="subStrong" c="onCamera" center>
@@ -299,11 +299,7 @@ export function BizRegScreen({
                 사진은 사진 앱에 저장하지 않아요
               </T>
             </View>
-            {perm && !perm.canAskAgain ? (
-              <Button small kind="secondary" label="설정에서 허용" onPress={() => void Linking.openSettings()} testID="bizreg-open-settings" />
-            ) : (
-              <Button small kind="secondary" label="카메라 허용" onPress={() => void requestPerm()} testID="bizreg-ask-camera" />
-            )}
+            <Button small kind="secondary" label={camera.label('카메라 허용')} onPress={camera.open} testID={camera.blocked ? 'bizreg-open-settings' : 'bizreg-ask-camera'} />
           </View>
         )}
       </View>
@@ -316,7 +312,7 @@ export function BizRegScreen({
               앨범
             </T>
           </Pressable>
-          {perm?.granted ? (
+          {camera.granted ? (
             <Pressable
               testID="bizreg-shutter"
               accessibilityRole="button"

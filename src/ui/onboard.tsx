@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, View, useColorScheme, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import markDark from '../../assets/splash-icon-dark.png';
@@ -212,6 +212,19 @@ export function OnbArt({ children, active = true, style, testID }: { children: R
   );
 }
 
+export function OnbFit({ children }: { children: ReactNode }) {
+  const [room, setRoom] = useState(0);
+  const [drawn, setDrawn] = useState(0);
+  const scale = drawn > room && room > 0 ? room / drawn : 1;
+  return (
+    <View style={st.fit} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+      <View style={{ transform: [{ scale }] }} onLayout={(e) => setDrawn(e.nativeEvent.layout.height)}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
 export function OnbSurface({ children, style, testID }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
   const p = usePalette();
   return <View style={[st.surface, { backgroundColor: p.canvas, borderColor: p.line }, style]} testID={testID}>{children}</View>;
@@ -256,7 +269,7 @@ export function OnbChip({ icon, label, style }: { icon: OnbIconKind; label: stri
     <Animated.View style={[st.chipWrap, style]}>
       <View style={[st.chip, { backgroundColor: p.canvas, borderColor: p.line }]}>
         <OnbIcon kind={icon} color={p.ink2} />
-        <T v="sub">{label}</T>
+        <T v="sub" style={st.chipText}>{label}</T>
       </View>
     </Animated.View>
   );
@@ -313,6 +326,7 @@ const st = StyleSheet.create({
   head: { gap: space.s2 + 2, paddingHorizontal: space.s5 + space.s1, paddingTop: space.s5 },
   body: { flex: 1, minHeight: 0, justifyContent: 'center', paddingHorizontal: space.s5, paddingTop: space.s5, paddingBottom: space.s2 },
   art: { flex: 1, maxHeight: ART_HEIGHT, borderRadius: radius.xl, overflow: 'hidden', justifyContent: 'center', gap: space.s3, padding: space.s5 },
+  fit: { flex: 1, justifyContent: 'center' },
   glowA: { position: 'absolute', width: 170, height: 170, top: -40, right: -30, borderRadius: radius.full, opacity: 0.9 },
   glowB: { position: 'absolute', width: 120, height: 120, bottom: -30, left: -20, borderRadius: radius.full, opacity: 0.6 },
   surface: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
@@ -321,7 +335,8 @@ const st = StyleSheet.create({
   regular: { fontWeight: '400' },
   tile: { borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   chipWrap: { alignSelf: 'center' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: space.s2, height: 36, paddingHorizontal: space.s3 + 2, borderRadius: radius.full, borderWidth: StyleSheet.hairlineWidth },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 36, paddingVertical: space.s1, paddingHorizontal: space.s3 + 2, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth },
+  chipText: { flexShrink: 1 },
   dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, height: 6 },
   dot: { height: 6, borderRadius: radius.full },
   foot: { paddingHorizontal: space.s5, paddingTop: space.s3, gap: space.s4 },
