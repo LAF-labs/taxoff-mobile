@@ -4,6 +4,7 @@ import {
   ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View,
   type AccessibilityRole, type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native';
+import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShellTop, TOP_SPACE } from './float';
 import { Glyph } from './glyph';
@@ -75,9 +76,13 @@ export function Screen({
         </View>
       )}
       {}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={(footer || cta) && Platform.OS === 'ios' ? 'padding' : undefined} enabled={!!(footer || cta)}>
-      {scroll ? (
-        <ScrollView contentContainerStyle={[st.content, top, !footer && { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets={!footer && !cta}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={footer && Platform.OS === 'ios' ? 'padding' : undefined} enabled={!!footer}>
+      {scroll && cta ? (
+        <KeyboardAwareScrollView bottomOffset={CTA_SPACE} contentContainerStyle={[st.content, top, { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
+          {children}
+        </KeyboardAwareScrollView>
+      ) : scroll ? (
+        <ScrollView contentContainerStyle={[st.content, top, !footer && { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets={!footer}>
           {children}
         </ScrollView>
       ) : (
@@ -132,14 +137,14 @@ function FloatCta({ children }: { children: ReactNode }) {
   const p = usePalette();
   const inset = useSafeAreaInsets();
   return (
-    <View pointerEvents="box-none" style={st.cta}>
+    <KeyboardStickyView pointerEvents="box-none" style={st.cta} offset={{ opened: Math.max(inset.bottom - space.s4, 0) }}>
       <View pointerEvents="none">
         {CTA_FADE.map((o, i) => (
           <View key={i} style={{ height: 2, backgroundColor: p.canvas, opacity: o }} />
         ))}
       </View>
       <View style={[st.ctaRow, { backgroundColor: p.canvas, paddingBottom: Math.max(inset.bottom, space.s4) }]}>{children}</View>
-    </View>
+    </KeyboardStickyView>
   );
 }
 

@@ -12,7 +12,7 @@ import { BRAND } from '../config';
 import { useRedraft } from './IssueSheet';
 import { useQueue, type DraftEdit } from '../queueStore';
 import { RunCard } from './RunCard';
-import { Actions, AmountEdit, Card as ShownCard, CardInput, KeyboardDone, Kv, KvRow, TotalPick } from '../ui/card';
+import { Actions, AmountEdit, Card as ShownCard, CardInput, Kv, KvRow, TotalPick } from '../ui/card';
 import { useCustomers } from '../customers';
 import { useIssueSubmit, type IssueSubmit } from '../issueSubmit';
 import { useEntrustAmend, useEntrustCert } from '../entrust';
@@ -31,7 +31,7 @@ import type { PcStatus } from '../net/pc';
 import { MAX_FONT_SCALE, TextSizeContext, radius, size, space, textScale, type, usePalette, useReducedMotion } from '../theme';
 import { Button, Check, Chevron, Pill, T, ago, success, tap, won, type Tone } from '../ui/kit';
 import { CAPSULE_SIDE, Capsule, DOWN_GAP, DOWN_SIZE, DownButton, FloatPill, ShellTop, TOP_SPACE, useKeyboardShown } from '../ui/float';
-import { useFieldInView } from '../ui/fieldInView';
+import { FieldTouched, useFieldInView } from '../ui/fieldInView';
 
 export type HomeRoute = 'pair' | 'capture' | 'cash' | 'settings' | 'devices' | 'issue' | 'queue' | 'inbox' | 'run' | 'bizreg';
 
@@ -171,7 +171,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
     list.current?.scrollToOffset({ offset: 0, animated: true });
   };
   const frame = useRef<ComponentRef<typeof View>>(null);
-  const revealField = useFieldInView({
+  const fieldView = useFieldInView({
     frame, top: topPad, bottom: barH + DOWN_SIZE, skip: input,
     scrollUpBy: (px, animated) => list.current?.scrollToOffset({ offset: Math.max(0, y.current + px), animated }),
   });
@@ -265,7 +265,8 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
     <SafeAreaView edges={['left', 'right']} style={[st.fill, { backgroundColor: p.canvas }]} testID="home">
       {}
       <KeyboardAvoidingView style={st.fill} behavior="translate-with-padding">
-        <View ref={frame} style={st.fill}>
+        <FieldTouched.Provider value={fieldView.touched}>
+        <View ref={frame} style={st.fill} onLayout={fieldView.later}>
         {!paired || items.length === 0 ? (
           <ScrollView style={st.fill} contentContainerStyle={[st.chat, { paddingTop: topPad }, !paired ? { justifyContent: 'center' } : { paddingBottom: space.s4 + barH }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" testID="chat">
             {!paired ? <Intro onPair={() => go('pair')} /> : relink ? <RelinkCard onRelink={() => go('pair')} /> : <Starter phoneAnswers={phoneAnswers} partner={recentCounterparties(customers.counterparties, 1)[0]?.name ?? customers.counterparties[0]?.name ?? null} onPick={send} />}
@@ -283,7 +284,8 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
             onScroll={onScroll}
-            onContentSizeChange={() => revealField(false)}
+            onContentSizeChange={() => fieldView.reveal(false)}
+            onScrollBeginDrag={fieldView.dragged}
             onEndReached={offline.loadOlder}
             onEndReachedThreshold={0.5}
             scrollEventThrottle={16}
@@ -412,6 +414,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
           </View>
         )}
         </View>
+        </FieldTouched.Provider>
       </KeyboardAvoidingView>
       {held && (
         <HoldOverlay
@@ -872,7 +875,6 @@ function DraftCard({ card, draft, onIssue, cp, stale, edited, onEdit }: { card: 
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<Exclude<IssueSubmit, 'sent'> | null>(null);
   const [typed, setTyped] = useState(val.amount > 0 ? masked('won', String(val.amount)) : '');
-  const [typing, setTyping] = useState(false);
   const a = splitAmount(val.amount, val.vat);
   const set = (e: Partial<DraftEdit>) => onEdit({ ...val, ...e });
   const issue = async () => {
@@ -912,8 +914,6 @@ function DraftCard({ card, draft, onIssue, cp, stale, edited, onEdit }: { card: 
           keyboardType="number-pad"
           autoFocus={!!draft.phone && draft.amount <= 0 && !edited}
           placeholder="0원"
-          onFocus={() => setTyping(true)}
-          onDone={() => setTyping(false)}
         />
       </AmountEdit>
       {last !== undefined && val.amount <= 0 && (
@@ -955,7 +955,6 @@ function DraftCard({ card, draft, onIssue, cp, stale, edited, onEdit }: { card: 
       <Actions>
         <Button testID="card-issue" label={a.supply <= 0 ? '발급하기' : closed ? `그래도 ${won(a.total)} 발급` : `${won(a.total)} 발급하기`} onPress={() => void issue()} busy={busy} disabled={busy || stale || a.supply <= 0 || !val.item.trim()} />
       </Actions>
-      {typing && <KeyboardDone />}
     </ShownCard>
   );
 }

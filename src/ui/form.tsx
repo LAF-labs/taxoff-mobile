@@ -59,10 +59,10 @@ export const SearchField = forwardRef<Input, { value: string; onChange: (v: stri
 
 /** 고치기 화면의 칸: 라벨 위, 테두리 없는 채움 칸(높이 52). 바꿀 수 없는 칸은 흐린 글과 자물쇠. */
 export function FormField({
-  label, value, onChange, placeholder, locked, keyboardType, autoCapitalize = 'none', maxLength, testID, returnKeyType, onSubmit,
+  label, value, onChange, placeholder, locked, keyboardType, autoCapitalize = 'none', maxLength, testID, returnKeyType, onSubmit, onLeave,
 }: {
   label: string; value: string; onChange?: (v: string) => void; placeholder?: string; locked?: boolean; keyboardType?: KeyboardTypeOptions;
-  autoCapitalize?: TextInputProps['autoCapitalize']; maxLength?: number; testID?: string; returnKeyType?: TextInputProps['returnKeyType']; onSubmit?: () => void;
+  autoCapitalize?: TextInputProps['autoCapitalize']; maxLength?: number; testID?: string; returnKeyType?: TextInputProps['returnKeyType']; onSubmit?: () => void; onLeave?: () => void;
 }) {
   const p = usePalette();
   const [focus, setFocus] = useState(false);
@@ -96,7 +96,10 @@ export function FormField({
             returnKeyType={returnKeyType}
             onSubmitEditing={onSubmit}
             onFocus={() => setFocus(true)}
-            onBlur={() => setFocus(false)}
+            onBlur={() => {
+              setFocus(false);
+              onLeave?.();
+            }}
             selectionColor={p.accent}
             style={[type.body, st.boxText, { color: p.ink }, noOutline]}
           />
