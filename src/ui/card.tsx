@@ -397,15 +397,17 @@ function KeyboardDone({ id }: { id: string }) {
   const p = usePalette();
   if (Platform.OS !== 'ios') return null;
   return (
-    <InputAccessoryView nativeID={id} backgroundColor={p.tint}>
-      <View style={st.doneBar}>
-        <Pressable onPress={() => Keyboard.dismiss()} accessibilityRole="button" hitSlop={8} style={st.doneBtn} testID="keyboard-done">
-          <T v="subStrong" c="accent">
-            완료
-          </T>
-        </Pressable>
-      </View>
-    </InputAccessoryView>
+    <View style={st.doneHome} pointerEvents="none">
+      <InputAccessoryView nativeID={id} backgroundColor={p.tint}>
+        <View style={st.doneBar}>
+          <Pressable onPress={() => Keyboard.dismiss()} accessibilityRole="button" hitSlop={8} style={st.doneBtn} testID="keyboard-done">
+            <T v="subStrong" c="accent">
+              완료
+            </T>
+          </Pressable>
+        </View>
+      </InputAccessoryView>
+    </View>
   );
 }
 
@@ -439,6 +441,8 @@ const st = StyleSheet.create({
   noticeHead: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   itemTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.s3 },
   itemLine: { flexDirection: 'row', alignItems: 'center', gap: space.s3 },
+  /** iOS는 [완료] 줄을 자판 위에 옮겨 그리고, 이 자리에는 같은 크기와 색의 빈 뷰를 남긴다. RN은 그 뷰를 숨기지만 뷰를 다시 쓸 때 숨김이 풀려 칸을 덮으므로 크기 0으로 자른다. */
+  doneHome: { position: 'absolute', width: 0, height: 0, overflow: 'hidden' },
   doneBar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space.s4, minHeight: 44, alignItems: 'center' },
   doneBtn: { paddingHorizontal: space.s2, minHeight: 44, justifyContent: 'center' },
   total: { minHeight: 72, justifyContent: 'center', gap: 2, paddingHorizontal: space.s3, paddingVertical: space.s2, borderRadius: radius.md, borderWidth: 1.5 },
