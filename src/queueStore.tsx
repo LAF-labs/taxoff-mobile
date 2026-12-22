@@ -20,7 +20,7 @@ interface QueueStore {
   last: DoneJob | null;
   act: (id: string, action: JobAction) => void;
   startAll: () => void;
-  noteCmd: (jobId: string, text: string | null) => void;
+  noteCmd: (jobId: string) => void;
   add: (job: Job, note: string) => void;
   notes: ChatItem[];
   addCard: (item: ChatItem) => void;
@@ -109,11 +109,7 @@ export function QueueProvider({
       sheetJob: jobs.find((j) => j.id === sheetId && j.gate) ?? null,
       simpleJob: jobs.find((j) => j.id === simpleId) ?? null,
       closeSimple: () => setSimpleId(null),
-      noteCmd: (jobId, text) => {
-        const now = Date.now();
-        if (text === null) setNotes((n) => [...n, { kind: 'run', id: `run-${jobId}`, at: now, jobId }]);
-        else note(jobId, text);
-      },
+      noteCmd: (jobId) => setNotes((n) => [...n, { kind: 'run', id: `run-${jobId}`, at: Date.now(), jobId }]),
       act: (id, action) => {
         const now = Date.now();
         const j = jobs.find((x) => x.id === id);

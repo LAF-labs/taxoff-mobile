@@ -18,6 +18,8 @@ const light = {
   accent: '#0064D4',
   accentSoft: '#EBF3FD',
   onAccent: '#FFFFFF',
+  /** 켠 스위치. iOS는 손잡이를 늘 흰색으로 그려, 어두운 모드의 ink(거의 흰색) 위에서는 보이지 않는다. */
+  switchOn: '#111112',
   attention: '#8A5A0B',
   attentionSoft: '#FBF3E4',
   late: '#C8281C',
@@ -58,6 +60,7 @@ const dark: typeof light = {
   accent: '#4B93FF',
   accentSoft: '#17263D',
   onAccent: '#0B1226',
+  switchOn: '#4B93FF',
   attention: '#E0AE55',
   attentionSoft: '#2E2410',
   late: '#FF6B5E',

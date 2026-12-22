@@ -3,13 +3,17 @@ import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { PORTAL_NAME, type CertPortal } from '@sax/chat-core';
 import { REJECT_LINE } from '../phoneCmd';
-import type { Job } from '../queue';
+import type { PcStatus } from '../net/pc';
+import { outLine } from '../net/pcWhy';
+import { actionFor, stateAt, type Job, type JobAction } from '../queue';
+import { useSession } from '../session';
 import { ACTION_LABEL, AUTH_APPS, STEPS, STOP_COPY, stepLabel, actionsOf, chipOf, elapsed, groupApprovalNo, mmss, pcTurnOf, stepOf, type IssueResult, type RunAction, type RunView } from '../run';
 import { space, usePalette } from '../theme';
 import { Actions, Card, Kv, KvRow, type CardKind } from '../ui/card';
 import { Button, Check, Chevron, StatusDot, T, success, won } from '../ui/kit';
 import { shown } from '../ui/text';
 import { CardApprove } from './CardApprove';
+import { statusLine } from './QueueScreen';
 
 
 const pcTurn = (r: RunView) => r.kind === 'myTurn' && (r.auth.method === 'pc' || (r.auth.method === 'simple' && !!r.auth.pc));
@@ -36,7 +40,7 @@ export function useNow(fixed?: number, on = true): number {
 }
 
 /** 대화와 진행 화면의 발급 카드. 겉모양은 공용 Card(src/ui/card.tsx)이고, 상태는 제목 앞 아이콘으로만 나눈다. */
-export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onApprove, onDocs }: {
+export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onApprove, onDocs, onQueue }: {
   job: Job;
   now?: number;
   compact?: boolean;
@@ -44,11 +48,13 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
   onAction?: (a: RunAction) => void;
   onApprove?: () => void;
   onDocs?: () => void;
+  onQueue?: (a: JobAction) => void;
 }) {
+  const { pc } = useSession();
   const r = job.run;
   const ticking = !!r && (r.kind === 'running' || r.kind === 'myTurn' || r.kind === 'inDoubt');
   const now = useNow(fixedNow, ticking);
-  if (!r) return null;
+  if (!r || job.out) return <OutCard job={job} pc={pc} onQueue={onQueue} />;
   const chip = chipOf(r);
   const approving = !!onApprove && !!job.gate && job.state === 'approval';
   const kind: CardKind = r.kind === 'done' ? 'done' : r.kind === 'refused' || r.kind === 'stopped' ? 'failed' : chip.tone === 'attention' ? 'check' : 'doc';
@@ -97,6 +103,27 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
         )
       ) : (
         compact && (!job.pcOnly || pcTurn(r) || r.kind === 'done' || (r.kind === 'stopped' && (STOP_COPY[r.reason].action === 'docs' || r.reason === 'notIssued'))) && <CardActions r={r} now={now} onAction={(a) => (a === 'docs' ? onDocs?.() : onAction?.(a))} onOpen={onOpen} />
+      )}
+    </Card>
+  );
+}
+
+function OutCard({ job, pc, onQueue }: { job: Job; pc: PcStatus; onQueue?: (a: JobAction) => void }) {
+  const state = stateAt(job, Date.now());
+  const line = job.out && state !== 'expired' ? outLine(pc, job.out) : { text: statusLine(job, state, pc), busy: false };
+  const again = actionFor(job, state);
+  return (
+    <Card kind="doc" title={job.title} testID={`run-${job.id}`}>
+      {shown(job.amount) !== null && (
+        <Kv>
+          <KvRow label="합계" value={won(job.amount)} total />
+        </Kv>
+      )}
+      <StatusDot tone="quiet" label={line.text} busy={line.busy} v="sub" />
+      {onQueue && again && (again.key === 'redate' || again.key === 'retry') && (
+        <Actions>
+          <Button label={again.label} onPress={() => onQueue(again.key)} testID={`run-${job.id}-${again.key}`} />
+        </Actions>
       )}
     </Card>
   );

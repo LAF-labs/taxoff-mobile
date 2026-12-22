@@ -131,7 +131,7 @@ export function DevicesScreen({ onDone, onReset, onPair, preview }: { onDone: ()
         {load.kind === 'loading' && <StatusDot busy label="다른 기기 불러오는 중" testID="devices-loading" />}
         {load.kind === 'error' && !isStopped(load.code) && (
           <Group title="다른 기기" testID="devices-error">
-            <Row label="기기 목록을 불러오지 못했어요" sub={devicesErrorText(load.code)} onPress={() => void reload()} accessory={<Pill label="다시 불러오기" onPress={() => void reload()} />} chevron={false} />
+            <Row label="목록을 불러오지 못했어요" sub={devicesErrorText(load.code)} onPress={() => void reload()} accessory={<Pill label="다시" onPress={() => void reload()} />} chevron={false} />
           </Group>
         )}
         {rest.length > 0 && (

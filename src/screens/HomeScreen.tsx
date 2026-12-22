@@ -209,7 +209,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
   const phoneAnswers = pcOff && canSend;
   const carded = new Set(q.notes.flatMap((n) => (n.kind === 'run' ? [n.jobId] : [])));
   const cmdRuns: ChatItem[] = q.jobs
-    .filter((j) => j.id.startsWith('cmd-') && j.run && !carded.has(j.id))
+    .filter((j) => j.id.startsWith('cmd-') && !carded.has(j.id))
     .map((j) => ({ kind: 'run', id: `run-${j.id}`, at: j.createdAt, jobId: j.id }));
   const items = [...(chat ?? chatFromData(s.data)), ...q.notes, ...cmdRuns, ...mine, ...(chat && !phone ? [] : offline.items)].sort((a, b) => at(a) - at(b));
   const data = [...items].reverse();
@@ -589,7 +589,7 @@ function RunItem({ jobId, go, onDocs }: { jobId: string; go: (to: HomeRoute) => 
   const q = useQueue();
   const redraft = useRedraft();
   const job = q.jobs.find((j) => j.id === jobId);
-  if (!job?.run) return null;
+  if (!job) return null;
   const open = (to: 'run') => {
     q.setFocus(job.id);
     go(to);
@@ -602,6 +602,7 @@ function RunItem({ jobId, go, onDocs }: { jobId: string; go: (to: HomeRoute) => 
       onAction={(a) => (a === 'retryPrepare' && job.pcOnly ? redraft(job.id) : q.runAction(job.id, a))}
       onApprove={() => q.openSheet(job.id)}
       onDocs={onDocs}
+      onQueue={(a) => q.act(job.id, a)}
     />
   );
 }

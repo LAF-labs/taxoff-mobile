@@ -29,6 +29,8 @@ export interface Job {
   run?: RunView;
   pcOnly?: boolean;
   sent?: boolean;
+  /** PC가 아직 받았다고 하지 않은 일: 폰에 있음, 큐에 맡김, PC로 보냄. */
+  out?: 'held' | 'queued' | 'sent';
   lost?: boolean;
   wait?: 'pcBusy' | 'newDay';
   /** 증명서 발급(ADR-074 결정 3): 카드에 보일 사용 용도, 제출처, 주민번호 공개 */

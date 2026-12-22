@@ -59,19 +59,28 @@ export const SearchField = forwardRef<Input, { value: string; onChange: (v: stri
 
 /** 고치기 화면의 칸: 라벨 위, 테두리 없는 채움 칸(높이 52). 바꿀 수 없는 칸은 흐린 글과 자물쇠. */
 export function FormField({
-  label, value, onChange, placeholder, locked, keyboardType, autoCapitalize = 'none', maxLength, testID, returnKeyType, onSubmit, onLeave,
+  label, value, onChange, placeholder, locked, keyboardType, autoCapitalize = 'none', maxLength, testID, returnKeyType, onSubmit, onLeave, bad,
 }: {
   label: string; value: string; onChange?: (v: string) => void; placeholder?: string; locked?: boolean; keyboardType?: KeyboardTypeOptions;
   autoCapitalize?: TextInputProps['autoCapitalize']; maxLength?: number; testID?: string; returnKeyType?: TextInputProps['returnKeyType']; onSubmit?: () => void; onLeave?: () => void;
+  /** 틀린 이유. 아래 칸을 밀지 않게 라벨 줄 오른쪽에 둔다. */
+  bad?: string;
 }) {
   const p = usePalette();
   const [focus, setFocus] = useState(false);
   const face = useFieldFace(focus);
   return (
     <View style={st.field}>
-      <T v="label" c="ink3">
-        {label}
-      </T>
+      <View style={st.labelRow}>
+        <T v="label" c="ink3">
+          {label}
+        </T>
+        {bad && (
+          <T v="label" c="attention" testID={testID && `${testID}-bad`}>
+            {bad}
+          </T>
+        )}
+      </View>
       {locked ? (
         <View testID={testID} style={[st.box, { backgroundColor: p.tint, borderColor: 'transparent' }]} accessible accessibilityLabel={`${label} ${value}, 바꿀 수 없어요`}>
           <T v="value" c="ink3" lines={1} style={{ flex: 1 }}>
@@ -209,6 +218,7 @@ const st = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: space.s2, height: 44, paddingHorizontal: space.s3 + 2, borderRadius: radius.md, borderWidth: 1 },
   searchText: { flex: 1, minWidth: 0, paddingVertical: 0, height: 42 },
   clear: { width: 22, height: 22, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space.s2 },
   field: { gap: space.s1 + 2 },
   box: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: space.s4, borderRadius: radius.md, borderWidth: 1 },
   boxText: { flex: 1, minHeight: 50, paddingVertical: 0 },

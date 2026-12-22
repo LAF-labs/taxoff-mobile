@@ -192,13 +192,14 @@ describe('라이브 세션 구동(mock)', () => {
     const frozen = mockChannel(() => []);
     await assert.rejects(driveCmds(frozen.ch as never, [CAP.issue], { ...s.io, now }, 10 * 60_000), /no answer/);
     assert.ok(clock - T0 < 60_000);
+    assert.equal(jobOf(s.get()[0]!).out, 'sent');
     const back = mockChannel(() => [
       env('cmd.ack', { cmdId: cmd().cmdId, state: 'rejected', reason: 'duplicate', runId: 'run1' }),
       env('run.event', { runId: 'run1', event: 'phase', at: T0 + 10, phase: 'done', result: { approvalNo: 'A1', total: 1_353_005 } }),
     ]);
     assert.equal(await driveCmds(back.ch as never, [CAP.issue], { ...s.io, now }, 10 * 60_000), 'settled');
     assert.deepEqual([...frozen.sent, ...back.sent].map((x) => (x.body as { cmdId: string }).cmdId), [cmd().cmdId, cmd().cmdId]);
-    assert.equal(s.get()[0]!.phase, 'done');
+    assert.equal(jobOf(s.get()[0]!).out, undefined);
   });
   it('다시 연결하면 같은 cmdId로 다시 보내고 duplicate(같은 runId)로 이어 붙는다', async () => {
     const s = store([cmd({ sentAt: T0, ack: 'pc_only', runId: 'run1', phase: 'login', at: T0 })]);

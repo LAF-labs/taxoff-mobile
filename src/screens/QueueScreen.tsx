@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { clock } from '../chat';
+import type { PcStatus } from '../net/pc';
+import { outLine } from '../net/pcWhy';
 import { pcTurnOf, type RefuseReason, type RunView, type Step } from '../run';
 import { actionFor, groupJobs, isClosedJob, type Job, type JobAction, type JobState, type NeedPcReason } from '../queue';
 import { useQueue } from '../queueStore';
@@ -59,7 +61,7 @@ const PLAIN: Record<JobState, string> = {
   done: '발급했어요',
 };
 
-function statusLine(job: Job, state: JobState): string {
+export function statusLine(job: Job, state: JobState, pc: PcStatus): string {
   const r: RunView | undefined = job.run;
   if (job.lost) return 'PC를 바꿔서 결과를 받지 못했어요. 홈택스에서 발급됐는지 확인해 주세요';
   if (job.wait === 'pcBusy') return '다른 일이 끝나면 할게요';
@@ -69,6 +71,7 @@ function statusLine(job: Job, state: JobState): string {
   if (state === 'needPc' && job.reason) return NEED_PC[job.reason];
   if (r?.kind === 'myTurn') return r.auth.method === 'cert' ? '인증서 비밀번호가 필요해요' : r.auth.method === 'pc' ? pcTurnOf(r.auth.code).short : '간편인증을 승인해 주세요';
   if (r?.kind === 'inDoubt') return '발급됐는지 확인하고 있어요';
+  if (job.out && state !== 'expired') return outLine(pc, job.out).text;
   if (state === 'running' && r?.kind === 'running') return RUNNING[r.step];
   return PLAIN[state];
 }
@@ -181,7 +184,8 @@ function Section({ title, note, right, children, testID }: { title: string; note
 function JobCard({ job, state, onAction }: { job: Job; state: JobState; onAction: (a: JobAction) => void }) {
   const action = actionFor(job, state);
   const isClosed = isClosedJob(job, state);
-  const line = statusLine(job, state);
+  const { pc } = useSession();
+  const line = statusLine(job, state, pc);
   const attention = state === 'verify' || job.run?.kind === 'myTurn';
   const dim = state === 'expired' || isClosed;
   const button = action && !isClosed && action.key !== 'progress' && action.key !== 'result' ? action : null;
