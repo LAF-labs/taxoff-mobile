@@ -5,7 +5,7 @@ import markDark from '../../assets/splash-icon-dark.png';
 import markLight from '../../assets/splash-icon.png';
 import { space, usePalette, useReducedMotion } from '../theme';
 import { Button, T } from '../ui/kit';
-import { FIRST_RUN_STEPS, OnbArt, OnbFoot, OnbHead, OnbTop } from '../ui/onboard';
+import { FIRST_RUN_STEPS, OnbArt, OnbFit, OnbFoot, OnbHead, OnbTop } from '../ui/onboard';
 import { DocsArt, MoneyArt, SafeArt, TalkArt } from '../ui/onboardArt';
 
 interface Page {
@@ -189,7 +189,9 @@ export function OnboardingStep({
     <SafeAreaView edges={['top', 'left', 'right']} style={[st.fill, { backgroundColor: p.canvas }]} testID={testID} {...pan.panHandlers}>
       <OnbTop onBack={onBack} />
       <OnbHead title={title} line={body} />
-      <OnbArt>{art}</OnbArt>
+      <OnbArt>
+        <OnbFit>{art}</OnbFit>
+      </OnbArt>
       <OnbFoot index={step} total={FIRST_RUN_STEPS} bottom={inset.bottom}>
         {action}
       </OnbFoot>

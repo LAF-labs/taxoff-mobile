@@ -1,4 +1,4 @@
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView } from 'expo-camera';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { MobilePairing, b64, softNoiseStatic, type MobilePairFailure, type MobilePairResult } from '@sax/remote';
@@ -13,6 +13,7 @@ import { leavePc, relayFor } from '../net/pc';
 import { carryToNewPc } from '../net/pcSwitch';
 import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
+import { useCameraAccess } from '../ui/cameraAccess';
 import { Button, Notice, Screen, StatusDot, T, success } from '../ui/kit';
 import { STEP_PAIR } from '../ui/onboard';
 import { LinkedArt, PairArt } from '../ui/onboardArt';
@@ -41,7 +42,7 @@ interface PairOnboarding {
 export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDone: () => void; onReset: () => void; onboarding?: PairOnboarding; previewPhase?: 'scan' | 'done' }) {
   const s = useSession();
   const p = usePalette();
-  const [perm, requestPerm] = useCameraPermissions();
+  const camera = useCameraAccess();
   const [phase, setPhase] = useState<Phase>(previewPhase ?? 'scan');
   const [fail, setFail] = useState<keyof typeof FAIL | null>(null);
   const [sas, setSas] = useState<string | null>(null);
@@ -181,17 +182,17 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
         title={'마지막으로\nPC와 연결해요'}
         body={`PC ${BRAND}에 뜬 QR을 비춰 주세요`}
         action={
-          perm?.granted ? (
+          camera.granted ? (
             DEV_LOCAL ? (
               <Button testID="dev-qr" kind="secondary" label="개발: 더미 PC의 QR 받기" onPress={async () => void onQr(await devFetchQr())} />
             ) : (
               <StepHint testID="pair-hint">QR이 보이면 저절로 넘어가요</StepHint>
             )
           ) : (
-            <Button testID="pair-camera" label="카메라 켜기" onPress={() => void requestPerm()} />
+            <Button testID="pair-camera" label={camera.label('카메라 켜기')} onPress={camera.open} />
           )
         }
-        art={<PairArt active camera={perm?.granted ? <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={(e) => void onQr(e.data)} /> : undefined} />}
+        art={<PairArt active camera={camera.granted ? <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={(e) => void onQr(e.data)} /> : undefined} />}
       />
     );
   }
@@ -207,7 +208,7 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
             <T v="sub" c="ink2">QR이 안 보이면 PC의 {BRAND} 왼쪽 아래 [폰 연결]을 눌러 주세요.</T>
           </View>
         )}
-        {perm?.granted ? (
+        {camera.granted ? (
           <View style={[st.scanner, relink && st.scannerFill, { backgroundColor: p.camera }]}>
             <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={(e) => void onQr(e.data)} />
             <View pointerEvents="none" style={st.reticle}>
@@ -221,7 +222,7 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
             <T v="sub" c="ink2" center>
               QR을 찍으려면 카메라가 필요해요. 찍은 화면은 저장하지 않아요.
             </T>
-            <Button small label="카메라 허용" onPress={() => void requestPerm()} />
+            <Button small label={camera.label('카메라 허용')} onPress={camera.open} />
           </View>
         )}
         {DEV_LOCAL && <Button testID="dev-qr" kind="quiet" label="개발: 더미 PC의 QR 받기" onPress={async () => void onQr(await devFetchQr())} />}
