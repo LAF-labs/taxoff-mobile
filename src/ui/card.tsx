@@ -1,6 +1,6 @@
 import { Children, isValidElement, useContext, useEffect, useId, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from 'react-native';
-import { MAX_FONT_SCALE, radius, size, space, type, usePalette } from '../theme';
+import { LARGE_TEXT, MAX_FONT_SCALE, radius, size, space, type, useDrawnScale, usePalette } from '../theme';
 import { FieldTouched } from './fieldInView';
 import { useFieldFace } from './form';
 import { Chevron, OnCard, T, tap } from './kit';
@@ -361,8 +361,9 @@ export function CardChoice({ children, onPress, a11y, testID }: { children: Reac
 /** 합계 둘 중 하나 고르기(부가세 별도와 포함): 나란히 놓고, 고른 쪽은 accent 면과 테두리. */
 export function TotalPick<K extends string>({ options, value, onChange, testID }: { options: Array<{ key: K; label: string; total: string }>; value: K; onChange: (k: K) => void; testID: string }) {
   const p = usePalette();
+  const large = useDrawnScale() >= LARGE_TEXT;
   return (
-    <View style={st.row} accessibilityRole="radiogroup" testID={testID}>
+    <View style={large ? st.stack : st.row} accessibilityRole="radiogroup" testID={testID}>
       {options.map((o) => {
         const on = o.key === value;
         return (
@@ -376,7 +377,7 @@ export function TotalPick<K extends string>({ options, value, onChange, testID }
               tap();
               onChange(o.key);
             }}
-            style={({ pressed }) => [st.total, { backgroundColor: pressed && !on ? p.sunken : p.canvas, borderColor: on ? p.ink : 'transparent' }]}
+            style={({ pressed }) => [st.total, !large && st.cell, { backgroundColor: pressed && !on ? p.sunken : p.canvas, borderColor: on ? p.ink : 'transparent' }]}
           >
             <T v="meta" c="ink2" lines={1}>
               {o.label}
@@ -440,7 +441,7 @@ const st = StyleSheet.create({
   itemLine: { flexDirection: 'row', alignItems: 'center', gap: space.s3 },
   doneBar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space.s4, minHeight: 44, alignItems: 'center' },
   doneBtn: { paddingHorizontal: space.s2, minHeight: 44, justifyContent: 'center' },
-  total: { flex: 1, minWidth: 0, minHeight: 72, justifyContent: 'center', gap: 2, paddingHorizontal: space.s3, borderRadius: radius.md, borderWidth: 1.5 },
+  total: { minHeight: 72, justifyContent: 'center', gap: 2, paddingHorizontal: space.s3, paddingVertical: space.s2, borderRadius: radius.md, borderWidth: 1.5 },
   choice: { minHeight: size.row, borderRadius: radius.md, paddingHorizontal: space.s4, flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   choiceBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.s3 },
 });

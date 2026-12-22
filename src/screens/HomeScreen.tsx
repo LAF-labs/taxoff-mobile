@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import { AccessibilityInfo, Animated, Easing, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { ReplyGlyph, SwipeReply } from '../ui/SwipeReply';
@@ -28,7 +28,7 @@ import { useSession } from '../session';
 import { dayLabel } from '../net/pcCopy';
 import { kstDay } from '../kst';
 import type { PcStatus } from '../net/pc';
-import { MAX_FONT_SCALE, TextSizeContext, radius, size, space, textScale, type, usePalette, useReducedMotion } from '../theme';
+import { MAX_FONT_SCALE, radius, size, space, textScale, type, useDrawnScale, usePalette, useReducedMotion } from '../theme';
 import { Button, Check, Chevron, Pill, T, ago, success, tap, won, type Tone } from '../ui/kit';
 import { CAPSULE_SIDE, Capsule, DOWN_GAP, DOWN_SIZE, DownButton, FloatPill, ShellTop, TOP_SPACE, useKeyboardShown } from '../ui/float';
 import { FieldTouched, useFieldInView } from '../ui/fieldInView';
@@ -94,7 +94,7 @@ const SHOW_END_PX = 160;
 export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false, focusAfter, onIssue, onDocs }: { go: (to: HomeRoute) => void; onIssue?: () => void; onDocs?: () => void; chat?: ChatItem[]; draft?: string; phone?: OfflineChatView; menu?: boolean; focusAfter?: number }) {
   const s = useSession();
   const p = usePalette();
-  useContext(TextSizeContext);
+  const drawn = useDrawnScale();
   const paired = !!s.data.pair;
   const q = useQueue();
   const inset = useSafeAreaInsets();
@@ -406,6 +406,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
                   type.body,
                   textScale.web !== 1 && { fontSize: type.body.fontSize * textScale.web, lineHeight: type.body.lineHeight * textScale.web },
                   st.input,
+                  { minHeight: Math.max(PLUS, type.body.lineHeight * drawn + 2 * INPUT_PAD) },
                   { color: p.ink },
                 ]}
               />
@@ -457,6 +458,8 @@ export interface Held {
   corners: Record<string, number>;
 }
 
+const PLUS = 38;
+const INPUT_PAD = 7;
 const PICKS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const BAR_H = 52;
 const ROW_H = 48;
@@ -1067,7 +1070,7 @@ const st = StyleSheet.create({
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: CAPSULE_SIDE, paddingTop: space.s4, gap: space.s2 },
   menu: { borderRadius: radius.lg, paddingVertical: space.s1, overflow: 'hidden' },
   menuRow: { minHeight: size.row, flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingHorizontal: space.s4, paddingVertical: space.s2 },
-  plus: { width: 38, height: 38, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  plus: { width: PLUS, height: PLUS, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   send: { width: 32, height: 32, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },
   chip: { minHeight: size.hit, paddingHorizontal: space.s4, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   replyBar: { flexDirection: 'row', alignItems: 'center', gap: space.s2, borderRadius: radius.lg, paddingLeft: space.s4, paddingRight: space.s1, paddingVertical: space.s2 },
@@ -1080,5 +1083,5 @@ const st = StyleSheet.create({
   holdMenu: { position: 'absolute', minWidth: 200, borderRadius: radius.lg, paddingVertical: space.s1, overflow: 'hidden' },
   holdIcon: { width: 22, alignItems: 'center' },
   holdRow: { height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingHorizontal: space.s4 },
-  input: { flex: 1, minHeight: 38, maxHeight: 132, paddingLeft: space.s1, paddingRight: space.s2, paddingTop: 7, paddingBottom: 7 },
+  input: { flex: 1, maxHeight: 132, paddingLeft: space.s1, paddingRight: space.s2, paddingTop: INPUT_PAD, paddingBottom: INPUT_PAD },
 });
