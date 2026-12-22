@@ -7,7 +7,7 @@ import { BRAND } from '../config';
 import { TextCapContext, motion, radius, space, usePalette, useReducedMotion, type Palette } from '../theme';
 import { Chevron, T } from './kit';
 
-export type OnbIconKind = 'doc' | 'done' | 'faceid' | 'pc' | 'phone' | 'lock' | 'card' | 'camera' | 'mark';
+export type OnbIconKind = 'doc' | 'done' | 'faceid' | 'pc' | 'phone' | 'lock' | 'card' | 'mark';
 
 export function OnbIcon({ kind, color, size = 18, width = 1.7 }: { kind: OnbIconKind; color: string; size?: number; width?: number }) {
   const s = { stroke: color, strokeWidth: width, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
@@ -45,13 +45,6 @@ export function OnbIcon({ kind, color, size = 18, width = 1.7 }: { kind: OnbIcon
         </>
       )}
       {kind === 'card' && <Path d="M3 7h18v11H3zM3 11h18" {...s} />}
-      {kind === 'camera' && (
-        <>
-          <Rect x={3} y={7} width={18} height={13} rx={2} {...s} />
-          <Circle cx={12} cy={13.5} r={3.5} {...s} />
-          <Path d="M9 7l1.5-3h3L15 7" {...s} />
-        </>
-      )}
       {kind === 'mark' && <Path d="M8.6 5.8h4.6l2.6 2.6v8.8a1 1 0 0 1-1 1H8.6a1 1 0 0 1-1-1V6.8a1 1 0 0 1 1-1z" fill={color} />}
     </Svg>
   );
