@@ -30,6 +30,7 @@ export async function maskingSelfCheck(randomHex: () => string): Promise<SelfChe
     store: { load: async () => null, save: async () => undefined },
     archive: { load: async () => null, save: async () => undefined },
     copy: () => ({ ...COPY, asOf: Date.now() }),
+    openAmends: async () => [],
     now: Date.now,
     newId: () => `01KB${String(++n).padStart(22, '0')}`,
     randomHex,
