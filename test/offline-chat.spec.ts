@@ -123,7 +123,7 @@ describe('폰 대화(PC 꺼짐): 고정 사본 → 가짜 게이트웨이', () =
     const r = await chat.send('한빛전자에 55만원 세금계산서 끊어줘');
     assert.equal(r.unavailable, undefined, JSON.stringify(r));
     assert.equal(r.drafts.length, 1);
-    assert.deepEqual([r.drafts[0]!.amount, r.drafts[0]!.vat, r.drafts[0]!.item], [550000, 'separate', '컨설팅']);
+    assert.deepEqual([r.drafts[0]!.amount, r.drafts[0]!.vat, r.drafts[0]!.item], [550000, null, '컨설팅']);
     const card = r.items.find((x) => x.kind === 'msg' && x.card);
     assert.ok(card && card.kind === 'msg' && card.card);
     assert.equal(card.card.title, '한빛전자 세금계산서');
