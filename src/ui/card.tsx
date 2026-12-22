@@ -1,7 +1,7 @@
 import { Children, forwardRef, isValidElement, useContext, useState, type ComponentRef, type ReactNode } from 'react';
 import { InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from 'react-native';
 import { MAX_FONT_SCALE, radius, size, space, type, usePalette } from '../theme';
-import { useFocusFace } from './form';
+import { useFieldFace } from './form';
 import { Chevron, OnCard, T, tap } from './kit';
 import { Glyph, type GlyphKind } from './glyph';
 import { shown } from './text';
@@ -169,10 +169,10 @@ export const CardInput = forwardRef<
   }
 >(function CardInput({ value, onChange, label, placeholder, keyboardType, autoFocus, onDone, testID, plain, suffix, editable = true, onFocus }, ref) {
   const p = usePalette();
-  const focusFace = useFocusFace();
   const [focus, setFocus] = useState(!!autoFocus);
+  const face = useFieldFace(focus, 'canvas');
   return (
-    <View style={[st.in, { backgroundColor: p.canvas, borderColor: 'transparent' }, focus && focusFace]}>
+    <View style={[st.in, face]}>
       <TextInput
         ref={ref}
         testID={testID}
