@@ -332,26 +332,26 @@ export function Trend({ values, labels, color, testID }: { values: Array<number 
     else runs.push([[x(i), y(v)]]);
   });
   return (
-    <View testID={testID} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ gap: space.s1 }}>
-      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: TREND_H }}>
-        {w > 0 && (
-          <Svg width={w} height={TREND_H}>
-            <SvgLine x1={0} x2={w} y1={y(avg)} y2={y(avg)} stroke={p.ink4} strokeWidth={1} strokeDasharray="3 4" />
-            {runs.map((r, k) => (
-              <Polyline key={k} points={r.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ')} fill="none" stroke={color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-            ))}
-            <Circle cx={x(last)} cy={y(values[last]!)} r={4.5} fill={color} />
-          </Svg>
-        )}
-        {w > 0 && (
-          <T v="meta" c="ink3" style={{ position: 'absolute', left: 0, top: y(avg) > TREND_H / 2 ? y(avg) - 20 : y(avg) + 2 }}>
-            평균
-          </T>
-        )}
+    <View testID={testID} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', gap: space.s2 }}>
+      <View style={{ height: TREND_H, justifyContent: 'center', top: y(avg) - TREND_H / 2 }}>
+        <T v="meta" c="ink3">평균</T>
       </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <T v="meta" c="ink3">{labels[0]}</T>
-        <T v="meta" c="ink3">{labels[1]}</T>
+      <View style={{ flex: 1, gap: space.s1 }}>
+        <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: TREND_H }}>
+          {w > 0 && (
+            <Svg width={w} height={TREND_H}>
+              <SvgLine x1={0} x2={w} y1={y(avg)} y2={y(avg)} stroke={p.ink4} strokeWidth={1} strokeDasharray="3 4" />
+              {runs.map((r, k) => (
+                <Polyline key={k} points={r.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ')} fill="none" stroke={color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+              ))}
+              <Circle cx={x(last)} cy={y(values[last]!)} r={4.5} fill={color} />
+            </Svg>
+          )}
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <T v="meta" c="ink3">{labels[0]}</T>
+          <T v="meta" c="ink3">{labels[1]}</T>
+        </View>
       </View>
     </View>
   );
