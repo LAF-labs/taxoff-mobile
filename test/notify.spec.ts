@@ -42,6 +42,7 @@ describe('알림 거리', () => {
       done,
       { kind: 'stopped', step: 'readback', reason: 'inputMismatch', startedAt: 0 },
       { kind: 'verify', startedAt: 0 },
+      { kind: 'verify', again: true, startedAt: 0 },
       { kind: 'refused', reason: 'pc_busy', startedAt: 0 },
       { kind: 'myTurn', step: 'login', auth: { method: 'simple', app: 'kakao' }, startedAt: 0 },
     ];

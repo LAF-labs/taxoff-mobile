@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { describe, it } from 'node:test';
-import type { Envelope } from '../vendor/sax-remote/src/index.ts';
+import type { Envelope, RunEventBody } from '../vendor/sax-remote/src/index.ts';
 import type { PhoneCmd } from '../src/phoneCmd.ts';
 
 const VENDOR: Record<string, string> = {
@@ -21,7 +21,7 @@ const { PHONE_CAPS } = await import('../src/net/pcCopy.ts');
 const { PC_TURN, STOP_COPY, actionsOf, pcTurnOf } = await import('../src/run.ts');
 const { actionFor } = await import('../src/queue.ts');
 const { kstDay } = await import('../src/kst.ts');
-const { BUSY_GIVE_UP_MS, BUSY_RETRY_MS, REJECT_LINE, applyAck, applyEvent, applyHumanRequest, askRetryCert, askSimple, canRetryCert, simpleRequestValue, busyWaiting, issueRequest, jobOf, needsRedate, redate, retryDue, runViewOf, settled } = await import('../src/phoneCmd.ts');
+const { BUSY_GIVE_UP_MS, BUSY_RETRY_MS, CHECK_MS, REJECT_LINE, applyAck, applyEvent, applyHumanRequest, askCheck, askRetryCert, askSimple, canRetryCert, checkEndsAt, simpleRequestValue, busyWaiting, issueRequest, jobOf, needsRedate, redate, retryDue, runViewOf, settled } = await import('../src/phoneCmd.ts');
 
 const T0 = Date.parse('2026-11-17T01:00:00Z');
 const cmd = (o: Partial<PhoneCmd> = {}): PhoneCmd => ({
@@ -86,6 +86,41 @@ describe('cmd.ack · run.event → 진행 화면', () => {
     const c = applyEvent(applyAck(cmd(), { cmdId: cmd().cmdId, state: 'pc_only', runId: 'run1' }), { runId: 'run1', event: 'phase', at: T0 + 1, phase: 'verify', code: 'in_doubt', attempt: 2 });
     assert.deepEqual(runViewOf(c), { kind: 'inDoubt', tries: 2, startedAt: T0 });
     assert.equal(settled(c), false);
+  });
+  it('확인 중은 PC가 알려 준 때나 10분 안에 끝나고, [다시 확인]은 PC에 다시 묻는다', () => {
+    const got = T0 + 60_000;
+    const doubt = (o: Partial<RunEventBody>, from = applyAck(cmd({ sentAt: T0 }), { cmdId: cmd().cmdId, state: 'pc_only', runId: 'run1' })) =>
+      applyEvent(from, { runId: 'run1', event: 'end', at: T0 + 1, phase: 'stopped', code: 'in_doubt', ...o }, got);
+    const ended = { kind: 'verify', again: true, startedAt: T0 };
+    const silent = doubt({});
+    assert.equal(runViewOf(silent, got + CHECK_MS - 1)?.kind, 'inDoubt');
+    assert.deepEqual(runViewOf(JSON.parse(JSON.stringify(silent)), got + CHECK_MS), ended, '앱을 껐다 켜도 같은 때 끝난다');
+    assert.equal(settled(silent, got + CHECK_MS), false, '늦게 온 PC의 답도 받는다');
+    assert.equal(checkEndsAt(doubt({ deadline: T0 + 1 + 3 * 60_000 })), got + 3 * 60_000, 'PC와 폰의 시계가 달라도 남은 시간은 같다');
+    assert.equal(checkEndsAt(doubt({ deadline: T0 + 3_600_000 })), got + CHECK_MS, '10분을 넘지 않는다');
+
+    const over = doubt({ deadline: T0 });
+    assert.deepEqual(runViewOf(over, got), ended);
+    const asked = askCheck(over, got);
+    assert.equal(runViewOf(asked, got)?.kind, 'inDoubt');
+    assert.equal(asked.resumeAt, got);
+    assert.equal(checkEndsAt(doubt({ at: T0 + 2, deadline: T0 + 1 }, asked)), got + CHECK_MS, '아직 묻지 못했으면 PC의 지난 답으로 끝내지 않는다');
+    assert.deepEqual(runViewOf(asked, got + CHECK_MS), ended);
+    assert.equal(askCheck(silent, got), silent);
+    assert.equal(runViewOf(applyEvent(asked, { runId: 'run1', event: 'end', at: T0 + 3, phase: 'stopped', code: 'not_issued' }, got), got)?.kind, 'stopped');
+  });
+  it('승인한 뒤 PC가 꺼져 소식이 끊겨도 10분 뒤 끝난다. 승인 전 단계와 증명서는 그대로 둔다', () => {
+    const base = applyAck(cmd({ sentAt: T0 }), { cmdId: cmd().cmdId, state: 'pc_only', runId: 'run1' });
+    const at = (phase: RunEventBody['phase'], o: Partial<PhoneCmd> = {}) => applyEvent({ ...base, ...o }, { runId: 'run1', event: 'phase', at: T0 + 1, phase }, T0 + 1);
+    for (const phase of ['issue', 'verify'] as const) {
+      assert.equal(runViewOf(at(phase), T0 + CHECK_MS)?.kind, 'running');
+      assert.equal(runViewOf(at(phase), T0 + 1 + CHECK_MS)?.kind, 'verify');
+    }
+    const answered = at('approve', { answer: { reqId: 'q', stepId: 's', decision: 'approve', actionHash: 'h', sig: 'g', exp: T0 + 1e6, sentAt: T0 + 5000 } });
+    assert.equal(checkEndsAt(answered), T0 + 5000 + CHECK_MS);
+    assert.equal(checkEndsAt(at('approve')), null);
+    assert.equal(checkEndsAt(at('login')), null);
+    assert.equal(runViewOf(askCheck(at('issue'), T0 + 1 + CHECK_MS), T0 + 2 + CHECK_MS)?.kind, 'inDoubt');
   });
   it('멈춤: 코드 없음·모르는 코드는 이유 없는 멈춤, in_doubt는 확인 중', () => {
     const base = applyAck(cmd({ sentAt: T0 }), { cmdId: cmd().cmdId, state: 'pc_only', runId: 'run1' });

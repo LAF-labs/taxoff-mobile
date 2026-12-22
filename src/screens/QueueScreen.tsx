@@ -71,6 +71,7 @@ export function statusLine(job: Job, state: JobState, pc: PcStatus): string {
   if (state === 'needPc' && job.reason) return NEED_PC[job.reason];
   if (r?.kind === 'myTurn') return r.auth.method === 'cert' ? '인증서 비밀번호가 필요해요' : r.auth.method === 'pc' ? pcTurnOf(r.auth.code).short : '간편인증을 승인해 주세요';
   if (r?.kind === 'inDoubt') return '발급됐는지 확인하고 있어요';
+  if (r?.kind === 'verify' && r.again) return '발급됐는지 확인하지 못했어요';
   if (job.out && state !== 'expired') return outLine(pc, job.out).text;
   if (state === 'running' && r?.kind === 'running') return RUNNING[r.step];
   return PLAIN[state];

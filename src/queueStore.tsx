@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { answerGate, askRefresh, askRetryCert, askSimple, busyWaiting, deniedByPhone, jobOf, leftPhone, needsRedate, redate, reentrust, settled, simpleRequestValue } from './phoneCmd';
+import { answerGate, askCheck, askRefresh, askRetryCert, askSimple, busyWaiting, checkEndsAt, deniedByPhone, jobOf, leftPhone, needsRedate, redate, reentrust, settled, simpleRequestValue } from './phoneCmd';
 import type { SimpleId } from './storage/state';
 import { SessionContext } from './session';
 import { jobTimers } from './jobTimers';
@@ -77,7 +77,15 @@ export function QueueProvider({
   const [localJobs, setJobs] = useState<Job[]>(initial);
   const sess = useContext(SessionContext);
   const cmds = sess?.data.cmds;
-  const jobs = useMemo(() => [...localJobs, ...(cmds ?? []).filter((c) => !deniedByPhone(c)).map(jobOf)], [localJobs, cmds]);
+  const [ended, setEnded] = useState(0);
+  const jobs = useMemo(() => [...localJobs, ...(cmds ?? []).filter((c) => !deniedByPhone(c)).map((c) => jobOf(c))], [localJobs, cmds, ended]);
+  useEffect(() => {
+    const now = Date.now();
+    const next = Math.min(...(cmds ?? []).map((c) => checkEndsAt(c) ?? 0).filter((at) => at > now));
+    if (!Number.isFinite(next)) return;
+    const t = setTimeout(() => setEnded(next), next - now);
+    return () => clearTimeout(t);
+  }, [cmds, ended]);
   const pxOk = sess?.data.px?.state === 'enrolled';
   const approval = useMemo<ApprovalSettings>(
     () => approvalProp ?? { attest: pxOk ? 'ios_se' : 'none', iosAllowed: true },
@@ -192,9 +200,10 @@ export function QueueProvider({
             .then(() => sess?.sync());
           return;
         }
-        if (a === 'retryCert' && id.startsWith('cmd-')) {
+        if ((a === 'retryCert' || a === 'checkIssued') && id.startsWith('cmd-')) {
           const cmdId = id.slice(4);
-          void sess?.update((d) => ({ ...d, cmds: (d.cmds ?? []).map((c) => (c.cmdId === cmdId ? askRetryCert(c) : c)) })).then(() => sess?.sync());
+          const ask = a === 'retryCert' ? askRetryCert : askCheck;
+          void sess?.update((d) => ({ ...d, cmds: (d.cmds ?? []).map((c) => (c.cmdId === cmdId ? ask(c) : c)) })).then(() => sess?.sync());
           return;
         }
         const j = jobs.find((x) => x.id === id);

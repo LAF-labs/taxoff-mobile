@@ -205,7 +205,7 @@ export async function applyIncoming(e: Envelope, approves: boolean, io: Pick<Cmd
     await io.save((cs) => cs.map((c) => applyHumanRequest(c, b)));
   } else if (e.type === 'run.event') {
     const ev = e.body as RunEventBody;
-    await io.save((cs) => cs.map((c) => applyEvent(c, ev)).filter((c) => !foreignGone(c)));
+    await io.save((cs) => cs.map((c) => applyEvent(c, ev, now())).filter((c) => !foreignGone(c)));
   } else if (e.type === 'gate.request' && approves) {
     const g = e.body as GateRequestBody;
     await io.save((cs) => {

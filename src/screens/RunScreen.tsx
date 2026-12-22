@@ -29,7 +29,7 @@ export function RunScreen({ onDone, onDoc, onRecords, now: fixedNow }: { onDone:
     if (a === 'stop') onDone();
   };
   let footer;
-  if (job.pcOnly && r.kind === 'myTurn' && (r.auth.method === 'pc' || (r.auth.method === 'simple' && r.auth.pc)) && actionsOf(r, now)[0] !== 'close') {
+  if (job.pcOnly && ((r.kind === 'verify' && r.again) || (r.kind === 'myTurn' && (r.auth.method === 'pc' || (r.auth.method === 'simple' && r.auth.pc)))) && actionsOf(r, now)[0] !== 'close') {
     const [first, ...rest] = actionsOf(r, now);
     footer = (
       <>
