@@ -8,7 +8,7 @@ import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboa
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShellTop, TOP_SPACE } from './float';
 import { Glyph } from './glyph';
-import { MAX_FONT_SCALE, TextCapContext, TextSizeContext, motion, radius, size, space, textScale, type, useReducedMotion, usePalette, type Ink, type TypeName } from '../theme';
+import { LARGE_TEXT, MAX_FONT_SCALE, TextCapContext, TextSizeContext, motion, radius, size, space, textScale, type, useDrawnScale, useReducedMotion, usePalette, type Ink, type TypeName } from '../theme';
 
 const keepAll = { wordBreak: 'keep-all', overflowWrap: 'anywhere' } as unknown as TextStyle;
 
@@ -243,10 +243,10 @@ export function Row({
   const p = usePalette();
   const at = mark ? label.toLowerCase().indexOf(mark.trim().toLowerCase()) : -1;
   const n = mark?.trim().length ?? 0;
-  const body = (
+  const large = useDrawnScale() >= LARGE_TEXT;
+  const words = (
     <>
-      {icon}
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={[{ gap: 2 }, large ? st.rowName : { flex: 1 }]}>
         <T v={strong ? 'strong' : 'body'} lines={lines ?? (sub ? 1 : undefined)}>
           {at >= 0 && n > 0 ? (
             <>
@@ -261,6 +261,12 @@ export function Row({
         {sub && <T v="meta" c={subInk}>{sub}</T>}
       </View>
       {value !== undefined && (typeof value === 'string' ? <T v="value" c={valueInk} lines={1} style={{ flexShrink: 1, textAlign: 'right' }}>{value}</T> : value)}
+    </>
+  );
+  const body = (
+    <>
+      {icon}
+      {large ? <View style={st.rowWords}>{words}</View> : words}
       {accessory}
       {(chevron ?? !!onPress) && <Chevron color={p.ink4} />}
     </>
@@ -454,7 +460,7 @@ export function Seg<K extends string>({ options, value, onChange, testID, style,
               tap();
               onChange(o.key);
             }}
-            style={[st.segItem, fill && { flex: 1 }, sel && { backgroundColor: on }]}
+            style={[st.segItem, fill && st.segItemFill, sel && { backgroundColor: on }]}
           >
             <T v={sel ? 'buttonSm' : 'sub'} c={sel ? 'ink' : 'ink2'} lines={1}>
               {o.label}
@@ -574,6 +580,8 @@ export const st = StyleSheet.create({
   group: { borderRadius: radius.lg, overflow: 'hidden' },
   sep: { height: StyleSheet.hairlineWidth, marginLeft: space.s4 },
   row: { minHeight: size.row, flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingHorizontal: space.s4, paddingVertical: space.s3 },
+  rowWords: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.s3, rowGap: 2 },
+  rowName: { flexGrow: 1, maxWidth: '100%' },
   noteRow: { gap: 2, paddingHorizontal: space.s4, paddingVertical: space.s3 + 2 },
   noteHead: { flexDirection: 'row', alignItems: 'center', gap: space.s3 },
   noteBody: { gap: 2, paddingLeft: 18 + space.s3 },
@@ -590,7 +598,8 @@ export const st = StyleSheet.create({
   seg: { flexDirection: 'row', borderRadius: radius.full, padding: 3 },
   segInline: { alignSelf: 'flex-start' },
   segFill: { alignSelf: 'stretch' },
-  segItem: { height: 32, paddingHorizontal: 14, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  segItem: { minHeight: 32, paddingHorizontal: 14, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  segItemFill: { flex: 1, paddingHorizontal: 2 },
 });
 
 

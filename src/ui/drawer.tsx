@@ -119,7 +119,7 @@ const st = StyleSheet.create({
   drawer: { position: 'absolute', top: 0, bottom: 0, left: 0, paddingHorizontal: space.s3, gap: space.s0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: size.header, paddingHorizontal: space.s3, borderRadius: radius.md },
   label: { flex: 1 },
-  count: { minWidth: 22, height: 22, paddingHorizontal: 7, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  count: { minWidth: 22, minHeight: 22, paddingHorizontal: 7, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   countText: { fontWeight: '600', fontVariant: ['tabular-nums'] },
   gap: { height: 14 },
 });

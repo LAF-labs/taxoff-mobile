@@ -1,5 +1,5 @@
-import { createContext, useEffect, useState } from 'react';
-import { AccessibilityInfo, useColorScheme } from 'react-native';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { AccessibilityInfo, useColorScheme, useWindowDimensions } from 'react-native';
 
 const light = {
   canvas: '#FCFCFC',
@@ -126,6 +126,13 @@ export type TextSize = 'small' | 'medium' | 'large';
 export const TEXT_SIZE_FACTOR: Record<TextSize, number> = { small: 0.88, medium: 1, large: 1.15 };
 export const TextSizeContext = createContext<number>(1);
 export const TextCapContext = createContext<number | null>(null);
+export const LARGE_TEXT = 1.3;
+
+/** 지금 글이 기본의 몇 배로 그려지는지(아이폰 글자 크기 × 앱 글자 크기). */
+export function useDrawnScale(): number {
+  const { fontScale } = useWindowDimensions();
+  return Math.min(fontScale, MAX_FONT_SCALE) * useContext(TextSizeContext);
+}
 
 export const motion = { fast: 120, base: 160, slow: 220, pulse: 2400 } as const;
 
