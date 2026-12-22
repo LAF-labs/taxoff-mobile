@@ -22,7 +22,6 @@ const HELP = {
   guide: `${PUBLIC_ORIGIN}/guide/`,
   privacy: `${PUBLIC_ORIGIN}/privacy/`,
   terms: `${PUBLIC_ORIGIN}/terms/`,
-  mail: 'mailto:contact@laf-co.com?subject=%ED%83%9D%EC%8A%A4%EC%98%A4%ED%94%84%20%ED%8F%B0%20%EB%AC%B8%EC%9D%98',
 } as const;
 
 const open = (url: string) => () => void Linking.openURL(url).catch(() => {});
@@ -133,7 +132,6 @@ export function SettingsScreen({
 
         <Group title="도움말">
           <Row testID="settings-guide" label="사용 안내" onPress={open(HELP.guide)} />
-          <Row testID="settings-mail" label="문의하기" onPress={open(HELP.mail)} />
           <Row testID="settings-feedback" label="의견 보내기" onPress={() => setFeedback(true)} />
           <Row testID="settings-terms" label="이용약관" onPress={open(HELP.terms)} />
           <Row testID="settings-privacy" label="개인정보 처리방침" onPress={open(HELP.privacy)} />
