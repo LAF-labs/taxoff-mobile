@@ -60,7 +60,7 @@ export function TourSession({ keys, initial, children }: { keys: DeviceKeys; ini
       ref.current = { ...d, cmds, pcCopy: ended.reduce((copy, c) => issuedCopy(copy, c), d.pcCopy!) };
       setData(ref.current);
       if (!ended.length) return;
-      setDocs((x) => [...ended.map((c) => ({ docId: c.cmdId, name: c.cert ? c.cpName : `${c.cpName} 세금계산서`, docType: c.cert ? certDocByCode(c.cert.playbookId)!.docType : 'tax_invoice', issuedOn: kstDay(), expiresOn: null, bytes: 0, sha256: '' })), ...x]);
+      setDocs((x) => [...ended.map((c) => ({ docId: c.cmdId, name: c.cert ? c.cpName : `${c.cpName} 세금계산서`, docType: c.cert ? certDocByCode(c.cert.playbookId)!.docType : 'tax_invoice', issuedOn: kstDay(), bytes: 0, sha256: '' })), ...x]);
       void chat.keep(ended.map((c) => ({ kind: 'note', id: `tour-${c.cmdId}`, at: Date.now(), text: NOT_REAL })));
     }, STEP_MS);
     return () => clearTimeout(t);

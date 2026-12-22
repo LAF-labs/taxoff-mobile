@@ -8,7 +8,6 @@ export interface DocItem {
   name: string;
   docType: string;
   issuedOn: string | null;
-  expiresOn: string | null;
   bytes: number;
   sha256: string;
 }
@@ -17,8 +16,6 @@ export interface DocIndex {
   v: 2;
   pairId: string;
   items: DocItem[];
-  /** PC 목록을 다 받아 맞춘 때(ISO). 화면의 "받음" 시각. */
-  syncedAt?: string;
 }
 
 export type DocKind = 'invoice' | 'cert' | 'other';
@@ -38,7 +35,7 @@ export function onIndex(cb: (d: DocIndex) => void): () => void {
 }
 
 export const itemOf = (it: DocListItem): DocItem => ({
-  docId: it.docId, name: it.name.normalize('NFC'), docType: it.docType, issuedOn: it.issuedOn ?? null, expiresOn: it.expiresOn ?? null, bytes: it.bytes, sha256: it.sha256,
+  docId: it.docId, name: it.name.normalize('NFC'), docType: it.docType, issuedOn: it.issuedOn ?? null, bytes: it.bytes, sha256: it.sha256,
 });
 
 export async function loadIndex(fileKey: Uint8Array): Promise<DocIndex | null> {

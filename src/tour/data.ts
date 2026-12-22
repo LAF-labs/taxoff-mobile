@@ -121,7 +121,7 @@ export function tourData(textSize: AppData['textSize'], now = Date.now()): AppDa
 }
 
 export function tourDocs(now = Date.now()): DocItem[] {
-  const doc = (docId: string, name: string, docType: string, ago: number): DocItem => ({ docId, name, docType, issuedOn: kstDay(now - ago * DAY), expiresOn: null, bytes: 0, sha256: '' });
+  const doc = (docId: string, name: string, docType: string, ago: number): DocItem => ({ docId, name, docType, issuedOn: kstDay(now - ago * DAY), bytes: 0, sha256: '' });
   return [
     doc('tour-1', '사업자등록증명', 'biz_registration_cert', 12),
     doc('tour-2', '납세증명서', 'national_tax_cert', 20),
