@@ -400,6 +400,9 @@ export function ddayText(today: string, day: string): string {
   return n > 0 ? ` D-${n}` : n === 0 ? ' D-DAY' : '';
 }
 
+/** 들어온 돈에서 나간 돈을 뺀 줄(PC 통장 카드와 같은 말). 부호 대신 말로 나눈다 */
+export const netLabel = (net: number | null | undefined) => (typeof net === 'number' && net < 0 ? '줄어든 돈' : '늘어난 돈');
+
 export function reportDocOf(copy: CopyReport, v: ReportView, nowMs: number): ReportDoc {
   const L = (label: string, l: Line) => ({ label, amount: l.amount, partial: l.partial });
   const s = v.sales;
@@ -419,7 +422,7 @@ export function reportDocOf(copy: CopyReport, v: ReportView, nowMs: number): Rep
     bankTo: bankOn && copy.bankTo ? `${md(copy.bankTo)}까지` : null,
     hometaxTo: copy.hometaxTo ? `${md(copy.hometaxTo)}까지` : null,
     sales, salesTotal: L('합계', s.total), purchase, purchaseTotal: L('합계', p.total),
-    bank: v.bank ?? { in: 0, out: 0, net: 0 },
+    bank: { ...(v.bank ?? { in: 0, out: 0, net: 0 }), ownOut: 0 },
     months: v.chart.map((c) => ({ label: `${monthNo(c.month)}월`, on: c.inWindow, sales: c.sales.total.amount, purchase: c.purchase.total.amount, in: c.bank?.in ?? 0, out: c.bank?.out ?? 0 })),
     partnersSale: v.ranks ? partners(v.ranks.ps) : null,
     partnersPurchase: v.ranks ? partners(v.ranks.pp) : null,

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { PhoneCopyBody } from '@sax/remote';
 import { clock } from '../chat';
 import { exactWon, shortWon, type PayableSummary } from '../money';
+import { netLabel } from '../report';
 import { useSession } from '../session';
 import { space, usePalette, type Ink } from '../theme';
 import { Button, Empty, Notice, Screen, T } from '../ui/kit';
@@ -89,7 +90,7 @@ function CopyMoney({ money, copy }: { money: NonNullable<PhoneCopyBody['money']>
           <Kv>
             <KvRow label="들어온 돈" value={unsure && !cf.complete ? '확인 못 함' : moneyText(cf.inTotal)} warn={unsure && !cf.complete} />
             <KvRow label="나간 돈" value={unsure && !cf.complete ? '확인 못 함' : moneyText(cf.outTotal)} warn={unsure && !cf.complete} />
-            <KvRow label="남은 돈" value={unsure && !cf.complete ? '확인 못 함' : moneyText(cf.net)} warn={unsure && !cf.complete} total />
+            <KvRow label={unsure && !cf.complete ? netLabel(null) : netLabel(cf.net)} value={unsure && !cf.complete ? '확인 못 함' : moneyText(typeof cf.net === 'number' ? Math.abs(cf.net) : cf.net)} warn={unsure && !cf.complete} total />
           </Kv>
         )}
         {unsure && (

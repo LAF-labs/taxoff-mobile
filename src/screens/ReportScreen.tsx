@@ -8,7 +8,7 @@ import { Kv, KvRow, Section } from '../ui/card';
 import { bigWon, Button, Empty, Group, josa, Notice, Row, Screen, Seg, T, TextButton } from '../ui/kit';
 import { BarChart, Donut, InfoMark, Legend, midColor, MonthStep, RankRows, Stack, Tip, Trend, type BarCol, type RankItem } from '../ui/report';
 import { Sheet } from '../ui/sheet';
-import { averageOf, clampMonth, ddayText, headlineText, partnerMonths, periodText, prevName, trendText, vatDueOf, vatTitle, whyOf, reportView, reportWait, shiftMonth, spanText, topOf, WINDOWS, type ChartCol, type Line, type Months, type Rank, type RankRow, type ReportWait } from '../report';
+import { averageOf, clampMonth, ddayText, headlineText, netLabel, partnerMonths, periodText, prevName, trendText, vatDueOf, vatTitle, whyOf, reportView, reportWait, shiftMonth, spanText, topOf, WINDOWS, type ChartCol, type Line, type Months, type Rank, type RankRow, type ReportWait } from '../report';
 import { canReportPdf, shareReportPdf } from '../reportPdf';
 import type { HomeRoute } from './HomeScreen';
 
@@ -242,7 +242,8 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
           <T v="sub">{`나간 돈 ${won(v.bank.out)}`}</T>
           <Stack parts={[{ share: 1, color: p.dataBuy }]} width={v.bank.out / Math.max(1, v.bank.in, v.bank.out)} />
           <Kv>
-            <KvRow label="잔액" value={amountText(v.balanceTotal)} total warn={unsure(v.balanceTotal)} />
+            <KvRow label={netLabel(v.bank.net)} value={won(Math.abs(v.bank.net))} total />
+            {v.balances.length > 0 && <KvRow label={`지금 잔액 ${v.balances.length}곳`} value={unsure(v.balanceTotal) ? '확인 못 함' : amountText(v.balanceTotal)} warn={unsure(v.balanceTotal)} testID="report-balance" />}
           </Kv>
         </Section>
       )}

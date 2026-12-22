@@ -15,7 +15,7 @@ registerHooks({
 });
 
 const { decodeEnvelope, encodeEnvelope, makeEnvelope, reportDocHtml, ulid } = await import('@sax/remote');
-const { clampMonth, headlineText, monthsFor, partnerMonths, periodText, reportDocOf, reportFileName, reportView, reportWait, spanText, topOf, whyOf } = await import('../src/report.ts');
+const { netLabel, clampMonth, headlineText, monthsFor, partnerMonths, periodText, reportDocOf, reportFileName, reportView, reportWait, spanText, topOf, whyOf } = await import('../src/report.ts');
 const { newerCopy } = await import('../src/net/pcCopy.ts');
 type Copy = import('@sax/remote').CopyReport;
 type Month = Copy['months'][number];
@@ -143,7 +143,12 @@ describe('폰 월 리포트 사본 읽기(tex ADR-068 결정 8)', () => {
     assert.deepEqual(doc.partnersSale?.rest, { n: 3, name: '그 밖에 3곳', count: 4, amount: 900, share: 0.03 });
     assert.equal(doc.partnersSale?.count, 8 + 4);
     const html = reportDocHtml(doc);
-    for (const want of ['가나상사 리포트', '2026년 11월', '매출은 어디서', '거래처1', '많이 판 품목', '계좌 잔액', '확인 못 함']) assert.ok(html.includes(want), want);
+    for (const want of ['가나상사 리포트', '2026년 11월', '매출은 어디서', '거래처1', '많이 판 품목', '지금 잔액', '확인 못 함']) assert.ok(html.includes(want), want);
+    for (const [net, label] of [[-500_000, '줄어든 돈'], [0, '늘어난 돈'], [500_000, '늘어난 돈']] as const) {
+      const bank = reportDocHtml({ ...doc, bankLinked: true, bank: { in: 1_000_000, out: 1_000_000 - net, net, ownOut: 0 } }).split('통장</').at(-1)!;
+      assert.equal(netLabel(net), label);
+      assert.ok(bank.includes(label) && !bank.includes('−'), label);
+    }
     const past = reportDocOf(COPY, reportView(COPY, '2026-10', 1), now);
     assert.equal(past.partnersSale, null);
     const pastHtml = reportDocHtml(past);
