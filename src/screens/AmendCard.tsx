@@ -20,7 +20,7 @@ const ISSUE_FAILED: Record<Exclude<AmendIssue, 'sent'>, string> = {
 const won = (n: number) => `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('ko-KR')}원`;
 const md = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일` : d);
 
-type Props = { card: AmendState; onChange: (c: AmendState) => void; onIssue?: (c: AmendState) => Promise<AmendIssue>; sent?: boolean; stale?: boolean };
+type Props = { card: AmendState; onChange: (c: AmendState) => void; onIssue?: (c: AmendState) => Promise<AmendIssue>; sent?: boolean; stale?: boolean; openNow: boolean };
 
 /**
  * 대화 목록이 다시 그려질 때 카드는 값이 같으면 그리지 않는다(부르는 쪽 콜백은 매번 새로 만들어지므로 비교하지 않고 최신 것을 ref로 쓴다).
@@ -30,7 +30,7 @@ export const AmendCard = memo(AmendCardView, (a, b) => a.card === b.card && a.se
 function AmendCardView(props: Props) {
   const latest = useRef(props);
   latest.current = props;
-  const { card: saved, sent, stale } = props;
+  const { card: saved, sent, stale, openNow } = props;
   const onChange = (c: AmendState) => latest.current.onChange(c);
   const onIssue = props.onIssue ? (c: AmendState) => latest.current.onIssue!(c) : undefined;
   // 금액을 치는 동안은 이 카드 안에서만 다시 계산해 보인다(부가세, 합계가 그 자리에서 따라 바뀐다). 저장은 칸을 벗어날 때 한 번.
@@ -43,9 +43,11 @@ function AmendCardView(props: Props) {
   const [failed, setFailed] = useState<Exclude<AmendIssue, 'sent'> | null>(null);
   const live = !!onIssue && !sent;
   // 사유를 아직 안 골랐으면 고르는 시트가 바로 뜬다(기준판 Phone-Reason).
-  const [whyOpen, setWhyOpen] = useState(live && v.stage === 'what');
+  const [whyOpen, setWhyOpen] = useState(live && openNow && v.stage === 'what');
+  const stage = useRef(v.stage);
   useEffect(() => {
-    if (live && v.stage === 'what') setWhyOpen(true);
+    if (live && v.stage === 'what' && (openNow || stage.current !== v.stage)) setWhyOpen(true);
+    stage.current = v.stage;
   }, [live, v.stage]);
   const update = (patch: Parameters<typeof amendCardUpdate>[1]) => {
     try {

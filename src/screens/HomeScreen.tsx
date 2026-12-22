@@ -219,6 +219,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
     .sort((a, b) => at(a) - at(b));
   const data = [...items].reverse();
   const last = items.at(-1);
+  const newestCard = items.filter((it) => it.kind === 'msg' && it.card).at(-1)?.id;
   const lastId = last?.id ?? '';
   const seen = useRef<string | null>(null);
   const dataRef = useRef(data);
@@ -328,7 +329,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
                   {it.kind === 'run' ? (
                     <RunItem jobId={it.jobId} go={go} onDocs={onDocs} />
                   ) : (
-                    <Item it={it} group={bubbleGroup(items, i)} onRetry={(id) => void offline.retry(id)} retryOff={offline.busy} openDrafts={offline.openDrafts} onIssue={issueFrom} onAmend={offline.update ? amendFrom : undefined} onCert={offline.update ? certFrom : undefined} cpOf={cpOf} stale={s.pc === 'stale'} onHold={setHeld} onReply={canSend ? startReply : undefined} />
+                    <Item it={it} newest={it.id === newestCard} group={bubbleGroup(items, i)} onRetry={(id) => void offline.retry(id)} retryOff={offline.busy} openDrafts={offline.openDrafts} onIssue={issueFrom} onAmend={offline.update ? amendFrom : undefined} onCert={offline.update ? certFrom : undefined} cpOf={cpOf} stale={s.pc === 'stale'} onHold={setHeld} onReply={canSend ? startReply : undefined} />
                   )}
                 </View>
               );
@@ -615,10 +616,19 @@ function RunItem({ jobId, go, onDocs }: { jobId: string; go: (to: HomeRoute) => 
   );
 }
 
-function Item({ it, group, onRetry, retryOff, openDrafts, onIssue, onAmend, onCert, cpOf, stale, onHold, onReply }: { it: Exclude<ChatItem, { kind: 'run' }>; group: { first: boolean; last: boolean }; onRetry: (noteId: string) => void; retryOff?: boolean; openDrafts?: ReadonlySet<string>; onIssue: OnIssue; onAmend?: OnAmend; onCert?: OnCert; cpOf: (id: string) => Counterparty | null; stale: boolean; onHold: (h: Held) => void; onReply?: (r: ReplyTo) => void }) {
+const openedItems = new Set<string>();
+/** 자판이나 고르는 시트를 스스로 여는 것은 새로 온 카드 하나, 처음 한 번뿐이다. 화면에 다시 들어와 옛 카드까지 함께 그려질 때 옛 카드가 자판을 가져가면 다른 거래처에 금액이 들어간다. */
+function useOpenNow(id: string, newest: boolean): boolean {
+  const [open] = useState(() => newest && !openedItems.has(id));
+  useEffect(() => void openedItems.add(id), [id]);
+  return open;
+}
+
+function Item({ it, newest, group, onRetry, retryOff, openDrafts, onIssue, onAmend, onCert, cpOf, stale, onHold, onReply }: { it: Exclude<ChatItem, { kind: 'run' }>; newest: boolean; group: { first: boolean; last: boolean }; onRetry: (noteId: string) => void; retryOff?: boolean; openDrafts?: ReadonlySet<string>; onIssue: OnIssue; onAmend?: OnAmend; onCert?: OnCert; cpOf: (id: string) => Counterparty | null; stale: boolean; onHold: (h: Held) => void; onReply?: (r: ReplyTo) => void }) {
   const p = usePalette();
   const q = useQueue();
   const bubble = useRef<ComponentRef<typeof Pressable>>(null);
+  const openNow = useOpenNow(it.id, newest);
   if (it.kind === 'merged') {
     return (
       <View style={st.mergedWrap} testID="chat-merged">
@@ -695,12 +705,13 @@ function Item({ it, group, onRetry, retryOff, openDrafts, onIssue, onAmend, onCe
       {it.card && (
         <View style={st.cardSlot}>
           {it.card.amend ? (
-            <AmendCard card={it.card.amend.card} sent={it.card.sent} stale={stale} onChange={onAmend?.(it).change ?? (() => undefined)} onIssue={onAmend && !it.card.sent ? onAmend(it).issue : undefined} />
+            <AmendCard card={it.card.amend.card} openNow={openNow} sent={it.card.sent} stale={stale} onChange={onAmend?.(it).change ?? (() => undefined)} onIssue={onAmend && !it.card.sent ? onAmend(it).issue : undefined} />
           ) : it.card.cert ? (
             <CertCard cert={it.card.cert} sent={it.card.sent} onChange={onCert?.(it).change ?? (() => undefined)} onIssue={onCert && !it.card.sent ? onCert(it).issue : undefined} />
           ) : (
             <Card
               card={it.card}
+              openNow={openNow}
               onIssue={(it.card.draft?.phone ? !it.card.sent : it.card.draft && (!openDrafts || openDrafts.has(it.card.draft.id))) ? (d) => onIssue(d, it.id) : undefined}
               cp={it.card.draft ? cpOf(it.card.draft.counterpartyId) : null}
               stale={stale}
@@ -847,8 +858,8 @@ type OnCardIssue = (d: Draft) => Promise<IssueSubmit>;
 type OnAmend = (it: Extract<ChatItem, { kind: 'msg' }>) => { change: (c: AmendState) => void; issue: (c: AmendState) => Promise<AmendIssue> };
 type OnCert = (it: Extract<ChatItem, { kind: 'msg' }>) => { change: (c: PhoneCertDraft) => void; issue: (c: PhoneCertDraft) => Promise<boolean> };
 
-function Card({ card, onIssue, cp, stale, edited, onEdit }: { card: ChatCard; onIssue?: OnCardIssue; cp: Counterparty | null; stale: boolean; edited?: DraftEdit; onEdit: (e: DraftEdit) => void }) {
-  if (card.draft) return <DraftCard card={card} draft={card.draft} onIssue={onIssue} cp={cp} stale={stale} edited={edited} onEdit={onEdit} />;
+function Card({ card, openNow, onIssue, cp, stale, edited, onEdit }: { card: ChatCard; openNow: boolean; onIssue?: OnCardIssue; cp: Counterparty | null; stale: boolean; edited?: DraftEdit; onEdit: (e: DraftEdit) => void }) {
+  if (card.draft) return <DraftCard card={card} openNow={openNow} draft={card.draft} onIssue={onIssue} cp={cp} stale={stale} edited={edited} onEdit={onEdit} />;
   return (
     <ShownCard kind={card.kind ?? 'doc'} title={card.title} testID="chat-card">
       {card.photo && <CardPhoto photo={card.photo} label={`${card.title} 사진`} />}
@@ -877,7 +888,7 @@ const VAT_TOTALS = [
 ];
 const digitsOf = (v: string) => Number(v.replace(/\D/g, ''));
 
-function DraftCard({ card, draft, onIssue, cp, stale, edited, onEdit }: { card: ChatCard; draft: Draft; onIssue?: OnCardIssue; cp: Counterparty | null; stale: boolean; edited?: DraftEdit; onEdit: (e: DraftEdit) => void }) {
+function DraftCard({ card, openNow, draft, onIssue, cp, stale, edited, onEdit }: { card: ChatCard; openNow: boolean; draft: Draft; onIssue?: OnCardIssue; cp: Counterparty | null; stale: boolean; edited?: DraftEdit; onEdit: (e: DraftEdit) => void }) {
   const val: DraftEdit = edited ?? { amount: draft.amount, vat: draft.vat === 'included' ? 'incl' : 'excl', item: draft.item ?? '' };
   const customers = useCustomers();
   const closed = cp?.status?.kind === 'closed' ? cp.status : null;
@@ -921,7 +932,7 @@ function DraftCard({ card, draft, onIssue, cp, stale, edited, onEdit }: { card: 
             set({ amount: digitsOf(v) });
           }}
           keyboardType="number-pad"
-          autoFocus={!!draft.phone && draft.amount <= 0 && !edited}
+          autoFocus={openNow && !!draft.phone && draft.amount <= 0 && !edited}
           placeholder="0원"
         />
       </AmountEdit>
