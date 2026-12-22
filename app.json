@@ -14,7 +14,7 @@
     "ios": {
       "bundleIdentifier": "com.lafco.tex",
       "supportsTablet": false,
-      "buildNumber": "5",
+      "buildNumber": "6",
       "entitlements": {
         "com.apple.developer.default-data-protection": "NSFileProtectionComplete"
       },
