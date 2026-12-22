@@ -1,7 +1,5 @@
 import { amendCardOriginal, amendCardPlan, certDocByCode, PORTAL_NAME, certPickText, CERT_PICK_KEYS, CERT_PICK_LABEL, type AmendCard, type PhoneCertDraft } from '@sax/chat-core';
 import { ulid } from '@sax/remote';
-import { chatCopyOf } from './net/pcCopy';
-import { offlineChat } from './offline/device';
 import { issueRequest, type IssueTarget, type PhoneCmd } from './phoneCmd';
 import { useQueue } from './queueStore';
 import { useSession } from './session';
@@ -27,7 +25,7 @@ export function useEntrust(): (x: EntrustInput) => Promise<boolean> {
       await s.update((d) => ({ ...d, cmds: (d.cmds ?? []).filter((c) => c.cmdId !== cmd.cmdId) })).catch(() => undefined);
       return false;
     }
-    if (draftId && s.data.pair) void offlineChat(s.data.pair, s.keys, () => chatCopyOf(s.data.pcCopy))?.entrust(draftId).catch(() => undefined);
+    if (draftId) void s.chat?.entrust(draftId).catch(() => undefined);
     queue.noteCmd(`cmd-${cmd.cmdId}`);
     void s.sync();
     return true;

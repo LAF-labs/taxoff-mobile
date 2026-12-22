@@ -126,6 +126,7 @@ export function DocsScreen({ preview, onAsk }: { preview?: DocsPreview; onAsk: (
   }, [preview, pairId, s.keys.fileKey]);
 
   const open = async (it: DocItem) => {
+    if (s.tour) return void s.tour.openDoc(it);
     if (busy || preview) return;
     setBusy(it.docId);
     let file: File | null = null;
