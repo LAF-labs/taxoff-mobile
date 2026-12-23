@@ -84,6 +84,8 @@ export interface AppData {
   /** 대화 글을 AI 회사에 보내도 된다고 한 때. 설정에서 끄면 지운다. */
   aiConsentAt?: number;
   textSize?: TextSize;
+  /** 마지막으로 [계속 쓰기]를 물은 무료 끝 시각. 끝난 뒤에 물었으면 'null'이다. */
+  freeAsked?: string;
   inboxSeenAt?: number;
   /** 알림함에서 지운 알림(id|글). PC 사본에서 사라진 것은 다음 지우기 때 덜어 낸다. */
   inboxGone?: string[];
