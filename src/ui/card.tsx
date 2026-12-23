@@ -3,7 +3,7 @@ import { InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, TextInpu
 import { LARGE_TEXT, MAX_FONT_SCALE, oneLine, radius, size, space, type, useDrawnScale, usePalette } from '../theme';
 import { FieldTouched } from './fieldInView';
 import { useFieldFace } from './form';
-import { Chevron, OnCard, T, tap } from './kit';
+import { Check, Chevron, OnCard, T, tap } from './kit';
 import { Glyph, type GlyphKind } from './glyph';
 import { shown } from './text';
 import type { Ink } from '../theme';
@@ -155,10 +155,14 @@ export function KvRow({ label, value, total, onPress, edit, children, quiet, war
 }
 
 /** 카드 안 입력 칸(sx-amt-in): 높이 44, 모서리 12, 바탕색 면, 오른쪽 정렬 굵은 숫자. 누르면 어디서나 같은 누른 칸 모양. */
-export function CardInput({ value, onChange, label, placeholder, keyboardType, autoFocus, onDone, testID, plain, suffix, editable = true, onFocus }: {
+export function CardInput({ value, onChange, label, placeholder, keyboardType, autoFocus, onDone, testID, plain, big, suffix, editable = true, onFocus, onSubmit, maxLength }: {
   value: string; onChange: (v: string) => void; label: string; placeholder?: string; keyboardType?: KeyboardTypeOptions; autoFocus?: boolean; onDone?: () => void; testID?: string;
   /** 숫자가 아닌 값(날짜, 번호, 품목): 굵지 않게. */
   plain?: boolean;
+  /** 칸 하나가 한 줄을 다 쓰는 글(주소): 높이 52, 왼쪽부터. */
+  big?: boolean;
+  onSubmit?: () => void;
+  maxLength?: number;
   /** 값 뒤에 붙는 단위(원). */
   suffix?: string;
   editable?: boolean;
@@ -176,7 +180,7 @@ export function CardInput({ value, onChange, label, placeholder, keyboardType, a
   const [focus, setFocus] = useState(!!autoFocus);
   const face = useFieldFace(focus, 'canvas');
   return (
-    <View style={[st.in, face]}>
+    <View style={[st.in, big && st.inBig, face]}>
       <TextInput
         ref={own}
         testID={testID}
@@ -189,7 +193,9 @@ export function CardInput({ value, onChange, label, placeholder, keyboardType, a
         placeholder={placeholder}
         placeholderTextColor={p.ink4}
         keyboardType={keyboardType}
-        returnKeyType="done"
+        returnKeyType={onSubmit ? 'search' : 'done'}
+        onSubmitEditing={onSubmit}
+        maxLength={maxLength}
         blurOnSubmit
         onFocus={() => {
           setFocus(true);
@@ -204,7 +210,7 @@ export function CardInput({ value, onChange, label, placeholder, keyboardType, a
         selectionColor={p.accent}
         editable={editable}
         inputAccessoryViewID={pad ? doneId : undefined}
-        style={[oneLine(plain ? type.subValue : type.subFigure), st.inText, { color: p.ink }, noOutline]}
+        style={[oneLine(big ? type.value : plain ? type.subValue : type.subFigure), st.inText, big && st.inTextBig, { color: p.ink }, noOutline]}
       />
       {suffix && value !== '' && <T v={plain ? 'subValue' : 'subFigure'}>{suffix}</T>}
       {pad && <KeyboardDone id={doneId} />}
@@ -348,12 +354,12 @@ export function Actions({ children, style, testID, fit }: { children: ReactNode;
 }
 
 /** 카드 안에서 여럿 중 하나 고르기(어느 계산서인지 등): 바탕색 면 한 줄 52, 오른쪽 꺾쇠. */
-export function CardChoice({ children, onPress, a11y, testID }: { children: ReactNode; onPress?: () => void; a11y?: string; testID?: string }) {
+export function CardChoice({ children, onPress, a11y, testID, on }: { children: ReactNode; onPress?: () => void; a11y?: string; testID?: string; on?: boolean }) {
   const p = usePalette();
   return (
-    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole="button" accessibilityLabel={a11y} style={({ pressed }) => [st.choice, { backgroundColor: pressed ? p.sunken : p.canvas }]} testID={testID}>
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole="button" accessibilityLabel={a11y} accessibilityState={on === undefined ? undefined : { selected: on }} style={({ pressed }) => [st.choice, { backgroundColor: on ? p.accentSoft : pressed ? p.sunken : p.canvas }]} testID={testID}>
       <View style={st.choiceBody}>{children}</View>
-      {onPress && <Chevron color={p.ink4} sizePx={7} />}
+      {on ? <Check color={p.accent} /> : onPress && on === undefined && <Chevron color={p.ink4} sizePx={7} />}
     </Pressable>
   );
 }
@@ -430,6 +436,8 @@ const st = StyleSheet.create({
   amt: { gap: 6 },
   in: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.s3, borderRadius: radius.md, borderWidth: 1 },
   inText: { flex: 1, minHeight: 42, paddingVertical: 0, textAlign: 'right' },
+  inBig: { minHeight: size.row, paddingHorizontal: space.s4 },
+  inTextBig: { minHeight: size.row - 2, textAlign: 'left' },
   row: { flexDirection: 'row', gap: space.s2 },
   cell: { flex: 1, minWidth: 0 },
   stack: { gap: space.s2 },

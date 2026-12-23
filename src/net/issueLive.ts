@@ -1,5 +1,5 @@
 import { CAP, vatDefaultCmd, type Channel, type CmdAckBody, type Envelope, type GateRequestBody, type GateResolvedBody, type PhoneCopyBody, type RunEventBody } from '@sax/remote';
-import { adoptGate, applyAck, cmdBody, applyEvent, applyGate, foreignGone, applyHumanRequest, applyResolved, busyWaiting, forRetry, inputInvalid, markAnswered, offlineNeedsRedate, responseDue, retryDue, settled, type PhoneCmd } from '../phoneCmd.ts';
+import { adoptGate, applyAck, cmdBody, applyEvent, applyGate, foreignGone, applyHumanRequest, applyResolved, busyWaiting, forRetry, inputInvalid, markAnswered, offlineNeedsRedate, responseDue, retryDue, settled, type PhoneCmd, type HumanRequest } from '../phoneCmd.ts';
 import { applyBookAck, bookOpen, bookReady, bookRun, linkBook, type BookCmd } from '../book.ts';
 import { applyPrefAck, prefOpen, type VatPref } from '../prefs.ts';
 
@@ -160,6 +160,17 @@ export async function driveCmds(ch: Ch, peerCaps: readonly string[], io: CmdIo, 
       }
       await io.save((cs) => cs.map((x) => (x.cmdId === c.cmdId ? { ...x, simpleOutSentAt: now() } : x)));
     }
+    for (const c of io.cmds()) {
+      if (c.addrOut === undefined || c.addrOutSentAt !== undefined || !c.addr || !c.runId) continue;
+      requireLink();
+      ids.add(c.cmdId);
+      try {
+        (ch.send as unknown as (t: string, b: object) => unknown)('human.response', { runId: c.runId, stepId: 's14h', reqId: c.addr.reqId, value: c.addrOut });
+      } catch {
+        continue;
+      }
+      await io.save((cs) => cs.map((x) => (x.cmdId === c.cmdId ? { ...x, addrOutSentAt: now() } : x)));
+    }
     const booksDone = books().every((b) => !bookOpen(b) || (!bookIds.has(b.cmdId) && !(b.after && bookIds.has(b.after)))) && (!copyBy || now() >= copyBy);
     const p = pref?.get();
     const prefDone = !prefOpen(p) || p.cmdId !== prefId;
@@ -201,7 +212,7 @@ export async function applyIncoming(e: Envelope, approves: boolean, io: Pick<Cmd
     const a = e.body as CmdAckBody;
     await io.save((cs) => cs.map((c) => applyAck(c, a, now())));
   } else if (e.type === 'human.request') {
-    const b = e.body as { runId?: unknown; reqId?: unknown; kind?: unknown; prompt?: unknown };
+    const b = e.body as HumanRequest;
     await io.save((cs) => cs.map((c) => applyHumanRequest(c, b)));
   } else if (e.type === 'run.event') {
     const ev = e.body as RunEventBody;

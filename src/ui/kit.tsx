@@ -187,7 +187,7 @@ export function Button({
       style={({ pressed }) => [
         st.btn,
         small && st.btnSm,
-        { backgroundColor: off ? p.tint : pressed ? pressedBg : bg },
+        { backgroundColor: off ? (onCard && !small ? p.sunken : p.tint) : pressed ? pressedBg : bg },
         kind === 'approve' && pressed && !off && { opacity: 0.85 },
         kind === 'quiet' && { alignSelf: 'center', paddingHorizontal: space.s4 },
         style,
