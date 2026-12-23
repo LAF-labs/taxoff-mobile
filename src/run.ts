@@ -46,11 +46,21 @@ export const PASS_CARRIERS: ReadonlyArray<{ code: string; name: string }> = [
 ];
 export const simpleAppOf = (code: string) => SIMPLE_APPS.find((a) => a.code === code) ?? null;
 
-export type Auth = { method: 'simple'; app: string; deadline?: number; pc?: boolean; simpleOnly?: true } | { method: 'cert' } | { method: 'pc'; code?: string; canSimple?: boolean; failed?: boolean };
+export type Auth = { method: 'simple'; app: string; deadline?: number; pc?: boolean; simpleOnly?: true } | { method: 'cert' } | { method: 'pc'; code?: string; canSimple?: boolean; failed?: boolean; address?: AddressAsk & { busy: boolean } };
+
+export const ADDRESS_ASK = 'gov24.address_card';
+export interface AddressAsk {
+  reqId: string;
+  search: string;
+  rows: string[];
+  road?: string;
+  detail: string;
+}
 
 export const PC_TURN: Readonly<Record<string, { line: string; short: string }>> = {
   'login.simple_auth': { line: '공동인증서 로그인이 두 번 안 됐어요', short: '공동인증서 로그인이 안 됐어요' },
   'login.simple_ask': { line: '간편인증 정보를 넣어 주세요', short: '간편인증 정보를 기다려요' },
+  [ADDRESS_ASK]: { line: '주소를 골라 주세요', short: '주소를 골라 주세요' },
   'cert.pick_needed': { line: '인증서가 여러 개라 어느 것으로 로그인할지 정해야 해요. 아무것도 발급하지 않았어요', short: '쓸 인증서를 정해야 해요' },
   'portal.captcha': { line: '홈택스가 자동입력방지 문자를 물어서 로그인 앞에서 기다리고 있어요', short: '홈택스 로그인 앞에서 기다려요' },
   'portal.mfa_pending': { line: '홈택스가 추가 인증을 요구해서 로그인 앞에서 기다리고 있어요', short: '홈택스 추가 인증을 기다려요' },

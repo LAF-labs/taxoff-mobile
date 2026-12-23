@@ -22,7 +22,7 @@ const { PC_TURN, STOP_COPY, actionsOf, pcTurnOf } = await import('../src/run.ts'
 const { actionFor } = await import('../src/queue.ts');
 const { pcAwayText } = await import('../src/net/pcWhy.ts');
 const { kstDay } = await import('../src/kst.ts');
-const { BUSY_GIVE_UP_MS, BUSY_RETRY_MS, CHECK_MS, REJECT_LINE, applyAck, applyEvent, applyHumanRequest, askCheck, askRetryCert, askSimple, canRetryCert, checkEndsAt, silenced, simpleRequestValue, busyWaiting, issueRequest, jobOf, needsRedate, redate, retryDue, runViewOf, settled } = await import('../src/phoneCmd.ts');
+const { BUSY_GIVE_UP_MS, BUSY_RETRY_MS, CHECK_MS, REJECT_LINE, applyAck, applyEvent, applyHumanRequest, askAddress, askCheck, askRetryCert, askSimple, canRetryCert, checkEndsAt, silenced, simpleRequestValue, busyWaiting, issueRequest, jobOf, needsRedate, redate, retryDue, runViewOf, settled } = await import('../src/phoneCmd.ts');
 
 const T0 = Date.parse('2026-11-17T01:00:00Z');
 const cmd = (o: Partial<PhoneCmd> = {}): PhoneCmd => ({
@@ -42,7 +42,7 @@ describe('발급 명령 입력', () => {
     assert.equal(kstDay(Date.parse('2026-11-17T15:00:00Z')), '2026-11-18');
   });
   it('hello에 copy.v1과 issue.v1을 알린다', () => {
-    assert.deepEqual([...PHONE_CAPS].sort(), [CAP.copy, CAP.issue, CAP.sync, CAP.issued, CAP.book, CAP.amend, CAP.report, CAP.docs, CAP.reportV2, CAP.reportV3, CAP.reportV5, CAP.reportV6, CAP.moneyV2, CAP.cpTel, CAP.prefs, CAP.inbox].sort());
+    assert.deepEqual([...PHONE_CAPS].sort(), [CAP.copy, CAP.issue, CAP.sync, CAP.issued, CAP.book, CAP.amend, CAP.report, CAP.docs, CAP.reportV2, CAP.reportV3, CAP.reportV5, CAP.reportV6, CAP.moneyV2, CAP.cpTel, CAP.prefs, CAP.inbox, CAP.address].sort());
   });
 });
 
@@ -291,6 +291,34 @@ describe('라이브 세션 구동(mock)', () => {
     assert.deepEqual(m.sent.filter((x) => x.type === 'cmd.resume').map((x) => x.body), [{ runId: 'run1' }]);
     assert.equal(s.get()[0]!.resumeAt, undefined);
     assert.equal(s.get()[0]!.turn, undefined);
+  });
+  it('주소 카드: 찾기와 고른 줄 번호를 PC에 보내고, PC가 받는 동안 다시 누를 수 없고, 고른 주소는 진행 카드에 남는다', async () => {
+    const A = '대전광역시 대덕구 신탄진로 12';
+    const code = 'gov24.address_card';
+    const turn = applyEvent(applyAck(cmd({ sentAt: T0 }), { cmdId: cmd().cmdId, state: 'accepted', runId: 'run1' }), { runId: 'run1', event: 'turn', at: T0 + 1, phase: 'prepare', code });
+    const ask = (reqId: string, address: object) => ({ runId: 'run1', reqId, kind: 'manual', prompt: 'address', address });
+    const first = applyHumanRequest(turn, ask('R1', { search: '', rows: [], detail: '' }) as never);
+    const s = store([askAddress(first, { op: 'find', search: '신탄진로 12' })]);
+    const busy = runViewOf(s.get()[0]!)!;
+    assert.equal(busy.kind === 'myTurn' && busy.auth.method === 'pc' && busy.auth.address?.busy, true);
+    assert.equal(askAddress(s.get()[0]!, { op: 'stop' }).addrOut, 'ad1:find:신탄진로 12');
+    const m = mockChannel((sent) => {
+      const last = sent.at(-1)!;
+      if (last.type !== 'human.response') return [env('cmd.ack', { cmdId: cmd().cmdId, state: 'rejected', reason: 'duplicate', runId: 'run1' })];
+      return (last.body as { value: string }).value.startsWith('ad1:find') ? [env('human.request', ask('R2', { search: '신탄진로 12', rows: [A, `${A}3`], detail: '' }))] : [env('run.event', { runId: 'run1', event: 'phase', at: T0 + 9, phase: 'readback' }), env('run.event', { runId: 'run1', event: 'end', at: T0 + 10, phase: 'stopped', code: 'not_issued' })];
+    });
+    let n = 0;
+    await driveCmds(m.ch as never, [CAP.issue], { ...s.io, alive: () => n++ < 6 }, 5000);
+    const got = runViewOf(s.get()[0]!)!;
+    assert.deepEqual(got.kind === 'myTurn' && got.auth.method === 'pc' && got.auth.address, { reqId: 'R2', search: '신탄진로 12', rows: [A, `${A}3`], detail: '', busy: false });
+    await s.io.save((cs) => cs.map((c) => askAddress(c, { op: 'pick', road: `${A}3`, detail: '101호' })));
+    assert.equal(await driveCmds(m.ch as never, [CAP.issue], s.io, 5000), 'settled');
+    assert.deepEqual(m.sent.filter((x) => x.type === 'human.response').map((x) => x.body), [
+      { runId: 'run1', stepId: 's14h', reqId: 'R1', value: 'ad1:find:신탄진로 12' },
+      { runId: 'run1', stepId: 's14h', reqId: 'R2', value: 'ad1:pick:1:101호' },
+    ]);
+    assert.equal(s.get()[0]!.addr, undefined);
+    assert.equal(jobOf(s.get()[0]!).address, '대전 대덕구 신탄진로 123, 101호');
   });
   it('폰에서 간편인증: PC가 연 요청 자리에 값을 보내고, 승인 대기(남은 시간)에서 [승인했어요]를 보낸다. 못 하면 고르기로 돌아간다', async () => {
     const base = applyEvent(applyAck(cmd({ sentAt: T0 }), { cmdId: cmd().cmdId, state: 'pc_only', runId: 'run1' }), { runId: 'run1', event: 'turn', at: T0 + 1, phase: 'login', code: 'login.simple_auth' });
