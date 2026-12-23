@@ -17,7 +17,7 @@ interface Page {
 const ONBOARDING: Page[] = [
   { key: 'talk', title: '말로 시키면\n세금계산서가 발급돼요', line: '폰에서 보고 승인만 누르면 끝이에요', Art: TalkArt },
   { key: 'money', title: '매출과 받을 돈을\n한눈에 보여 드려요', line: '현금 매출도 적어 남겨요', Art: MoneyArt },
-  { key: 'docs', title: '증명서도 말하면\n폰으로 보내 드려요', line: '사업자등록증명, 납세증명서를 바로 받아요', Art: DocsArt },
+  { key: 'docs', title: '증명서도 말하면\n폰으로 보내 드려요', line: '사업자등록증명을 바로 받아요', Art: DocsArt },
   { key: 'safe', title: '내 정보는\n내 PC와 폰에만 둬요', line: '인증서와 비밀번호는 밖으로 나가지 않아요', Art: SafeArt },
 ];
 
