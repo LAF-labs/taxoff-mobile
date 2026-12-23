@@ -67,7 +67,7 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   taxAmount: '부가세',
   totalAmount: '합계',
   itemName: '품목',
-  itemCount: '수량',
+  itemCount: '품목 수',
   issueDate: '작성일자',
   receiptType: '영수/청구',
   remark: '비고',
@@ -87,7 +87,7 @@ export const AMOUNT_KEYS = new Set(['supplyAmount', 'taxAmount', 'totalAmount'])
 export const SHEET_GROUPS: ReadonlyArray<{ title: string; keys: readonly string[] }> = [
   { title: '금액', keys: ['supplyAmount', 'taxAmount', 'totalAmount'] },
   { title: '받는 곳', keys: ['counterpartName', 'counterpartBizNo', 'counterpartEmail'] },
-  { title: '내용', keys: ['itemName', 'itemCount', 'issueDate', 'receiptType', 'remark'] },
+  { title: '내용', keys: ['itemName', 'issueDate', 'receiptType', 'remark'] },
   { title: '보내는 곳', keys: ['supplierName', 'supplierBizNo'] },
 ];
 
