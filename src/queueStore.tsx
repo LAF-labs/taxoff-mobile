@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { answerGate, askCheck, askRefresh, askRetryCert, askSimple, busyWaiting, checkEndsAt, deniedByPhone, jobOf, leftPhone, needsRedate, redate, reentrust, settled, silenced, silentAt, simpleRequestValue } from './phoneCmd';
+import { type AddressAnswer, answerGate, askAddress, askCheck, askRefresh, askRetryCert, askSimple, busyWaiting, checkEndsAt, deniedByPhone, jobOf, leftPhone, needsRedate, redate, reentrust, settled, silenced, silentAt, simpleRequestValue } from './phoneCmd';
 import type { SimpleId } from './storage/state';
 import { SessionContext } from './session';
 import { jobTimers } from './jobTimers';
@@ -37,6 +37,7 @@ interface QueueStore {
   rerequest: (id: string) => void;
   runAction: (id: string, action: RunAction) => void;
   simpleAuth: (id: string, v: SimpleId) => void;
+  address: (id: string, a: AddressAnswer) => void;
   simpleJob: Job | null;
   closeSimple: () => void;
   focus: Job | null;
@@ -189,6 +190,10 @@ export function QueueProvider({
         if (!value) return;
         setSimpleId(null);
         void sess?.update((d) => ({ ...d, simpleId: v, cmds: (d.cmds ?? []).map((c) => (c.cmdId === cmdId ? askSimple(c, value, v.provider) : c)) })).then(() => sess?.sync());
+      },
+      address: (id, a) => {
+        const cmdId = id.slice(4);
+        void sess?.update((d) => ({ ...d, cmds: (d.cmds ?? []).map((c) => (c.cmdId === cmdId ? askAddress(c, a) : c)) })).then(() => sess.sync());
       },
       runAction: (id, a) => {
         if (a === 'simpleAuth' || a === 'simpleInfo') return setSimpleId(id);

@@ -12,6 +12,7 @@ import { space, usePalette } from '../theme';
 import { Actions, Card, Kv, KvRow, type CardKind } from '../ui/card';
 import { Button, Check, Chevron, StatusDot, T, success, won } from '../ui/kit';
 import { shown } from '../ui/text';
+import { AddressCard } from './AddressCard';
 import { CardApprove } from './CardApprove';
 import { statusLine } from './QueueScreen';
 
@@ -55,6 +56,7 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
   const ticking = !!r && !job.silent && (r.kind === 'running' || r.kind === 'myTurn' || r.kind === 'inDoubt');
   const now = useNow(fixedNow, ticking);
   if (!r || job.out || job.silent) return <OutCard job={job} pc={pc} compact={compact} onQueue={onQueue} />;
+  if (r.kind === 'myTurn' && r.auth.method === 'pc' && r.auth.address) return <AddressCard key={r.auth.address.reqId} job={job} ask={r.auth.address} />;
   const chip = chipOf(r);
   const approving = !!onApprove && !!job.gate && job.state === 'approval';
   const kind: CardKind = r.kind === 'done' ? 'done' : r.kind === 'refused' || r.kind === 'stopped' ? 'failed' : chip.tone === 'attention' ? 'check' : 'doc';
@@ -74,6 +76,11 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
       ) : (
         <>
           <JobRows job={job} full={compact} />
+          {r.kind === 'running' && job.address && (
+            <T v="sub" c="ink2" testID="run-address">
+              {job.address}
+            </T>
+          )}
           <View style={st.chipLine}>
             <StatusDot tone={chip.tone} label={chip.label} busy={chip.busy} v="sub" />
             {ticking &&

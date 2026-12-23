@@ -2,7 +2,7 @@ import { amendCmd, certCmd, checkIssueRequest, issueCmd, type CmdAckBody, type C
 import type { PhoneGate } from './approval';
 import { EXPIRE_MS, type Job, type NeedPcReason } from './queue.ts';
 import { certDocByCode, type CertPortal } from '../vendor/sax-chat-core/src/cert-docs.ts';
-import { PASS_CARRIERS, STEPS, STOP_BY_CODE, simpleAppOf, type RunView, type Step } from './run.ts';
+import { ADDRESS_ASK, PASS_CARRIERS, STEPS, STOP_BY_CODE, simpleAppOf, type AddressAsk, type RunView, type Step } from './run.ts';
 import { joinShown, shown } from './ui/text.ts';
 import { kstDay } from './kst.ts';
 
@@ -49,6 +49,10 @@ export interface PhoneCmd {
   simpleOutSentAt?: number;
   simpleApp?: string;
   simpleFailed?: boolean;
+  addr?: AddressAsk;
+  addrOut?: string;
+  addrOutSentAt?: number;
+  addrLine?: string;
   deadline?: number;
   attempt?: number;
   result?: RunResult;
@@ -180,6 +184,7 @@ export function applyEvent(c: PhoneCmd, e: RunEventBody, now = Date.now()): Phon
   const sent = /^login\.simple_sent\.([a-z]{2,10})$/.exec(e.code ?? '');
   if (sent) next.simpleApp = sent[1];
   if (!next.turn) next.simpleReq = undefined;
+  if (!next.turn || e.code !== ADDRESS_ASK) next.addr = next.addrOut = next.addrOutSentAt = undefined;
   if (next.resumeSentAt !== undefined) {
     next.resumeAt = undefined;
     next.resumeSentAt = undefined;
@@ -334,7 +339,7 @@ export function runViewOf(c: PhoneCmd, now = Date.now()): RunView | null {
   }
   if (c.turn && c.phase && c.phase !== 'done' && c.phase !== 'stopped') {
     const step = (STEPS as readonly string[]).includes(c.phase) ? (c.phase as Step) : 'login';
-    return { kind: 'myTurn', step, auth: { method: 'pc', ...(c.code ? { code: c.code } : {}), ...(c.simpleReq ? { canSimple: true } : {}), ...(c.simpleFailed ? { failed: true } : {}) }, startedAt };
+    return { kind: 'myTurn', step, auth: { method: 'pc', ...(c.code ? { code: c.code } : {}), ...(c.simpleReq ? { canSimple: true } : {}), ...(c.addr ? { address: { ...c.addr, busy: c.addrOut !== undefined } } : {}), ...(c.simpleFailed ? { failed: true } : {}) }, startedAt };
   }
   const end = checkEndsAt(c);
   if (end !== null && now >= end) return { kind: 'verify', ...(c.cert ? {} : { again: true as const }), startedAt };
@@ -374,9 +379,35 @@ export function askRetryCert(c: PhoneCmd, now = Date.now()): PhoneCmd {
   return canRetryCert(c) ? { ...c, resumeAt: now, resumeSentAt: undefined } : c;
 }
 
-export function applyHumanRequest(c: PhoneCmd, b: { runId?: unknown; reqId?: unknown; kind?: unknown; prompt?: unknown }): PhoneCmd {
-  if (!c.runId || b.runId !== c.runId || b.kind !== 'manual' || b.prompt !== 'simple_auth' || typeof b.reqId !== 'string') return c;
-  return { ...c, simpleReq: b.reqId };
+export interface HumanRequest {
+  runId?: unknown;
+  reqId?: unknown;
+  kind?: unknown;
+  prompt?: unknown;
+  address?: Omit<AddressAsk, 'reqId'>;
+}
+
+export function applyHumanRequest(c: PhoneCmd, b: HumanRequest): PhoneCmd {
+  if (!c.runId || b.runId !== c.runId || b.kind !== 'manual' || typeof b.reqId !== 'string') return c;
+  if (b.prompt === 'address' && b.address && c.turn && c.code === ADDRESS_ASK) {
+    return { ...c, addr: { ...b.address, reqId: b.reqId }, ...(c.addrOutSentAt === undefined ? {} : { addrOut: undefined, addrOutSentAt: undefined }) };
+  }
+  return b.prompt === 'simple_auth' ? { ...c, simpleReq: b.reqId } : c;
+}
+
+export type AddressAnswer = { op: 'find'; search: string } | { op: 'pick'; road: string; detail: string } | { op: 'stop' };
+
+export const ADDRESS_MAX = { search: 55, detail: 40 } as const;
+
+export const shortRoad = (road: string): string => road.replace(/^(\S+?)(특별시|광역시|특별자치시|특별자치도)(?= )/, '$1');
+
+export function askAddress(c: PhoneCmd, a: AddressAnswer): PhoneCmd {
+  if (!c.addr || c.addrOut !== undefined) return c;
+  if (a.op === 'stop') return { ...c, addrOut: 'ad1:stop' };
+  if (a.op === 'find') return { ...c, addrOut: `ad1:find:${a.search}` };
+  const row = c.addr.rows.indexOf(a.road);
+  if (row < 0) return c;
+  return { ...c, addrOut: `ad1:pick:${row}:${a.detail}`, addrLine: [shortRoad(a.road), a.detail].filter(Boolean).join(', ') };
 }
 
 export function simpleRequestValue(id: { provider: string; name: string; birth: string; phone: string; carrier?: string }): string | null {
@@ -399,7 +430,7 @@ export function jobOf(c: PhoneCmd, now = Date.now()): Job {
   const named = shown(c.title) ?? joinShown([c.cpName, '세금계산서'], ' ');
   const title = c.cert && c.phase === 'done' ? `${named} 발급 완료` : named;
   const issue = !c.cert && !c.amend && !c.fromPc ? { issue: { supply: c.req.supply, tax: c.total - c.req.supply, item: c.req.item } } : {};
-  const base = { id: `cmd-${c.cmdId}`, title, amount: c.cert ? null : c.total, createdAt: c.createdAt, pcOnly: true, itemId: c.itemId, ...issue, ...(c.cert ? { cert: c.cert.rows, portal: portalOf(c) } : {}) };
+  const base = { id: `cmd-${c.cmdId}`, title, amount: c.cert ? null : c.total, createdAt: c.createdAt, pcOnly: true, itemId: c.itemId, ...issue, ...(c.cert ? { cert: c.cert.rows, portal: portalOf(c) } : {}), ...(c.addrLine ? { address: c.addrLine } : {}) };
   if (needsRedate(c)) return { ...base, state: 'phoneWaiting', wait: 'newDay', waitDay: c.req.day };
   if (busyWaiting(c)) return { ...base, state: 'phoneWaiting', wait: 'pcBusy' };
   const run = runViewOf(c, now);

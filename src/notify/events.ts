@@ -1,5 +1,5 @@
 import type { Job } from '../queue';
-import { atPortal, pcTurnOf, type RunView } from '../run.ts';
+import { ADDRESS_ASK, atPortal, pcTurnOf, type RunView } from '../run.ts';
 
 export type NotifyKind = 'myTurn' | 'done' | 'stopped' | 'verify' | 'refused';
 
@@ -48,6 +48,7 @@ const COPY: Record<NotifyKind, { title: string; os: string }> = {
 function copyOf(job: Job, kind: NotifyKind): { title: string; os: string } {
   const c = COPY[kind];
   if (job.cert && kind === 'done') return { title: '증명서를 발급했어요', os: '문서함에서 볼 수 있어요' };
+  if (job.run?.kind === 'myTurn' && job.run.auth.method === 'pc' && job.run.auth.code === ADDRESS_ASK) return { ...c, os: pcTurnOf(ADDRESS_ASK).line };
   return { ...c, os: atPortal(c.os, job.portal) };
 }
 
