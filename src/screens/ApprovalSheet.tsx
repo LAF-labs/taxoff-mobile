@@ -238,7 +238,7 @@ function BottomFade() {
   );
 }
 
-const NOWRAP_KEYS = new Set(['counterpartBizNo', 'supplierBizNo', 'supplyAmount', 'taxAmount', 'totalAmount', 'issueDate', 'itemCount']);
+const NOWRAP_KEYS = new Set(['counterpartBizNo', 'supplierBizNo', 'supplyAmount', 'taxAmount', 'totalAmount', 'issueDate']);
 
 function ValueLine({ label, value, amount, strong, kind, testID }: { label: string; value: string; amount?: boolean; strong?: boolean; kind: 'text' | 'nowrap' | 'email'; testID?: string }) {
   const v = strong ? 'figure' : amount ? 'value' : 'body';

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
-  ARM_DELAY_MS, actionHash, dupDetail, buildGate, cardHash, gateMatches, mmss, readGate, sheetState, showValue, type GateField, type PhoneGate, type SheetContext,
+  ARM_DELAY_MS, SHEET_GROUPS, actionHash, dupDetail, buildGate, cardHash, gateMatches, mmss, readGate, sheetState, showValue, type GateField, type PhoneGate, type SheetContext,
 } from '../src/approval.ts';
 
 const PC = JSON.parse(readFileSync(new URL('./fixtures/gate-vectors.json', import.meta.url), 'utf8')) as {
@@ -64,6 +64,11 @@ describe('승인 시트 상태', () => {
     assert.deepEqual(readGate(g).unknown, ['bankAccount']);
     assert.deepEqual(sheetState(g, ctx()), { kind: 'stopped', stop: 'unknown' });
   });
+  it('홈택스의 품목 줄 수(itemCount)는 아는 항목이지만 수량이 아니라서 승인 시트에 보이지 않는다', () => {
+    assert.deepEqual(readGate({ fields: [{ key: 'itemCount', value: '2' }] }).unknown, []);
+    assert.equal(SHEET_GROUPS.some((g) => g.keys.includes('itemCount')), false);
+  });
+
   it('같은 건 경고는 확인해야 승인이 켜진다', () => {
     const g = gateOf(PC.vectors[1]!);
     assert.deepEqual(readGate(g).dups.map((d) => d.key), ['$dup.businessKey']);
