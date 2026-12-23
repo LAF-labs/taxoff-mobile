@@ -4,6 +4,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
@@ -17,7 +18,13 @@ import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.PrivateKey
+import java.security.Signature
+import java.security.UnrecoverableKeyException
+import java.security.interfaces.ECPublicKey
+import java.security.spec.ECGenParameterSpec
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -84,6 +91,40 @@ class SaxNativeModule : Module() {
     Function("vaultPolicy") {
       mapOf("accessible" to "KEYSTORE_THIS_DEVICE_ONLY", "auth" to "BIOMETRIC_STRONG|DEVICE_CREDENTIAL")
     }
+
+    // 승인 키(Px, tex ADR-107): Keystore(TEE) P-256. 서명할 때마다 강한 생체를 확인하고 폰 암호로는 열리지 않는다.
+    // 생체를 다시 등록하면 키가 죽는다. 오류 message: px_unavailable · px_missing · biometry_lockout · px_sign_failed:<코드>
+    AsyncFunction("pxPublic") { tag: String ->
+      keyStore().getCertificate(pxAlias(tag))?.let { pxPub(it.publicKey as ECPublicKey) }
+    }
+
+    AsyncFunction("pxCreate") { tag: String, challengeB64: String ->
+      val spec = KeyGenParameterSpec.Builder(pxAlias(tag), KeyProperties.PURPOSE_SIGN)
+        .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
+        .setDigests(KeyProperties.DIGEST_SHA256)
+        .setUserAuthenticationRequired(true)
+        .setInvalidatedByBiometricEnrollment(true)
+        .setAttestationChallenge(Base64.decode(challengeB64, Base64.NO_WRAP))
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) spec.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
+      try {
+        val pair = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, KS).apply { initialize(spec.build()) }.generateKeyPair()
+        pxPub(pair.public as ECPublicKey)
+      } catch (e: Exception) {
+        throw CodedException("ERR_SAX_VAULT", "px_unavailable", e)
+      }
+    }
+
+    AsyncFunction("pxAttest") { tag: String ->
+      keyStore().getCertificateChain(pxAlias(tag))?.map { b64(it.encoded) } ?: throw CodedException("ERR_SAX_VAULT", "px_missing", null)
+    }
+
+    AsyncFunction("pxSign") { tag: String, dataB64: String, prompt: String, promise: Promise ->
+      pxSign(tag, Base64.decode(dataB64, Base64.NO_WRAP), prompt, promise)
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("pxDelete") { tag: String ->
+      keyStore().deleteEntry(pxAlias(tag))
+    }
   }
 
   private val ctx: Context get() = appContext.reactContext ?: throw CodedException("ERR_SAX_VAULT", "keystore_no_context", null)
@@ -91,6 +132,56 @@ class SaxNativeModule : Module() {
   private fun slot(service: String, account: String) = "$service/$account"
   private fun alias(service: String) = "sax.vault.$service"
   private fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)
+
+  private fun keyStore() = KeyStore.getInstance(KS).apply { load(null) }
+  private fun pxAlias(tag: String) = "sax.px.$tag"
+  private fun pxPub(k: ECPublicKey): String {
+    val raw = ByteArray(65).also { it[0] = 4 }
+    listOf(k.w.affineX, k.w.affineY).forEachIndexed { i, n ->
+      val b = n.toByteArray().takeLast(32).toByteArray()
+      b.copyInto(raw, 1 + 32 * (i + 1) - b.size)
+    }
+    return b64(raw)
+  }
+
+  private fun pxSign(tag: String, data: ByteArray, prompt: String, promise: Promise) {
+    fun fail(message: String) = promise.reject(CodedException("ERR_SAX_VAULT", message, null))
+    val activity = appContext.currentActivity as? FragmentActivity ?: return fail("px_sign_failed:no_activity")
+    val signature = try {
+      val key = keyStore().getKey(pxAlias(tag), null) as? PrivateKey ?: return fail("px_missing")
+      Signature.getInstance("SHA256withECDSA").apply { initSign(key) }
+    } catch (e: KeyPermanentlyInvalidatedException) {
+      return fail("px_missing")
+    } catch (e: UnrecoverableKeyException) {
+      return fail("px_missing")
+    } catch (e: Exception) {
+      return fail("px_sign_failed:" + e.javaClass.simpleName)
+    }
+    val cb = object : BiometricPrompt.AuthenticationCallback() {
+      override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) {
+        try {
+          val s = r.cryptoObject!!.signature!!
+          s.update(data)
+          promise.resolve(b64(s.sign()))
+        } catch (e: Exception) {
+          fail("px_sign_failed:" + e.javaClass.simpleName)
+        }
+      }
+      override fun onAuthenticationError(code: Int, msg: CharSequence) {
+        when (code) {
+          BiometricPrompt.ERROR_USER_CANCELED, BiometricPrompt.ERROR_NEGATIVE_BUTTON, BiometricPrompt.ERROR_CANCELED -> promise.resolve(null)
+          BiometricPrompt.ERROR_LOCKOUT, BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> fail("biometry_lockout")
+          else -> fail("px_sign_failed:$code")
+        }
+      }
+    }
+    val info = BiometricPrompt.PromptInfo.Builder()
+      .setTitle(prompt)
+      .setNegativeButtonText("취소")
+      .setAllowedAuthenticators(BIOMETRIC_STRONG)
+      .build()
+    BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), cb).authenticate(info, BiometricPrompt.CryptoObject(signature))
+  }
 
   private fun key(service: String, create: Boolean): SecretKey {
     val ks = KeyStore.getInstance(KS).apply { load(null) }

@@ -88,10 +88,11 @@ export function QueueProvider({
     const t = setTimeout(() => setEnded(next), next - now);
     return () => clearTimeout(t);
   }, [cmds, ended]);
+  const px = sess?.px;
   const pxOk = sess?.data.px?.state === 'enrolled';
   const approval = useMemo<ApprovalSettings>(
-    () => approvalProp ?? { attest: pxOk ? 'ios_se' : 'none', iosAllowed: true },
-    [approvalProp, pxOk],
+    () => approvalProp ?? { attest: pxOk ? (px?.attestState ?? 'none') : 'none', iosAllowed: true },
+    [approvalProp, pxOk, px],
   );
   const [notes, setNotes] = useState<ChatItem[]>(initialNotes);
   const [sheetId, setSheetId] = useState<string | null>(sheet);
