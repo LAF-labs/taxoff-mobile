@@ -83,6 +83,8 @@ describe('폰 월 리포트 사본 읽기(tex ADR-068 결정 8)', () => {
     assert.deepEqual(three.bank, { in: 1_800_000, out: 1_400_000, net: 400_000 });
     assert.deepEqual(three.bankOut, [{ key: 'payable', label: '매입 결제', amount: 800_000 }, { key: 'payroll', label: '급여', amount: 600_000 }]);
     assert.deepEqual(three.bankIn.map((x) => x.label), ['받을 돈', '이자']);
+    const loan: Copy = { ...COPY, months: COPY.months.map((m, i) => (i === 11 && m.bank ? { ...m, bank: { ...m.bank, out: 300_000, bout: { interest: 200_000, other: 100_000 } } } : m)) };
+    assert.deepEqual(reportView(loan, '2026-11', 1).bankOut, [{ key: 'interest', label: '이자', amount: 200_000 }, { key: 'other', label: '기타', amount: 100_000 }], '나간 대출 이자는 따로 보이고 갈래 합이 나간 돈과 같다');
     // 3분기(7월부터 9월)에는 9월에만 계좌가 있다. 2분기는 계좌가 하나도 없어 통장은 null(0으로 보이지 않는다)
     assert.equal(reportView(COPY, '2026-05', 3).bank, null);
     const blank = { ...COPY, months: COPY.months.map((m, i) => (i === 11 ? { ...m, sales: { inv: L(null), cr: L(null), card: L(null), cash: L(null) } } : m)) };

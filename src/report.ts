@@ -29,6 +29,7 @@ export const OUT_CATS = [
   ['payroll', '급여'],
   ['card_payment', '카드대금'],
   ['tax', '세금과 4대보험'],
+  ['interest', '이자'],
   ['other', '기타'],
 ] as const;
 export const IN_CATS = [
