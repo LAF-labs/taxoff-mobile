@@ -53,7 +53,7 @@
 - 업데이트: 스토어 서명 빌드만, OTA 없음(`updates.enabled=false`, D01 §6·ADR-028). 릴레이 허용 목록은 `src/config.ts`에 내장.
 - 로그: 앱 소스에 console 호출 없음(시험이 막는다). 비밀·사진·금액을 로그에 넣지 않는다.
 - OCR: iOS Vision(기기 안, 모델 없음) → 규칙 파서(`src/capture/parser.ts`) → 사장님 확인. 값은 후보일 뿐이고 PC docparse가 정본(ADR-034 결정 9). Android·OCR 불가 기기는 사진만 보낸다.
-- Android 서명: 정식 서명 키는 대표 Mac에만 있다. 대표가 `bash scripts/android-key.sh`로 한 번 만들고(키체인 + USB 사본), 출시 APK는 `bash scripts/android-sign.sh <release.apk>`로 서명한다. JDK와 Android build-tools가 있어야 한다. 키가 바뀌면 고객은 앱을 지우고 다시 연결해야 한다.
+- Android 서명: 정식 서명 키는 대표 Mac에만 있다. 대표가 `bash scripts/android-key.sh`로 한 번 만들고(키체인 + USB 사본), 출시 APK는 `bash scripts/android-sign.sh <release.apk>`로 서명한다. JDK와 Android build-tools 35 이상이 있어야 한다. 키가 바뀌면 고객은 앱을 지우고 다시 연결해야 한다.
 
 ## 개발
 

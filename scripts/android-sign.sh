@@ -11,11 +11,12 @@ OUT=${APK%.apk}-signed.apk
 [ -n "${JAVA_HOME:-}" ] && PATH=$JAVA_HOME/bin:$PATH
 stop() { echo "멈췄어요: $1" >&2; exit 1; }
 
+keytool -help >/dev/null 2>&1 || stop "Java(keytool)가 없어요."
 [ -f "$APK" ] || stop "APK가 없어요($APK)."
 [ -f "$KEY" ] || stop "서명 키가 없어요($KEY)."
 [ -e "$OUT" ] && stop "서명한 APK가 이미 있어요($OUT)."
-TOOLS=$(ls -d "${ANDROID_HOME:-$HOME/Library/Android/sdk}"/build-tools/*/ 2>/dev/null | sort -V | tail -1)
-[ -x "${TOOLS}apksigner" ] || stop "Android build-tools(apksigner)가 없어요."
+TOOLS=$(ls -d "${ANDROID_HOME:-$HOME/Library/Android/sdk}"/build-tools/*/ 2>/dev/null | sort -V | tail -1) || true
+[ -x "${TOOLS}apksigner" ] || stop "Android build-tools(35 이상)가 없어요."
 
 PASS=$(security find-generic-password -s "$NAME" -a "$NAME" -w 2>/dev/null) || { read -rsp "서명 키 비밀번호: " PASS; echo; }
 export PASS
