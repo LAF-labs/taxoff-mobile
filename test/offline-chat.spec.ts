@@ -276,6 +276,22 @@ describe('앱을 껐다 켜도 폰 대화가 남는다', () => {
     assert.deepEqual(cards(await reopen().items()).map((x) => x.id), [two!.id, three!.id]);
   });
 
+  it('떠 있는 수정 카드에 "10만원 줄여 줘"라고만 하면 모델이 거래처를 물어도 그 카드의 금액을 바꾼다', async () => {
+    const issued = [{ counterpartyId: 'c1', counterparty: '한빛전자', date: '2026-11-03', total: 550000, supply: 500000, tax: 50000, approvalNo: '20261103-41000000-00000001' }];
+    const askWho = [message({ kind: 'ask', text: '어느 거래처로 할까요?', show: [], ask: 'counterparty' })];
+    const { first } = twoRuns([
+      [fnCall('call_a', 'invoice_amend', { invoice: null, counterparty: '[NAME_1]', amount: null, vat: null, item: null, date_month_offset: null, date_day: null })],
+      [message({ kind: 'did', text: '고칠 계산서를 띄웠어요.', show: [], ask: null })],
+      askWho, askWho,
+    ], 200, { ...copy, issued });
+    const cards = (items: Awaited<ReturnType<typeof first.items>>) => items.flatMap((x) => (x.kind === 'msg' && x.card?.amend ? [x] : []));
+    const [one] = cards((await first.send('한빛전자 계산서 고쳐줘')).items);
+    const { id, card } = one!.card!.amend!;
+    await first.keep([{ ...one!, card: { ...one!.card!, amend: { id, card: amendCardUpdate(card, { what: 'amount_changed' }) } } }]);
+    const [two] = cards((await first.send('10만원 줄여 줘')).items);
+    assert.deepEqual([two!.card!.amend!.id, two!.card!.amend!.card.values!.supply, two!.card!.amend!.card.values!.tax], [id, 400000, 40000]);
+  });
+
   it('못 보낸 말과 이유 줄도 남기고, 지우면 다시 열어도 없다', async () => {
     const { first, reopen } = twoRuns([]);
     const failed = [

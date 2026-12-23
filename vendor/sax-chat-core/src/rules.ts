@@ -1,6 +1,5 @@
 import { AMOUNT_RE, detokenize, normalizeForRedaction, privateDays, readAmount, type RedactedText, type Redactor } from '@sax/redaction';
 import { certDocOf } from './cert-docs.ts';
-import { slotPattern } from './tables.ts';
 import { choiceLabel, CP_CHOICES_MAX, counterpartiesLike, counterpartiesNamed, counterpartyChoiceText, nameCore, nameKey, nameWord } from './names.ts';
 
 const SINO = '영일이삼사오육칠팔구십백천만억';
@@ -335,6 +334,13 @@ export function saidCounterparties(red: Redactor, user: string, recs: readonly C
   });
 }
 
+/** 끊어 달라고 부른 거래처 가운데 카드를 만들지 못한 곳을 알리는 말. 다 만들었으면 null */
+export function leftOverText(red: Redactor, user: string, recs: readonly ChatRecord[], made: ReadonlySet<string>): string | null {
+  const names = user.match(/\[NAME_\d+\](?!(?:은|는|이|가|을|를)? ?(?:말고|대신|아니|빼|제외))/g) ?? [];
+  const left = [...new Set(names)].filter((tok) => saidCounterparties(red, tok, recs).some((ids) => ids.length && !ids.some((id) => made.has(id))));
+  return left.length ? `${left.join(', ')} 계산서는 아직 못 만들었어요. 다시 말씀해 주세요.` : null;
+}
+
 /** 이번 말을 가린다. 보인 고를 곳 가운데 하나로 정해지는 답이면 그 거래처를 뒤에 붙인다. 하나만 보였는데 마다하면 denied에 넣고, 그 상호를 다시 부르면 뺀다 */
 export function hearAnswer(red: Redactor, ask: CounterpartyAsk, said: string, cpOf: (id: string) => { name: string; bizNo?: string | null } | null | undefined, recs: readonly ChatRecord[]): RedactedText {
   const shown = ask.asked === 'counterparty' ? ask.choices : [];
@@ -405,13 +411,6 @@ export function unreadAmount(red: Redactor, user: string, bare = true): boolean 
 /** 모델이 금액 칸에 토큰 대신 사장님 말을 그대로 넣었거나("육십") 부호를 붙였는가("-10만원"). 앱이 못 읽은 말이라 오류로 끝내지 않고 얼마인지 묻는다 */
 export const ownAmountWord = (v: unknown, said: readonly string[]): boolean =>
   typeof v === 'string' && v.trim() !== '' && (/^[-+−]\s*\[AMT_\d+\]$/u.test(v.trim()) || (!/[[\]{}]/.test(v) && said.some((u) => u.includes(v.trim()))));
-
-/** 사장님이 금액을 말했는데 모델이 그것으로 셈한 값("650000", "{r1.last.total+50000}")이나 말한 적 없는 토큰을 넣었는가. 셈한 금액은 받지 않고 얼마인지 묻는다. seen은 모델이 본 글이다. 말한 금액이 없으면 지어낸 값이라 오류다 */
-export function workedOutAmount(v: unknown, user: string, seen: string): boolean {
-  const t = String(v ?? '').trim();
-  if (!/\[AMT_\d+\]/.test(user) || !/\d/.test(t) || slotPattern.test(t)) return false;
-  return /^\[[A-Z]+_\d+\]$/.test(t) ? t.startsWith('[AMT_') && !seen.includes(t) : true;
-}
 
 const ONES = ['한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉'];
 const TENS = ['열', '스물', '서른', '마흔', '쉰'];
@@ -549,6 +548,18 @@ export const saysTotal = (line: string, token: string): boolean => {
   const at = line.lastIndexOf(token);
   return at >= 0 && TOTAL_BEFORE.test(line.slice(0, at)) && !/^ ?(?:짜리|씩)/u.test(line.slice(at + token.length));
 };
+
+const GOODS_COUNTER = `${COUNTER.replace(/\|건\|번$/u, '')}|kg|g|t|m|㎡|L|ml|EA|킬로|키로|그램|톤|미터|평|리터|마리|매|부|식|판|묶음|포대|칸|줄`;
+/** 이보다 작은 금액은 물건 하나의 값일 때가 많다("볼펜 1000개 500원") */
+const SMALL_PRICE = 10_000;
+const COUNT_RIGHT_BEFORE = new RegExp(`(?<![\\d.,A-Za-z가-힣])(?:\\d{1,3}(?:,\\d{3})+|\\d+|(?:${TENS.join('|')})?(?:${ONES.join('|')})|스무|${TENS.join('|')}) ?(?:${GOODS_COUNTER})(?:[을를]|에)?,? ?(?:(?:전부|모두|다) )?$`, 'iu');
+
+/** "의자 4개 20만원 끊어줘"처럼 센 수 바로 뒤에 금액 하나만 말하고 부탁으로 끝냈는가. 하나의 값이라는 말이 없으면 그 금액이 합계다. 시간·사람·횟수를 센 말과 작은 금액은 하나의 값일 때가 많아 아니다 */
+export function countThenTotal(line: string, token: string, won: number | null): boolean {
+  const said = line.split(PICKED)[0]!;
+  const at = said.lastIndexOf(token);
+  return at >= 0 && won !== null && won >= SMALL_PRICE && said.match(/\[AMT_\d+\]/g)!.length === 1 && !saysUnitPrice(said) && COUNT_RIGHT_BEFORE.test(said.slice(0, at)) && orderOnly(said.slice(at + token.length));
+}
 
 /** 이 말이 하나의 값을 말했는가("kg당 5만원", "5만원씩", "하나에 5만원", "3만원 x 10") */
 export const saysUnitPrice = (line: string): boolean => UNIT_PRICE.test(line);
