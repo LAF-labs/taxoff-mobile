@@ -2,7 +2,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import SaxNative from './modules/sax-native/src/SaxNativeModule';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LOCK_AFTER_MS, LOCK_DRAIN_MS } from './src/config';
@@ -22,6 +22,7 @@ import { PairScreen } from './src/screens/PairScreen';
 import { QueueScreen } from './src/screens/QueueScreen';
 import { QueueProvider } from './src/queueStore';
 import { ApprovalHost } from './src/screens/ApprovalHost';
+import { BillingAskHost } from './src/screens/BillingAskHost';
 import { SimpleAuthHost } from './src/screens/SimpleAuthHost';
 import { NotifyHost } from './src/notify/NotifyHost';
 import { PushHost } from './src/notify/PushHost';
@@ -215,6 +216,7 @@ export default function App() {
           }}
         />}
         <SimpleAuthHost />
+        {!tour && Platform.OS === 'android' && <BillingAskHost />}
         {!tour && <NotifyHost
           onRunScreen={route === 'run'}
           onOpen={() => setStack((x) => (x[x.length - 1] === 'run' ? x : [...x, 'run']))}

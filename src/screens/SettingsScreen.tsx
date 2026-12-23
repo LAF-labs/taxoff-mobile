@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, Linking, View } from 'react-native';
+import { AppState, Linking, Platform, View } from 'react-native';
 import SaxNative from '../../modules/sax-native/src/SaxNativeModule';
+import { freeState, type FreeState } from '../billing';
 import { PUBLIC_ORIGIN } from '../config';
+import { accountOrigin } from '../net/account';
+import { deviceAuthFor, fetchJson } from '../net/devauth';
 import { useSession } from '../session';
 import { useBioInfo, type BioInfo } from '../biometry';
 import { ulid, type VatDefault } from '@sax/remote';
@@ -16,6 +19,7 @@ import { pcLine } from './HomeScreen';
 import { kstParts } from '../kst';
 import { FeedbackSheet } from './FeedbackSheet';
 import { NotifyScreen } from './NotifyScreen';
+import { openCard } from './billingCard';
 
 const HELP = {
   privacy: `${PUBLIC_ORIGIN}/privacy/`,
@@ -26,13 +30,14 @@ const open = (url: string) => () => void Linking.openURL(url).catch(() => {});
 
 /** 주간 한도가 다시 채워지는 날(한국 시간), 예: "12월 1일 월요일". */
 export function resetDay(ms: number): string {
-  const d = kstParts(ms);
-  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${'일월화수목금토'[d.getUTCDay()]}요일`;
+  return `${monthDay(ms)} ${'일월화수목금토'[kstParts(ms).getUTCDay()]}요일`;
 }
 
+const monthDay = (ms: number): string => `${kstParts(ms).getUTCMonth() + 1}월 ${kstParts(ms).getUTCDate()}일`;
+
 export function SettingsScreen({
-  onDone, onPair, onDevices, bioPreview, permPreview, usagePreview, sub: initialSub = null,
-}: { onDone?: () => void; onPair: () => void; onDevices: () => void; bioPreview?: BioInfo; permPreview?: Permission; usagePreview?: { percent: number; resetAt: number }; sub?: 'notify' | null }) {
+  onDone, onPair, onDevices, bioPreview, permPreview, usagePreview, freePreview, sub: initialSub = null,
+}: { onDone?: () => void; onPair: () => void; onDevices: () => void; bioPreview?: BioInfo; permPreview?: Permission; usagePreview?: { percent: number; resetAt: number }; freePreview?: FreeState; sub?: 'notify' | null }) {
   const s = useSession();
   const bio = useBioInfo(bioPreview);
   const version = useMemo(() => {
@@ -45,6 +50,19 @@ export function SettingsScreen({
   const hideToast = useCallback(() => setToast(null), []);
   const [perm, setPerm] = useState<Permission | null>(permPreview ?? null);
   const [usage, setUsage] = useState<{ percent: number; resetAt: number } | null>(usagePreview ?? null);
+  const [free, setFree] = useState<FreeState | null>(freePreview ?? null);
+  const pairId = s.data.pair?.pairId;
+  useEffect(() => {
+    if (!pairId || s.tour || freePreview) return;
+    let live = true;
+    const load = () => void freeState(fetchJson, accountOrigin(), deviceAuthFor(pairId, s.keys.deviceId, s.keys.vm)).then((f) => live && setFree(f)).catch(() => undefined);
+    load();
+    const x = AppState.addEventListener('change', (st) => st === 'active' && load());
+    return () => {
+      live = false;
+      x.remove();
+    };
+  }, [pairId]);
   const chat = s.chat;
   useEffect(() => {
     if (!chat || usagePreview) return;
@@ -104,6 +122,13 @@ export function SettingsScreen({
             <Row testID="settings-pair" label="PC와 연결" onPress={onPair} />
           )}
         </Group>
+
+        {free && (
+          <Group title="구독" testID="settings-billing">
+            <Row testID="settings-free" label={free.until === null && free.canceled ? '구독' : '무료'} value={free.until === null ? '끝났어요' : `${monthDay(free.until)}까지`} />
+            {free.ask && pairId && Platform.OS === 'android' && <Row testID="settings-continue" label="계속 쓰기" onPress={() => void openCard(pairId, s.keys)} />}
+          </Group>
+        )}
 
         <Group title="일반">
           <Row testID="settings-notify" label="알림" value={perm === null ? '' : notifyValue} valueInk={perm === 'denied' ? 'attention' : 'ink2'} onPress={() => setSub('notify')} />
