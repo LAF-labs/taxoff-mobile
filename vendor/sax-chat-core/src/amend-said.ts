@@ -1,4 +1,5 @@
 import { PICKED } from './rules.ts';
+import { SLOT_MONEY_PATHS, slotPattern } from './tables.ts';
 import type { Vat } from './tables.ts';
 
 /**
@@ -277,6 +278,25 @@ const changes = (line: string): boolean => (HAS_AMOUNT.test(line) ? amountRole([
 /** 열린 카드가 없을 때 이미 끊은 계산서를 고쳐 달라는 말인가("A상사 290만원으로 바꿔 줘"). 더하라는 말인지 새로 끊으라는 말인지 모르면 아니다. */
 export const fixesIssued = (line: string): boolean => !asksNew(line) && !OTHER_FIELD.test(line) && (HAS_AMOUNT.test(line) ? amountRole([line], []).role === 'change' : FIX_PLAIN.test(line));
 
+/** 이미 끊은 계산서를 고치거나 취소하는 말. "수정세금계산서 끊어줘"처럼 끊어 달라고 끝나도 새 발급이 아니다. 낼 수 없는 사업자도 할 수 있다(ADR-090 결정 4) */
+const CORRECTS = /수정(?! ?(?:테이프|액|펜|비|료|작업|건))|정정|취소(?! ?(?:수수료|료|위약금))|마이너스|반품(?! ?(?:비|배송|택배|운송))|환불|해제|(?:고[쳐치]|바[꿔꾸])(?! ?(?:준|드린|단))|잘못|틀[렸려린]|두 ?번|다시 ?(?:끊|발급|발행)/u;
+export const correctsIssued = (line: string): boolean => fixesIssued(line) || CORRECTS.test(line);
+/** 앞의 금액을 가리키는 말. 알림함의 발급 제안도 지난달 금액이다 */
+const PAST_MONEY = /같은|똑같|동일|지난|저번|전번|전달|전에|이전|작년|그때|아까|그대로|처럼|만큼|하던|최근|마지막|평소|매달|매번|항상|원래|합계|미수|못 ?받은|남은|알림함|제안|그 ?(?:금액|걸|거|돈)/u;
+
+/** 사장님이 앞의 금액을 쓰라고 했는가("지난번처럼", "같은 금액으로"). "응"처럼 이어서 답한 말이면 앞의 몇 마디와 앱이 방금 한 말도 본다. 아니면 앱이 지난 금액을 스스로 넣지 않는다 */
+export const meansPastMoney = (lines: readonly string[], app: string | null): boolean =>
+  PAST_MONEY.test(lines.at(-1)!) || (!asksOrder(lines.at(-1)!) && (lines.slice(-4, -1).some((line) => PAST_MONEY.test(line)) || PAST_MONEY.test(app ?? '')));
+
+/** 모델이 넣은 금액이 사장님이 말한 것도 가리킨 것도 아닌가: 가리키지 않은 지난 금액, 셈한 값, 말한 적 없는 토큰. 카드에 넣지도 오류로 끝내지도 않고 얼마인지 묻는다. seen은 모델이 본 글이다 */
+export function unsaidAmount(v: unknown, lines: readonly string[], app: string | null, seen: string, hasRef: (ref: string) => boolean): boolean {
+  if (v === null || v === undefined) return false;
+  const t = String(v).trim();
+  const slot = slotPattern.exec(t);
+  if (slot) return !hasRef(slot[1]!) || !SLOT_MONEY_PATHS.includes(slot[2]!) || !meansPastMoney(lines, app);
+  return !/^\[AMT_\d+\]$/.test(t) || !seen.includes(t) || (!lines.some((line) => line.includes(t)) && !meansPastMoney(lines, app));
+}
+
 /**
  * 지금 한 말이 있는 계산서를 바꾸라는 말("10만원 더", "계산서 고쳐 줘")에 이어진 말인가. 다른 거래처를 부르면 끝나고,
  * 금액 없이 끊어 달라고 한 말에 답하던 중이었으면 아니다. 고맙다고 한 뒤 거래처를 다시 부르면 새 이야기다.
@@ -334,4 +354,13 @@ export function saidInvoiceDay(line: string, today: string): string | null {
   if (back !== null) return m[1] || year !== null ? null : `${new Date(Date.UTC(y, mo - 1 - back, 1)).toISOString().slice(0, 7)}-${day}`;
   if (year !== null) return m[1] ? `${year}-${two(m[1])}-${day}` : null;
   return `${m[1] ? `-${two(m[1])}` : ''}-${day}`;
+}
+
+/** 거래처를 부르지 않고 날짜만으로 고칠 계산서를 고른 말인가("11월 7일 발급한 계산서 수정해줘"). 그날 끊은 것이 하나면 앱이 그 계산서를 안다 */
+export const fixesDay = (line: string, today: string): boolean => fixesIssued(line) && isNeutral(line) && !/\[NAME_\d+\]/.test(line) && saidInvoiceDay(line, today) !== null;
+
+/** 말 전체를 알아들었는가("10원 줄여 줘", "금액 고쳐줘"). 목록에 없는 거래처나 다른 계산서를 부른 말은 아니다 */
+export function plainFix(line: string): boolean {
+  const own = [...new Set(line.match(/\[AMT_\d+\]/g) ?? [])];
+  return own.length === 1 ? amendAmountSaid([line], own[0]!).means !== 'unclear' : isNeutral(line);
 }
