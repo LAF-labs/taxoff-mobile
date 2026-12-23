@@ -94,9 +94,10 @@ const cmd = (o: Partial<PhoneCmd> = {}): PhoneCmd => ({
 });
 
 describe('하드웨어 승인 키(네이티브 흉내)', () => {
-  it('네이티브에 px 함수가 없으면 키가 없다(옛 빌드·Android)', () => {
+  it('네이티브에 px 함수가 없으면 키가 없다(옛 빌드). 증명 체인을 못 주는 Android도 없다', () => {
     assert.equal(deviceApprovalKey(null), null);
     assert.equal(deviceApprovalKey({ pxPublic: async () => null }), null);
+    assert.equal(deviceApprovalKey(fakeNative().n, 'd1'), null);
   });
   it('키가 없으면 만들고, 있으면 같은 공개키를 돌려준다', async () => {
     const f = fakeNative();

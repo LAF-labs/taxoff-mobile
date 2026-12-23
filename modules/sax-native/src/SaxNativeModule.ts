@@ -18,9 +18,11 @@ declare class SaxNativeModule extends NativeModule<Record<string, never>> {
   vaultDelete?(service: string, account: string): Promise<void>;
   vaultPolicy?(): { accessible: string; auth: string };
   pxPublic?(tag: string): Promise<string | null>;
-  pxCreate?(tag: string): Promise<string>;
+  pxCreate?(tag: string, challengeB64?: string): Promise<string>;
   pxSign?(tag: string, dataB64: string, prompt: string): Promise<string | null>;
   pxDelete?(tag: string): Promise<void>;
+  /** Android만. */
+  pxAttest?(tag: string): Promise<string[]>;
   /** 문서함: PDF를 애플 기본 미리보기로 띄우고 닫힐 때 끝난다(iOS만). */
   previewFile?(uri: string, title: string): Promise<void>;
   closePreview?(): Promise<void>;

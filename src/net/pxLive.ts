@@ -16,9 +16,10 @@ export async function enrollPx(
   peerCaps: readonly string[],
   o: { pairId: string; deviceId: string; vm: Uint8Array; px: PxDevice | null; onCopy?: (c: PhoneCopyBody) => Promise<void>; now?: () => number; waitMs?: number },
 ): Promise<PxState | null> {
-  if (!o.px || !peerCaps.includes(CAP.approve)) return null;
+  if (!o.px || !peerCaps.includes(o.px.attest ? CAP.approveAndroid : CAP.approve)) return null;
   const pub = await o.px.ensure();
   if (!pub) return null;
+  const attChain = await o.px.attest?.();
   const now = o.now ?? Date.now;
   const vm = softSigner(o.vm, VM_PURPOSES);
   let sig: Uint8Array;
@@ -27,7 +28,7 @@ export async function enrollPx(
   } finally {
     vm.destroy();
   }
-  ch.send('px.enroll', { pxPub: b64(pub), hw: o.px.hw, sig: b64(sig) });
+  ch.send('px.enroll', { pxPub: b64(pub), hw: o.px.hw, sig: b64(sig), ...(attChain ? { attChain } : {}) });
   const pxId = pxIdOf(pub);
   const deadline = now() + (o.waitMs ?? ACK_WAIT_MS);
   for (;;) {

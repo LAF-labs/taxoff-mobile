@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import NetInfo from '@react-native-community/netinfo';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { RECONNECT_MS } from './config';
 import { inflight } from './inflight';
 import type { DeviceKeys } from './keyring';
@@ -54,7 +54,7 @@ export function SessionProvider({ keys, initial, children }: { keys: DeviceKeys;
   const [pending, setPending] = useState({ receipts: 0, cash: 0 });
   const [pc, setPc] = useState<PcStatus>(initial.pair ? 'connecting' : 'unpaired');
   const [syncing, setSyncing] = useState(false);
-  const px = useMemo(() => deviceApprovalKey(SaxNative), []);
+  const px = useMemo(() => deviceApprovalKey(SaxNative, Platform.OS === 'android' ? keys.deviceId : undefined), [keys]);
   const pair = data.pair;
   const chat = useMemo(() => (pair ? offlineChat(pair, keys, () => chatCopyOf(dataRef.current.pcCopy)) : null), [pair, keys]);
   const busy = useRef(false);
