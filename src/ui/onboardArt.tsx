@@ -140,7 +140,7 @@ function Bar({ h, c, g }: { h: number; c: string; g: Animated.AnimatedInterpolat
 }
 
 const DOCS: Array<[string, string]> = [
-  ['납세증명서', '11월 12일'],
+  ['부가세 과세표준증명', '11월 12일'],
   ['동네마트 세금계산서', '11월 8일'],
 ];
 

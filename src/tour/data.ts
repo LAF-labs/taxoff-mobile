@@ -130,7 +130,7 @@ export function tourDocs(now = Date.now()): DocItem[] {
   const doc = (docId: string, name: string, docType: string, ago: number): DocItem => ({ docId, name, docType, issuedOn: kstDay(now - ago * DAY), bytes: 0, sha256: '' });
   return [
     doc('tour-1', '사업자등록증명', 'biz_registration_cert', 12),
-    doc('tour-2', '납세증명서', 'national_tax_cert', 20),
+    doc('tour-2', '부가세 과세표준증명', 'vat_tax_base_cert', 20),
     doc('tour-3', '(주)한빛식품 세금계산서', 'tax_invoice', 2),
     doc('tour-4', '임대차계약서', 'other', 60),
   ];
