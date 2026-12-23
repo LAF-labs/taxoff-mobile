@@ -12,6 +12,7 @@ import { pushClient } from './pushApi';
 import { LOCAL_APPROVE, SHEET_WAIT_MS, askDue, latestEntrusted, newGates, pushPlan, tokenHash, type WakeKind } from './wake';
 
 const ASK_DELAY_MS = 700;
+let closedUnanswered = false;
 
 export function PushHost({ onQueue, onRun, onCard, askPreview }: {
   onQueue: () => void;
@@ -169,7 +170,7 @@ export function PushHost({ onQueue, onRun, onCard, askPreview }: {
   const entrusted = (s.data.cmds ?? []).length;
   const due = !askPreview && askDue({ entrusted, asked: !!s.data.pushAsked, perm });
   useEffect(() => {
-    if (!due) return;
+    if (!due || closedUnanswered) return;
     const t = setTimeout(() => setAsking(true), ASK_DELAY_MS);
     return () => clearTimeout(t);
   }, [due]);
@@ -185,11 +186,16 @@ export function PushHost({ onQueue, onRun, onCard, askPreview }: {
     if (yes) setPerm(await askPermission());
   };
 
+  const closeUnanswered = () => {
+    closedUnanswered = true;
+    setAsking(false);
+  };
+
   if (!asking || q.sheetJob) return null;
-  return <AskSheet onYes={() => void answer(true)} onNo={() => void answer(false)} />;
+  return <AskSheet onYes={() => void answer(true)} onNo={() => void answer(false)} onClose={closeUnanswered} />;
 }
 
-export function AskSheet({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
+export function AskSheet({ onYes, onNo, onClose }: { onYes: () => void; onNo: () => void; onClose: () => void }) {
   return (
     <ConfirmSheet
       inline
@@ -200,6 +206,7 @@ export function AskSheet({ onYes, onNo }: { onYes: () => void; onNo: () => void 
       no="괜찮아요"
       onYes={onYes}
       onNo={onNo}
+      onClose={onClose}
     />
   );
 }
