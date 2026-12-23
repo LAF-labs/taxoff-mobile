@@ -33,6 +33,7 @@ export function Sheet({
   useEffect(() => {
     const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setKb(e.endCoordinates.height));
     const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKb(0));
+    if (!preview) Keyboard.dismiss();
     return () => {
       show.remove();
       hide.remove();
