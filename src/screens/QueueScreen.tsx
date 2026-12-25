@@ -157,7 +157,7 @@ export function QueueScreen({ onDone, onConnection, onOpen, now = Date.now() }: 
   );
 }
 
-function Section({ title, note, right, children, testID }: { title: string; note?: string; right?: React.ReactNode; children: React.ReactNode; testID?: string }) {
+function Section({ title, right, children, testID }: { title: string; right?: React.ReactNode; children: React.ReactNode; testID?: string }) {
   return (
     <View style={{ gap: space.s2 }} testID={testID}>
       <View style={st.head}>
@@ -167,11 +167,6 @@ function Section({ title, note, right, children, testID }: { title: string; note
         {right}
       </View>
       <View style={{ gap: space.s2 }}>{children}</View>
-      {note && (
-        <T v="meta" c="ink3" style={{ paddingHorizontal: space.s1 }}>
-          {note}
-        </T>
-      )}
     </View>
   );
 }

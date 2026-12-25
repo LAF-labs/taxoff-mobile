@@ -296,7 +296,6 @@ export function BizRegScreen({
       <View style={st.camBar}>
         {err && <Notice testID="bizreg-cam-err">{err}</Notice>}
         <View style={st.shutterRow}>
-          {}
           <Pressable testID="bizreg-album" accessibilityRole="button" accessibilityLabel="앨범에서 고르기" onPress={() => void album()} disabled={phase === 'reading'} style={({ pressed }) => [st.side, pressed && { opacity: 0.6 }]}>
             <T v="subStrong" c="onCamera">
               앨범

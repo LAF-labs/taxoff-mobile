@@ -30,11 +30,6 @@ export function useIssueTarget(): (cp: Counterparty | null) => IssueTarget | nul
   };
 }
 
-export function useViaPc(): (cp: Counterparty | null) => boolean {
-  const target = useIssueTarget();
-  return (cp) => !!target(cp);
-}
-
 export function useIssueSubmit(): (x: IssueInput) => Promise<IssueSubmit> {
   const entrust = useEntrust();
   const targetOf = useIssueTarget();

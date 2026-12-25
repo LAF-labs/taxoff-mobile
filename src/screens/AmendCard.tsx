@@ -11,10 +11,9 @@ import { PickRows, Sheet } from '../ui/sheet';
  * 계산서가 여럿이면 먼저 고르고, 사유 여섯 줄(두 묶음)을 고르면 그 사유에서 홈택스가 사람에게 묻는 값만 줄로 보인다.
  * 값은 눌러서 그 자리에서 고치고, 금액 세 칸은 서로 따라 바뀐다. 계산은 모두 chat-core(PC와 같은 식)다.
  */
-export type AmendIssue = 'sent' | 'save_failed' | 'new_counterparty';
+export type AmendIssue = 'sent' | 'save_failed';
 const ISSUE_FAILED: Record<Exclude<AmendIssue, 'sent'>, string> = {
   save_failed: '폰에 저장하지 못해 맡기지 않았어요. 다시 눌러 주세요',
-  new_counterparty: '이 거래처는 아직 폰에서 고칠 수 없어요',
 };
 
 const won = (n: number) => `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('ko-KR')}원`;

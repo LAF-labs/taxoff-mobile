@@ -155,7 +155,6 @@ export default function App() {
       <Session keys={unlocked.keys} initial={unlocked.data}>
         <TextSizeHost>
         <QueueProvider>
-        {}
         {(route === 'tabs' || (route === 'pair' && !firstPair)) && <MainScreen tab={tab} onTab={setTab} go={go} onTour={startTour} />}
         {route === 'pair' && (
           <View style={firstPair ? { flex: 1 } : StyleSheet.absoluteFill}>

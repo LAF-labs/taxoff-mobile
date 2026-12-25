@@ -70,7 +70,6 @@ describe('시연 타이머(일별)', () => {
     drive('b');
     c.run(3000);
     assert.deepEqual(log, ['a:login', 'b:login', 'b:readback', 'b:approve']);
-    assert.equal(tm.pending('j'), 0);
   });
   it('다른 일의 타이머는 건드리지 않고, 모두 지우기는 남김없이', () => {
     const c = clock();

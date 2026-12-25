@@ -204,10 +204,6 @@ export class OfflineChat {
     return this.core.entrust(draftId);
   }
 
-  discard(draftId: string): Promise<boolean> {
-    return this.core.discard(draftId);
-  }
-
   usage() {
     return this.gateway.usage();
   }

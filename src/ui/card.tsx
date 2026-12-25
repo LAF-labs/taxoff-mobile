@@ -417,12 +417,6 @@ function KeyboardDone({ id }: { id: string }) {
   );
 }
 
-/** 카드 안 단추 높이(카드 밖 주 단추는 size.button). */
-export const CARD_BUTTON = size.buttonSm;
-
-/** 카드 안인지: 단추가 크기와 면을 정할 때 쓴다. */
-export const useOnCard = () => useContext(OnCard);
-
 const st = StyleSheet.create({
   card: { alignSelf: 'stretch', borderRadius: radius.lg, padding: space.s4, gap: space.s3 },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 22 },

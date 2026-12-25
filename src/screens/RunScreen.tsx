@@ -66,8 +66,6 @@ export function RunScreen({ onDone, onDoc, onRecords, now: fixedNow }: { onDone:
     <Screen title={r.kind === 'done' ? '발급 결과' : '발급 진행'} onBack={onDone} testID="run-screen" footer={footer}>
       <View style={{ gap: space.s3 }}>
         <RunCard job={job} now={fixedNow} />
-        {}
-        {}
         {r.kind === 'done' && !job.pcOnly && (
           <Pressable onPress={onRecords} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.s1, minHeight: 44, paddingHorizontal: space.s1 }, pressed && { opacity: 0.6 }]} testID="run-records">
             <T v="sub" c="ink2">

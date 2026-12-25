@@ -11,11 +11,10 @@ const KEEP_ALL = { wordBreak: 'keep-all', overflowWrap: 'anywhere' };
 const MAXLEN: Partial<Record<Mask, number>> = { text: 80, email: 120 };
 
 export function Field({
-  label, value, onChange, mask = 'text', placeholder, unsure, error, testID, unit, maxLength, fix, tag, multiline, format,
+  label, value, onChange, mask = 'text', placeholder, unsure, error, testID, unit, maxLength, fix, multiline, format,
 }: {
   format?: (v: string) => string;
   multiline?: boolean;
-  tag?: string;
   label: string; value: string; onChange: (v: string) => void; mask?: Mask; placeholder?: string;
   unsure?: boolean; error?: string | null; testID?: string; unit?: string; maxLength?: number;
   fix?: { label: string; value: string };
@@ -36,11 +35,6 @@ export function Field({
           {unsure && !focus && !error && (
             <T v="meta" c="attention" testID={testID ? `${testID}-unsure` : undefined}>
               확인해 주세요
-            </T>
-          )}
-          {tag && !unsure && !focus && !error && (
-            <T v="meta" c="ink3" testID={testID ? `${testID}-tag` : undefined}>
-              {tag}
             </T>
           )}
         </View>

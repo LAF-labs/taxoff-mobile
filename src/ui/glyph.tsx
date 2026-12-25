@@ -4,13 +4,13 @@ import { radius, usePalette } from '../theme';
 
 /**
  * 알림 줄 앞의 종류 아이콘(18pt 선 그림). 대화 카드의 종류 아이콘과 같은 뜻을 쓴다:
- * 발급됨은 동그라미 체크, 멈춤은 동그라미 느낌표, 내 차례와 확인 필요는 세모, 승인 기다림은 문서, 돈은 지폐, 목록은 줄 셋.
+ * 멈춤은 동그라미 느낌표, 내 차례와 확인 필요는 세모, 승인 기다림은 문서, 돈은 지폐.
  * 더보기 메뉴는 같은 그림을 22로 키워 쓴다(대화 말풍선, 알림 종, 설정 조절 막대, 거래처 건물, 문서함 폴더).
  * 문서함 줄: 세금계산서는 아래가 톱니인 영수증(receipt), 직접 올린 서류는 한 줄과 도장 동그라미(contract). 증명서는 발급처 로고.
- * 거래처 화면: 찾기 돋보기, 더하기, 등록증 찍기 카메라, 바꿀 수 없는 칸 자물쇠, 복사, 닫기 X.
+ * 거래처 화면: 찾기 돋보기, 더하기, 등록증 찍기 카메라, 바꿀 수 없는 칸 자물쇠, 닫기 X.
  * 리포트: 더보기 메뉴의 막대 셋(chart), PDF로 내보내기의 위 화살표 상자(share). 기준판 Phone-Menu, Phone-Report.
  */
-export type GlyphKind = 'done' | 'stop' | 'attention' | 'doc' | 'cert' | 'paper' | 'receipt' | 'contract' | 'money' | 'list' | 'chat' | 'bell' | 'settings' | 'building' | 'folder' | 'search' | 'plus' | 'camera' | 'lock' | 'copy' | 'close' | 'chart' | 'share';
+export type GlyphKind = 'stop' | 'attention' | 'doc' | 'cert' | 'paper' | 'receipt' | 'contract' | 'money' | 'chat' | 'bell' | 'settings' | 'building' | 'folder' | 'search' | 'plus' | 'camera' | 'lock' | 'close' | 'chart' | 'share';
 
 const W = 1.75;
 
@@ -28,15 +28,6 @@ function Base({ kind, color }: { kind: GlyphKind; color: string }): ReactNode {
   const p = usePalette();
   const line = { borderColor: color, borderWidth: W };
   const fill = { backgroundColor: color };
-  if (kind === 'done') {
-    return (
-      <View style={st.box} aria-hidden>
-        <View style={[st.circle, line]}>
-          <View style={[st.check, { borderColor: color }]} />
-        </View>
-      </View>
-    );
-  }
   if (kind === 'stop') {
     return (
       <View style={st.box} aria-hidden>
@@ -194,14 +185,6 @@ function Base({ kind, color }: { kind: GlyphKind; color: string }): ReactNode {
       </View>
     );
   }
-  if (kind === 'copy') {
-    return (
-      <View style={st.box} aria-hidden>
-        <View style={[st.sheetBack, line]} />
-        <View style={[st.sheetFront, line, { backgroundColor: p.tint }]} />
-      </View>
-    );
-  }
   if (kind === 'chart') {
     // 기준판 M5 20V11 M12 20V5 M19 20v-6(24 칸)을 18 칸으로
     return (
@@ -228,23 +211,11 @@ function Base({ kind, color }: { kind: GlyphKind; color: string }): ReactNode {
       </View>
     );
   }
-  if (kind === 'money') {
-    return (
-      <View style={st.box} aria-hidden>
-        <View style={[st.bill, line]}>
-          <View style={[st.coin, line]} />
-        </View>
-      </View>
-    );
-  }
   return (
-    <View style={[st.box, st.list]} aria-hidden>
-      {[0, 1, 2].map((i) => (
-        <View key={i} style={st.listRow}>
-          <View style={[st.listDot, fill]} />
-          <View style={[st.listLine, fill]} />
-        </View>
-      ))}
+    <View style={st.box} aria-hidden>
+      <View style={[st.bill, line]}>
+        <View style={[st.coin, line]} />
+      </View>
     </View>
   );
 }
@@ -293,15 +264,9 @@ const st = StyleSheet.create({
   camLens: { width: 6.5, height: 6.5, borderRadius: radius.full },
   shackle: { position: 'absolute', left: 5, top: 1.5, width: 8, height: 8, borderTopLeftRadius: radius.full, borderTopRightRadius: radius.full, borderBottomWidth: 0 },
   lockBody: { position: 'absolute', left: 2.5, top: 8, width: 13, height: 9, borderRadius: radius.sm / 4 },
-  sheetBack: { position: 'absolute', left: 1.5, top: 1.5, width: 11, height: 11, borderRadius: radius.sm / 4 },
-  sheetFront: { position: 'absolute', left: 5.5, top: 5.5, width: 11, height: 11, borderRadius: radius.sm / 4 },
   chartBar: { position: 'absolute', bottom: 2.25, width: W, borderRadius: radius.full },
   shareStem: { position: 'absolute', left: 9 - W / 2, top: 2.5, width: W, height: 9, borderRadius: radius.full },
   shareHead: { position: 'absolute', left: 9 - 2.6, top: 2.6, width: 5.2, height: 5.2, borderTopWidth: W, borderLeftWidth: W, transform: [{ rotate: '45deg' }] },
   shareBox: { position: 'absolute', left: 3, top: 8.25, width: 12, height: 7.75, borderTopWidth: 0, borderRadius: radius.sm / 5 },
   shareLip: { position: 'absolute', top: 8.25, width: 2, height: W, borderRadius: radius.full },
-  list: { gap: 3.5, alignItems: 'flex-start', paddingLeft: 1 },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  listDot: { width: 2.5, height: 2.5, borderRadius: radius.full },
-  listLine: { width: 12, height: W, borderRadius: radius.full },
 });

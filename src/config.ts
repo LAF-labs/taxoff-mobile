@@ -1,8 +1,7 @@
 import * as Device from 'expo-device';
 import { allowDevLanHosts } from '@sax/remote';
-import { RELAY_ALLOWLIST, resolveDevConfig } from './devhost';
+import { resolveDevConfig } from './devhost';
 
-export { RELAY_ALLOWLIST };
 export const APP_VERSION = '1.0.0';
 export const BETA_BUILD = false;
 

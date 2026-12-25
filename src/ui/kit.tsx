@@ -75,7 +75,6 @@ export function Screen({
           <View style={[st.headerSide, backText !== undefined && st.headerWide, { alignItems: 'flex-end' }]}>{right}</View>
         </View>
       )}
-      {}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={footer && Platform.OS === 'ios' ? 'padding' : undefined} enabled={!!footer}>
       {scroll ? (
         <KeyboardAwareScrollView enabled={!footer} bottomOffset={cta ? CTA_COVER : space.s4} contentContainerStyle={[st.content, top, !footer && { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
@@ -198,12 +197,12 @@ export function Button({
   );
 }
 
-export function Group({ children, title, note, style, testID }: { children: ReactNode; title?: string; note?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+export function Group({ children, title, testID }: { children: ReactNode; title?: string; testID?: string }) {
   const p = usePalette();
   const raised = useContext(Raised);
   const items = (Array.isArray(children) ? children : [children]).filter((c) => c !== null && c !== undefined && c !== false);
   return (
-    <View style={[{ gap: space.s2 }, style]} testID={testID}>
+    <View style={{ gap: space.s2 }} testID={testID}>
       {title && (
         <T v="label" c="ink3" style={{ paddingHorizontal: space.s1 }}>
           {title}
@@ -217,11 +216,6 @@ export function Group({ children, title, note, style, testID }: { children: Reac
           </View>
         ))}
       </View>
-      {note && (
-        <T v="meta" c="ink3" style={{ paddingHorizontal: space.s1 }}>
-          {note}
-        </T>
-      )}
     </View>
   );
 }
@@ -297,48 +291,6 @@ export function Ring({ label, testID }: { label: string; testID?: string }) {
   );
 }
 
-/**
- * 알림 한 줄: 종류 아이콘, 제목, 내용, 시각 세 줄. 새 알림은 굵은 제목과 오른쪽 파란 점(제목 줄 가운데).
- * Group 안에 Row처럼 넣는다.
- */
-export function NoteRow({
-  icon, title, line, time, fresh, onPress, testID,
-}: { icon: ReactNode; title: string; line: string; time: string; fresh?: boolean; onPress?: () => void; testID?: string }) {
-  const p = usePalette();
-  const body = (
-    <>
-      <View style={st.noteHead}>
-        {icon}
-        <T v={fresh ? 'strong' : 'body'} style={{ flex: 1 }}>
-          {title}
-        </T>
-        {fresh && <View style={[st.noteNew, { backgroundColor: p.accent }]} testID={testID ? `${testID}-new` : undefined} />}
-      </View>
-      <View style={st.noteBody}>
-        <T v="sub" c="ink2">
-          {line}
-        </T>
-        <T v="meta" c="ink3">
-          {time}
-        </T>
-      </View>
-    </>
-  );
-  const a11y = `${fresh ? '새 알림. ' : ''}${title}. ${line}. ${time}`;
-  if (!onPress) {
-    return (
-      <View style={st.noteRow} testID={testID} accessible accessibilityLabel={a11y}>
-        {body}
-      </View>
-    );
-  }
-  return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} style={({ pressed }) => [st.noteRow, pressed && { backgroundColor: p.sunken }]}>
-      {body}
-    </Pressable>
-  );
-}
-
 export type Tone = 'accent' | 'attention' | 'quiet';
 export function StatusDot({ tone = 'quiet', label, busy, testID, v = 'subStrong' }: { tone?: Tone; label: string; busy?: boolean; testID?: string; v?: TypeName }) {
   const p = usePalette();
@@ -393,42 +345,6 @@ export function Notice({ children, tone = 'attention', testID, sub, icon }: { ch
           {sub}
         </T>
       )}
-    </View>
-  );
-}
-
-export function Replies<K extends string>({
-  options, chosen, onChoose, testID,
-}: { options: Array<{ key: K; label: string; sub?: string }>; chosen?: K | null; onChoose: (k: K) => void; testID?: string }) {
-  const p = usePalette();
-  return (
-    <View style={{ gap: space.s2 }} testID={testID} accessibilityRole="radiogroup">
-      {options.map((o) => {
-        const on = chosen === o.key;
-        const dim = chosen != null && !on;
-        return (
-          <Pressable
-            key={o.key}
-            testID={`${testID ?? 'reply'}-${o.key}`}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: on }}
-            onPress={() => {
-              tap();
-              onChoose(o.key);
-            }}
-            style={({ pressed }) => [
-              st.reply,
-              { backgroundColor: pressed ? p.sunken : p.tint, borderColor: on ? p.ink : 'transparent', opacity: dim ? 0.45 : 1 },
-            ]}
-          >
-            <View style={{ flex: 1, gap: 2 }}>
-              <T v="subStrong">{o.label}</T>
-              {o.sub && <T v="meta" c="ink3">{o.sub}</T>}
-            </View>
-            {on && <Check color={p.ink} />}
-          </Pressable>
-        );
-      })}
     </View>
   );
 }
@@ -580,17 +496,12 @@ export const st = StyleSheet.create({
   row: { minHeight: size.row, flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingHorizontal: space.s4, paddingVertical: space.s3 },
   rowWords: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.s3, rowGap: 2 },
   rowName: { flexGrow: 1, maxWidth: '100%' },
-  noteRow: { gap: 2, paddingHorizontal: space.s4, paddingVertical: space.s4 },
-  noteHead: { flexDirection: 'row', alignItems: 'center', gap: space.s3 },
-  noteBody: { gap: 2, paddingLeft: 16 + space.s3 },
-  noteNew: { width: 8, height: 8, borderRadius: radius.full },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   pill: { minHeight: 44, minWidth: 52, paddingHorizontal: space.s3, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.s4, paddingHorizontal: space.s3, paddingBottom: space.s7 },
   notice: { borderRadius: radius.md, paddingVertical: space.s3, paddingHorizontal: space.s4 },
   noticeRow: { flexDirection: 'row', alignItems: 'center', gap: space.s3, padding: space.s3 },
-  reply: { minHeight: size.row, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.s4, paddingVertical: space.s3, flexDirection: 'row', alignItems: 'center', gap: space.s3 },
   ringBox: { width: 18, height: 18 },
   ring: { width: 18, height: 18, borderRadius: radius.full, borderWidth: 2.2 },
   seg: { flexDirection: 'row', borderRadius: radius.full, padding: 4 },
@@ -599,5 +510,3 @@ export const st = StyleSheet.create({
   segItem: { minHeight: 36, paddingHorizontal: 16, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   segItemFill: { flex: 1, paddingHorizontal: 2 },
 });
-
-

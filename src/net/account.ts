@@ -1,15 +1,8 @@
 import { DEV_LOCAL, DEV_RELAY_HOST, DEV_STACK, PUBLIC_ORIGIN } from '../config';
 
-class AccountUnavailable extends Error {
-  constructor() {
-    super('account: unavailable');
-  }
-}
-
 export function accountOrigin(): string {
   if (DEV_STACK) return `http://${DEV_RELAY_HOST}`;
-  if (PUBLIC_ORIGIN) return PUBLIC_ORIGIN;
-  throw new AccountUnavailable();
+  return PUBLIC_ORIGIN;
 }
 
 export async function devFetchQr(): Promise<string> {

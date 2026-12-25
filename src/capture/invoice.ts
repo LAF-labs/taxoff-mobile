@@ -12,11 +12,8 @@ export {
   vatFits,
   type InvoiceKind,
   type OcrBox,
-  type PaperDirection as Direction,
   type PaperInvoiceDraft as PaperInvoice,
   type PaperItemDraft as InvoiceItem,
-  type PaperPartyDraft as Party,
-  type PaperRead as InvoiceRead,
 } from '../../vendor/sax-remote/src/paper-read.ts';
 
 type InvoiceIssue = PaperDraftIssue;

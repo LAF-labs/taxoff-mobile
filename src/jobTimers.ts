@@ -4,7 +4,6 @@ interface JobTimers {
   at(id: string, ms: number, f: () => void): void;
   clear(id: string): void;
   clearAll(): void;
-  pending(id: string): number;
 }
 
 export function jobTimers(set: (f: () => void, ms: number) => Handle = setTimeout, clear: (h: Handle) => void = clearTimeout): JobTimers {
@@ -25,9 +24,6 @@ export function jobTimers(set: (f: () => void, ms: number) => Handle = setTimeou
     },
     clearAll() {
       for (const id of [...byJob.keys()]) this.clear(id);
-    },
-    pending(id) {
-      return byJob.get(id)?.size ?? 0;
     },
   };
 }

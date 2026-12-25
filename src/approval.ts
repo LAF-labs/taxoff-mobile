@@ -22,7 +22,6 @@ export interface PhoneGate {
   exp: number;
 }
 
-export const GATE_TTL_MS = 120_000;
 export const ARM_DELAY_MS = 800;
 const URGENT_MS = 20_000;
 

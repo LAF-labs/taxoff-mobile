@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Animated, Easing, Platform, StyleSheet, TextInput } from 'react-native';
 import { PASS_CARRIERS, SIMPLE_APPS, simpleAppOf } from '../run';
 import { draftOf, stepOk, stepsOf, toId, type SimpleDraft, type SimpleStep } from '../simpleAuth';
-export { draftOf, type SimpleDraft, type SimpleStep } from '../simpleAuth';
 import type { SimpleId } from '../storage/state';
 import { space } from '../theme';
 import { Actions, Kv, KvRow } from '../ui/card';
