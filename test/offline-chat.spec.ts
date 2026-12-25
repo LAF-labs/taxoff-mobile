@@ -252,6 +252,14 @@ describe('앱을 껐다 켜도 폰 대화가 남는다', () => {
     assert.equal(again.filter((x) => x.kind === 'msg' && x.from === 'me').length, 1);
   });
 
+  it('첫 말보다 먼저 띄운 발급 카드는 말을 보낸 뒤에도, 다시 열어도 남는다', async () => {
+    const { first, reopen } = twoRuns([[message({ kind: 'said', text: '안녕하세요.', show: [], ask: null })]]);
+    await first.keep([{ kind: 'msg', id: 'issue-1', from: 'pc', via: 'phone', at: NOW - 60_000, card: { title: '한빛전자 세금계산서', rows: [] } }]);
+    await first.send('안녕');
+    assert.ok((await first.core.messages()).length > 0);
+    for (const chat of [first, reopen()]) assert.equal((await chat.items())[0]?.id, 'issue-1');
+  });
+
   it('같은 계산서를 다시 고치자고 하면 떠 있던 카드에 새 금액만 더해 하나만 남기고, 맡긴 카드는 그대로 둔다', async () => {
     const amend = (amount: string | null) => [
       [fnCall('call_a', 'invoice_amend', { invoice: null, counterparty: '[NAME_1]', amount, vat: null, item: null, date_month_offset: null, date_day: null })],

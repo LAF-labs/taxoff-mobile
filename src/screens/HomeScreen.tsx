@@ -216,7 +216,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
     .filter((j) => j.id.startsWith('cmd-') && !carded.has(j.id))
     .map((j) => ({ kind: 'run', id: `run-${j.id}`, at: j.createdAt, jobId: j.id }));
   const entrusted = new Set(q.jobs.flatMap((j) => j.itemId ?? []));
-  const items = [...(chat ?? chatFromData(s.data)), ...q.notes, ...cmdRuns, ...mine, ...(chat && !phone ? [] : offline.items)]
+  const items = [...(chat ?? chatFromData(s.data)), ...q.notes.filter((n) => !offline.items.some((x) => x.id === n.id)), ...cmdRuns, ...mine, ...(chat && !phone ? [] : offline.items)]
     .flatMap((it) => (it.kind === 'msg' && it.card && entrusted.has(it.id) ? (it.text === undefined ? [] : [{ ...it, card: undefined }]) : [it]))
     .sort((a, b) => at(a) - at(b));
   const data = [...items].reverse();
@@ -628,10 +628,11 @@ function RunItem({ jobId, go, onDocs }: { jobId: string; go: (to: HomeRoute) => 
   );
 }
 
+const STARTED = Date.now();
 const openedItems = new Set<string>();
 /** 자판이나 고르는 시트를 스스로 여는 것은 새로 온 카드 하나, 처음 한 번뿐이다. 화면에 다시 들어와 옛 카드까지 함께 그려질 때 옛 카드가 자판을 가져가면 다른 거래처에 금액이 들어간다. */
-function useOpenNow(id: string, newest: boolean): boolean {
-  const [open] = useState(() => newest && !openedItems.has(id));
+function useOpenNow(id: string, made: number, newest: boolean): boolean {
+  const [open] = useState(() => newest && made >= STARTED && !openedItems.has(id));
   useEffect(() => void openedItems.add(id), [id]);
   return open;
 }
@@ -640,7 +641,7 @@ function Item({ it, newest, group, onRetry, retryOff, openDrafts, onIssue, onDra
   const p = usePalette();
   const q = useQueue();
   const bubble = useRef<ComponentRef<typeof Pressable>>(null);
-  const openNow = useOpenNow(it.id, newest);
+  const openNow = useOpenNow(it.id, at(it), newest);
   if (it.kind === 'merged') {
     return (
       <View style={st.mergedWrap} testID="chat-merged">
