@@ -118,7 +118,7 @@ export function FormField({
   );
 }
 
-/** 시트 안 한 단계 입력: 묻는 말(22/700), 밑줄 하나에 크게 쓴 값, 틀리면 황토 밑줄과 한 줄. */
+/** 시트 안 한 단계 입력(묻는 말은 시트 제목): 밑줄 하나에 크게 쓴 값, 틀리면 황토 밑줄과 한 줄. */
 export const BigInput = forwardRef<
   Input,
   {
@@ -133,9 +133,6 @@ export const BigInput = forwardRef<
   const p = usePalette();
   return (
     <View style={st.big}>
-      <T v="ask" role="header">
-        {label}
-      </T>
       <View style={[st.under, { borderColor: bad ? p.attention : p.ink }]}>
         <TextInput
           ref={ref}
@@ -226,19 +223,19 @@ export function CheckRow({ label, on, onChange, thumb, testID }: { label: string
 }
 
 const st = StyleSheet.create({
-  note: { minHeight: 160, paddingHorizontal: space.s4, paddingVertical: space.s3 + 2, borderRadius: radius.md, borderWidth: 1 },
+  note: { minHeight: 160, paddingHorizontal: space.s4, paddingVertical: space.s4, borderRadius: radius.md, borderWidth: 1 },
   noteText: { minHeight: 130, padding: 0, paddingTop: 0 },
   check: { flexDirection: 'row', alignItems: 'center', gap: space.s3, minHeight: 64 },
   thumb: { width: 40, height: 64, borderRadius: radius.sm, borderWidth: 1 },
-  box20: { width: 20, height: 20, borderRadius: radius.xs + 2, alignItems: 'center', justifyContent: 'center' },
-  search: { flexDirection: 'row', alignItems: 'center', gap: space.s2, height: 44, paddingHorizontal: space.s3 + 2, borderRadius: radius.md, borderWidth: 1 },
+  box20: { width: 20, height: 20, borderRadius: radius.xs, alignItems: 'center', justifyContent: 'center' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: space.s2, height: 44, paddingHorizontal: space.s4, borderRadius: radius.md, borderWidth: 1 },
   searchText: { flex: 1, minWidth: 0, paddingVertical: 0, height: 42 },
   clear: { width: 22, height: 22, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space.s2 },
-  field: { gap: space.s1 + 2 },
+  field: { gap: space.s2 },
   box: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: space.s4, borderRadius: radius.md, borderWidth: 1 },
   boxText: { flex: 1, minHeight: 50, paddingVertical: 0 },
   big: { gap: space.s2 },
-  under: { minHeight: 56, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1.5 },
+  under: { minHeight: 52, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1.5 },
   underText: { flex: 1, paddingVertical: space.s3 },
 });

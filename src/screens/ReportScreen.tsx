@@ -6,9 +6,9 @@ import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
 import { Kv, KvRow, Section } from '../ui/card';
 import { bigWon, Button, Empty, Group, josa, Notice, Row, Screen, Seg, T, TextButton } from '../ui/kit';
-import { BarChart, Donut, InfoMark, Legend, midColor, MonthStep, RankRows, Stack, Tip, Trend, type BarCol, type RankItem } from '../ui/report';
+import { BarChart, Donut, InfoMark, midColor, MonthStep, RankRows, Stack, Tip, Trend, type BarCol, type RankItem } from '../ui/report';
 import { Sheet } from '../ui/sheet';
-import { averageOf, clampMonth, ddayText, headlineText, netLabel, partnerMonths, periodText, prevNames, trendText, vatDueOf, vatTitle, whyOf, reportView, reportWait, shiftMonth, spanText, topOf, WINDOWS, type ChartCol, type Line, type Months, type Rank, type RankRow, type ReportWait } from '../report';
+import { averageOf, clampMonth, ddayText, netLabel, partnerMonths, periodText, prevNames, trendText, vatDueOf, vatTitle, whyOf, reportView, reportWait, shiftMonth, spanText, topOf, WINDOWS, type ChartCol, type Line, type Months, type Rank, type RankRow, type ReportWait } from '../report';
 import { canReportPdf, shareReportPdf } from '../reportPdf';
 import type { HomeRoute } from './HomeScreen';
 
@@ -107,7 +107,6 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
   const saleSlices = slicesOf(v.ranks?.ps, v.sales.inv, [v.sales.card, v.sales.cr, v.sales.cash], '카드와 현금 손님', [p.dataSale, midColor(p.dataSale, p.dataSaleMuted), p.dataSaleMuted], [p.ink4, p.ink3], (row) => setOpen({ kind: 'partner', side: 'sale', row }));
   const buySlices = slicesOf(v.ranks?.pp, v.purchase.inv, [v.purchase.card, v.purchase.cr, v.purchase.rcpt, v.purchase.pay], '카드, 영수증, 급여', [p.dataBuy, midColor(p.dataBuy, p.dataBuyMuted), p.dataBuyMuted], [p.ink4, p.ink3], (row) => setOpen({ kind: 'partner', side: 'purchase', row }));
   const vatDue = v.vat ? vatDueOf(v.vat) : null;
-  const headline = headlineText(v, v.chart.some((c) => !!c.lastYear?.amount));
   const why = whyOf(v);
   const savePdf = async () => {
     setPdf('busy');
@@ -122,12 +121,8 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
         next={{ a11y: v.latest ? `다음 ${unit} 없음` : `${periodText(fwd, months)} 보기`, onPress: v.latest ? null : () => setPicked(fwd) }}
         onPdf={canReportPdf() ? () => void savePdf() : undefined}
         pdfBusy={pdf === 'busy'}
+        asOf={copyAt !== null ? updatedText(copyAt) : undefined}
       />
-      {copyAt !== null && (
-        <T v="meta" c="ink3" style={{ textAlign: 'right' }} testID="report-updated">
-          {`${updatedText(copyAt)} 기준`}
-        </T>
-      )}
       {pdf === 'failed' && (
         <T v="sub" c="attention" testID="report-pdf-failed">
           PDF를 만들지 못했어요. 다시 눌러 주세요.
@@ -169,7 +164,7 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
             </View>
           ) : (
             <>
-              <T v="strong">{vatDue === null ? `매출 부가세 ${won(v.vat.s)}` : vatDue >= 0 ? `${won(vatDue)} 낼 것 같아요` : `${won(-vatDue)} 돌려받을 것 같아요`}</T>
+              <T v="month">{vatDue === null ? `매출 부가세 ${won(v.vat.s)}` : vatDue >= 0 ? `${won(vatDue)} 낼 것 같아요` : `${won(-vatDue)} 돌려받을 것 같아요`}</T>
               {vatDue !== null && v.vat.s ? <Stack parts={[{ share: Math.max(0, vatDue) / v.vat.s, color: p.dataSale }, { share: 1 - Math.max(0, vatDue) / v.vat.s, color: p.sunken }]} /> : null}
             </>
           )}
@@ -182,8 +177,6 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
         </Section>
       )}
       <Section title={chartPurchase ? '달마다' : '달마다 매출'} testID="report-monthly">
-        {headline && <T v="strong" testID="report-headline">{headline}</T>}
-        {chartPurchase && <Legend a="매출" b="매입" />}
         <BarChart
           cols={v.chart.map((c) => barOf(c, chartPurchase))}
           label={`${monthText(v.chart[0]!)}부터 ${monthText(v.chart.at(-1)!)}까지 달마다 매출${chartPurchase ? '과 매입' : ''}`}
@@ -192,7 +185,7 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
           holding={preview?.hold ?? null}
           tip={(m) => {
             const c = v.chart.find((x) => x.month === m)!;
-            return <Tip title={monthText(c)} rows={[{ k: '매출', v: amountText(c.sales.total) }, ...(chartPurchase ? [{ k: '매입', v: amountText(c.purchase.total) }] : [])]} testID="report-tip" />;
+            return <Tip title={monthText(c)} rows={[{ k: '매출', v: amountText(c.sales.total), color: chartPurchase ? p.dataSale : undefined }, ...(chartPurchase ? [{ k: '매입', v: amountText(c.purchase.total), color: p.dataBuy }] : [])]} testID="report-tip" />;
           }}
         />
       </Section>
@@ -212,38 +205,41 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
       {hasPurchase && <MixCard title="매입은 어디로" testID="report-purchase-mix" slices={buySlices} more={v.ranks && topOf(v.ranks.pp, 3).more ? () => setOpen({ kind: 'all', what: 'partners', side: 'purchase' }) : undefined} />}
 
       {v.ranks && (
-        <Section title={rankPurchase ? '품목' : '많이 판 품목'} testID="report-items">
+        <Section title={rankPurchase ? '품목' : '많이 판 품목'} testID="report-items" side={topOf(rankPurchase && itemSide === 'purchase' ? v.ranks.ip : v.ranks.is, 5).more && <HeadButton label="전체 보기" onPress={() => setOpen({ kind: 'all', what: 'items', side: itemSide })} testID="report-items-all" />}>
           {rankPurchase && <Seg options={SIDES} value={itemSide} onChange={setItemSide} fill tint testID="report-items-side" />}
-          <RankCard buy={rankPurchase && itemSide === 'purchase'} rank={rankPurchase && itemSide === 'purchase' ? v.ranks.ip : v.ranks.is} kind="items" empty="이 기간 품목이 없어요" onAll={() => setOpen({ kind: 'all', what: 'items', side: itemSide })} />
+          <RankCard buy={rankPurchase && itemSide === 'purchase'} rank={rankPurchase && itemSide === 'purchase' ? v.ranks.ip : v.ranks.is} kind="items" empty="이 기간 품목이 없어요" />
         </Section>
       )}
 
       {v.recv && (
-        <Section title="받을 돈" testID="report-receivable">
+        <Section title="받을 돈" testID="report-receivable" side={<HeadButton label="자세히" onPress={onMoney} testID="report-receivable-money" />}>
           {v.bank ? (
             <>
               <Stack parts={[{ share: v.recv.left - v.recv.lateA, color: p.lineStrong }, { share: v.recv.lateA, color: p.late }]} />
               <Kv>
                 <KvRow label="기다리는 돈" value={won(v.recv.left - v.recv.lateA)} />
-                {v.recv.lateN > 0 && <KvRow label={`기한 지남 ${v.recv.lateN.toLocaleString('ko-KR')}건`} value={won(v.recv.lateA)} late />}
+                {v.recv.lateN > 0 && <KvRow label="기한 지남" value={won(v.recv.lateA)} late />}
                 <KvRow label="남은 돈" value={won(v.recv.left)} total />
               </Kv>
             </>
           ) : (
             <T v="sub" c="ink3">통장을 연결하면 보여요</T>
           )}
-          <TextButton label="받을 돈 보기" onPress={onMoney} testID="report-receivable-money" />
         </Section>
       )}
       {v.bank && (
         <Section title="통장" testID="report-bank">
-          <T v="sub">{`들어온 돈 ${won(v.bank.in)}`}</T>
-          <Stack parts={[{ share: 1, color: p.dataSale }]} width={v.bank.in / Math.max(1, v.bank.in, v.bank.out)} />
-          <T v="sub">{`나간 돈 ${won(v.bank.out)}`}</T>
-          <Stack parts={[{ share: 1, color: p.dataBuy }]} width={v.bank.out / Math.max(1, v.bank.in, v.bank.out)} />
+          <View style={{ gap: space.s2 }}>
+            <KvRow label="들어온 돈" value={won(v.bank.in)} />
+            <Stack parts={[{ share: 1, color: p.dataSale }]} width={v.bank.in / Math.max(1, v.bank.in, v.bank.out)} />
+          </View>
+          <View style={{ gap: space.s2 }}>
+            <KvRow label="나간 돈" value={won(v.bank.out)} />
+            <Stack parts={[{ share: 1, color: p.dataBuy }]} width={v.bank.out / Math.max(1, v.bank.in, v.bank.out)} />
+          </View>
           <Kv>
             <KvRow label={netLabel(v.bank.net)} value={won(Math.abs(v.bank.net))} total />
-            {v.balances.length > 0 && <KvRow label={`지금 잔액 ${v.balances.length}곳`} value={unsure(v.balanceTotal) ? '확인 못 함' : amountText(v.balanceTotal)} warn={unsure(v.balanceTotal)} testID="report-balance" />}
+            {v.balances.length > 0 && <KvRow label="지금 잔액" value={unsure(v.balanceTotal) ? '확인 못 함' : amountText(v.balanceTotal)} warn={unsure(v.balanceTotal)} testID="report-balance" />}
           </Kv>
         </Section>
       )}
@@ -288,17 +284,24 @@ function TotalCard({ title, total, prev, comparable, names, months, days, known:
   return (
     <Section title={title} testID={testID}>
       <View style={{ gap: 2 }}>
-        <T v="figure" testID={`${testID}-total`}>{amountText(total)}</T>
+        <T v={testID === 'report-sales' ? 'hero' : 'month'} testID={`${testID}-total`}>{amountText(total)}</T>
         {t && <T v="sub" c="ink2">{t}</T>}
       </View>
       {trend}
       <Kv>
-        {prev && <KvRow label={names.row} value={comparable === false ? '일부만 받았어요' : amountText(prev)} warn={comparable === false || prev.amount === null} />}
+        {prev && <KvRow label={names.row} value={comparable === false ? '확인 못 함' : amountText(prev)} warn={comparable === false || prev.amount === null} />}
         <KvRow label={avg.label} value={avg.amount === null ? '확인 못 함' : won(avg.amount)} warn={avg.amount === null} />
       </Kv>
     </Section>
   );
 }
+
+const HeadButton = (x: { label: string; onPress: () => void; testID?: string }) => (
+  <View style={{ marginVertical: -space.s3, marginRight: -space.s3 }}>
+    <TextButton {...x} />
+  </View>
+);
+
 function MonthTip({ c, side }: { c: ChartCol; side: 'sales' | 'purchase' }) {
   const total = c[side].total;
   const rows = [
@@ -309,7 +312,7 @@ function MonthTip({ c, side }: { c: ChartCol; side: 'sales' | 'purchase' }) {
 }
 const updatedText = (at: number) => {
   const t = new Date(at);
-  return `${t.toDateString() === new Date().toDateString() ? '오늘' : `${t.getMonth() + 1}월 ${t.getDate()}일`} ${clock(at)}`;
+  return `${t.toDateString() === new Date().toDateString() ? '오늘' : `${t.getMonth() + 1}월\u00A0${t.getDate()}일`} ${clock(at).replace(' ', '\u00A0')}`;
 };
 const ddayLeft = (today: string, day: string) => Math.round((Date.parse(day) - Date.parse(today)) / 86_400_000);
 
@@ -334,13 +337,13 @@ function MixCard({ title, slices, more, testID }: { title: string; slices: Slice
   const sum = slices.reduce((a, x) => a + x.amount, 0);
   if (!slices.length) return null;
   return (
-    <Section title={title} testID={testID}>
+    <Section title={title} testID={testID} side={more && <HeadButton label="전체 보기" onPress={more} testID={`${testID}-all`} />}>
       <View style={{ alignItems: 'center', paddingVertical: space.s2 }}>
         <Donut parts={slices.map((x) => ({ share: x.amount, color: x.color }))} track={p.sunken} sizePx={144} />
       </View>
-      <View style={{ gap: space.s1 }}>
+      <View>
         {slices.map((x) => (
-          <Pressable key={x.label} disabled={!x.onPress} onPress={x.onPress} accessibilityRole={x.onPress ? 'button' : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 36 }}>
+          <Pressable key={x.label} disabled={!x.onPress} onPress={x.onPress} accessibilityRole={x.onPress ? 'button' : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 44 }}>
             <View style={{ width: 8, height: 8, borderRadius: radius.xs, backgroundColor: x.color }} />
             <T v="sub" c="ink2" lines={1} style={{ flex: 1, minWidth: 0 }}>
               {`${x.label} ${Math.round((x.amount / sum) * 100)}%`}
@@ -349,7 +352,6 @@ function MixCard({ title, slices, more, testID }: { title: string; slices: Slice
           </Pressable>
         ))}
       </View>
-      {more && <TextButton label="거래처 전체 보기" onPress={more} testID={`${testID}-all`} />}
     </Section>
   );
 }
@@ -361,8 +363,8 @@ const itemOf = (x: RankRow, i: number, kind: 'partners' | 'items', onRow?: (row:
 const restOf = (x: RankRow, kind: 'partners' | 'items'): RankItem =>
   kind === 'partners' ? { key: 'rest', name: x.name, amount: won(x.amount), pct: pctText(x.share), share: x.share, rest: true } : { key: 'rest', name: x.name, count: `${x.n.toLocaleString('ko-KR')}건`, amount: won(x.amount), share: x.share, rest: true };
 
-function RankCard({ rank, kind, empty, onRow, onAll, buy }: { rank: Rank; kind: 'partners' | 'items'; empty: string; onRow?: (row: RankRow) => void; onAll: () => void; buy?: boolean }) {
-  const top = topOf(rank, 5, kind === 'partners' ? '곳' : '개');
+function RankCard({ rank, kind, empty, onRow, buy }: { rank: Rank; kind: 'partners' | 'items'; empty: string; onRow?: (row: RankRow) => void; buy?: boolean }) {
+  const top = topOf(rank, 5);
   if (!top.rows.length) {
     return (
       <T v="sub" c="ink2">
@@ -371,10 +373,7 @@ function RankCard({ rank, kind, empty, onRow, onAll, buy }: { rank: Rank; kind: 
     );
   }
   return (
-    <>
-      <RankRows rows={[...top.rows.map((x, i) => itemOf(x, i, kind, onRow)), ...(top.rest ? [restOf(top.rest, kind)] : [])]} testID={`report-${kind}-rows`} buy={buy} />
-      {top.more && <TextButton label="전체 보기" onPress={onAll} testID={`report-${kind}-all`} />}
-    </>
+    <RankRows rows={[...top.rows.map((x, i) => itemOf(x, i, kind, onRow)), ...(top.rest ? [restOf(top.rest, kind)] : [])]} testID={`report-${kind}-rows`} buy={buy} />
   );
 }
 
@@ -411,8 +410,7 @@ function PartnerSheet({ copy, span, side, row, onClose, onMoney }: { copy: CopyR
 
 /** 전체 보기 시트: 사본에 실린 위 10줄과 그 밖 묶음. 거래처 줄을 누르면 그 거래처 시트로 */
 function AllSheet({ span, what, side, rank, onClose, onRow }: { span: string; what: 'partners' | 'items'; side: Side; rank: Rank; onClose: () => void; onRow?: (row: RankRow) => void }) {
-  const unit = what === 'partners' ? '곳' : '개';
-  const rows = [...rank.rows.map((x, i) => itemOf(x, i, what, onRow)), ...(rank.rest ? [restOf({ ...rank.rest, name: `그 밖에 ${rank.rest.k}${unit}` }, what)] : [])];
+  const rows = [...rank.rows.map((x, i) => itemOf(x, i, what, onRow)), ...(rank.rest ? [restOf({ ...rank.rest, name: '그 밖에' }, what)] : [])];
   return (
     <Sheet title={`${span} ${side === 'sale' ? '매출' : '매입'} ${what === 'partners' ? '거래처' : '품목'}`} height="fit" onClose={onClose} testID="report-all">
       <ScrollView contentContainerStyle={{ paddingBottom: space.s2 }} showsVerticalScrollIndicator={false}>

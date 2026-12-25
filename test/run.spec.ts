@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { jobTimers } from '../src/jobTimers.ts';
-import { STOP_COPY, actionsOf, chipOf, elapsed, groupApprovalNo, stepOf, type RunView } from '../src/run.ts';
+import { STOP_COPY, actionsOf, chipOf, groupApprovalNo, stepOf, type RunView } from '../src/run.ts';
 
 describe('진행·결과(P-04)', () => {
   it('결과 모름·확인 필요·발급됨에는 다시 발급하는 동작이 없다', () => {
@@ -30,14 +30,11 @@ describe('진행·결과(P-04)', () => {
     assert.deepEqual(actionsOf(r, 500), ['openApp', 'resendAuth', 'stop']);
     assert.deepEqual(actionsOf(r, 1000), ['resendAuth', 'stop']);
   });
-  it('단계·칩·경과·승인번호', () => {
+  it('단계·칩·승인번호', () => {
     assert.equal(stepOf({ kind: 'inDoubt', tries: 1, startedAt: 0 }), 'verify');
     assert.equal(stepOf({ kind: 'verify', startedAt: 0 }), 'verify');
     assert.equal(stepOf({ kind: 'running', step: 'issue', startedAt: 0 }), 'issue');
     assert.equal(chipOf({ kind: 'inDoubt', tries: 1, startedAt: 0 }).label, '확인 중');
-    assert.equal(elapsed(80_000), '1분 20초');
-    assert.equal(elapsed(40_000), '40초');
-    assert.equal(elapsed(3_900_000), '1시간 5분');
     assert.equal(groupApprovalNo('20261116-41000000-12345678'), '20261116-41000000-12345678');
   });
 });

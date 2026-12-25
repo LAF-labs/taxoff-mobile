@@ -1,5 +1,5 @@
 import { Children, isValidElement, useContext, useEffect, useId, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from 'react-native';
+import { InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from 'react-native';
 import { LARGE_TEXT, MAX_FONT_SCALE, oneLine, radius, size, space, type, useDrawnScale, usePalette } from '../theme';
 import { FieldTouched } from './fieldInView';
 import { useFieldFace } from './form';
@@ -92,13 +92,12 @@ export function Card({ kind, tone, title, side, children, testID, style }: { kin
 
 /**
  * 면 없는 화면 섹션(리포트). 위에 화면 폭 옅은 띠(8)를 두고 제목과 여백으로 나눈다(2026-11-28 대표: 카드로 가두면 어둡고, 면만 빼면 분간이 안 된다).
- * 화면 안쪽 여백 20(space.s5) 안에서 쓴다. 띠에서 제목 글자까지 보이는 거리도 20(줄 간격 위 여백 4 + 섹션 간격 16, 왼쪽 여백과 같게).
  */
-export function Section({ title, side, children, testID }: { title: string; side?: ReactNode; children?: ReactNode; testID?: string }) {
+export function Section({ title, side, first, children, testID }: { title: string; first?: boolean; side?: ReactNode; children?: ReactNode; testID?: string }) {
   const p = usePalette();
   return (
-    <View style={st.section} testID={testID}>
-      <View style={[st.band, { backgroundColor: p.tint }]} />
+    <View style={[st.section, first && { marginTop: space.s2 }]} testID={testID}>
+      {!first && <View style={[st.band, { backgroundColor: p.tint }]} />}
       <View style={st.head}>
         <T v="strong" style={{ flex: 1 }} role="header">
           {title}
@@ -110,7 +109,7 @@ export function Section({ title, side, children, testID }: { title: string; side
   );
 }
 
-/** 라벨과 값 줄 묶음(sx-kv): 줄 사이 6. */
+/** 라벨과 값 줄 묶음(sx-kv): 줄 사이 8. */
 export function Kv({ children, testID }: { children: ReactNode; testID?: string }) {
   return (
     <View style={st.kv} testID={testID}>
@@ -280,7 +279,7 @@ export function ListCard({ title, amount, line, lineInk = 'ink2', dim, strike, s
           {side}
         </View>
       )}
-      {children}
+      {!!children && <View style={{ gap: space.s3, marginTop: space.s2 }}>{children}</View>}
     </OnCard.Provider>
   );
   if (!onPress) return <View style={[st.item, { backgroundColor: p.tint }]} testID={testID}>{body}</View>;
@@ -328,11 +327,12 @@ export function NoticeCard({ glyph, title, titleInk = 'ink3', when, text, onPres
 }
 
 /**
- * 단추 한 줄: 폰 단추는 줄을 꽉 채운다. 하나면 가득, 둘이면 반씩, 셋 이상이면 한 줄에 하나씩(주 단추가 맨 위).
+ * 단추 한 줄: 폰 단추는 줄을 꽉 채운다. 하나면 가득, 둘이면 반씩(좁은 폰이나 큰 글씨면 위아래로), 셋 이상이면 한 줄에 하나씩(주 단추가 맨 위).
  * 가장 중요한 단추가 맨 앞. 폭이 덜 찬 단추를 두지 않는다.
  */
 export function Actions({ children, style, testID, fit }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; fit?: boolean }) {
   const items = Children.toArray(children).filter(isValidElement);
+  const wide = useWindowDimensions().width / useDrawnScale();
   // fit: 목록 카드의 단추 줄(기준판 ph-item .sx-actions). 오른쪽에 글 폭만큼.
   if (fit) {
     return (
@@ -341,7 +341,7 @@ export function Actions({ children, style, testID, fit }: { children: ReactNode;
       </View>
     );
   }
-  const stack = items.length >= 3;
+  const stack = items.length >= 3 || (items.length === 2 && wide < 340);
   return (
     <View style={[stack ? st.stack : st.row, style]} testID={testID}>
       {items.map((c, i) => (
@@ -427,13 +427,13 @@ const st = StyleSheet.create({
   card: { alignSelf: 'stretch', borderRadius: radius.lg, padding: space.s4, gap: space.s3 },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 22 },
   section: { alignSelf: 'stretch', gap: space.s4, marginTop: space.s4 },
-  band: { height: space.s2, marginHorizontal: -space.s5 },
-  kv: { gap: 6 },
+  band: { height: space.s2, marginHorizontal: -space.s4 },
+  kv: { gap: 8 },
   kvRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.s4 },
   kvK: { flexShrink: 0 },
   kvV: { flexShrink: 1, textAlign: 'right' },
   pick: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 0 },
-  amt: { gap: 6 },
+  amt: { gap: 8 },
   in: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.s3, borderRadius: radius.md, borderWidth: 1 },
   inText: { flex: 1, minHeight: 42, paddingVertical: 0, textAlign: 'right' },
   inBig: { minHeight: size.row, paddingHorizontal: space.s4 },
@@ -441,9 +441,9 @@ const st = StyleSheet.create({
   row: { flexDirection: 'row', gap: space.s2 },
   cell: { flex: 1, minWidth: 0 },
   stack: { gap: space.s2 },
-  fit: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.s2, paddingTop: space.s2 },
+  fit: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.s2 },
   item: { alignSelf: 'stretch', borderRadius: radius.lg, padding: space.s4, gap: space.s1 },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: space.s3, borderRadius: radius.lg, paddingVertical: space.s3 + 2, paddingHorizontal: space.s4 },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: space.s3, borderRadius: radius.lg, paddingVertical: space.s4, paddingHorizontal: space.s4 },
   noticeIcon: { width: 36, height: 36, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   noticeMain: { flex: 1, gap: 2, minWidth: 0 },
   noticeHead: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },

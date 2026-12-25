@@ -303,14 +303,14 @@ function vatWaiting(v: NonNullable<CopyReport['vat']>, at: Map<string, CopyRepor
  * 카드에 보일 순위: 위 다섯 줄, 그 아래는 "그 밖에" 한 줄로 묶는다(사본의 위 10줄 밖 묶음까지 더해서).
  * 비율은 묶은 금액을 그 기간 합계로 다시 나눈다.
  */
-export function topOf(r: Rank, n = 5, unit = '곳'): { rows: RankRow[]; rest: RankRow | null; more: boolean } {
+export function topOf(r: Rank, n = 5): { rows: RankRow[]; rest: RankRow | null; more: boolean } {
   const rows = r.rows.slice(0, n);
   const folded = r.rows.slice(n);
   const k = folded.length + (r.rest?.k ?? 0);
   if (!k) return { rows, rest: null, more: false };
   const amount = folded.reduce((s, x) => s + x.amount, 0) + (r.rest?.amount ?? 0);
   const count = folded.reduce((s, x) => s + x.n, 0) + (r.rest?.n ?? 0);
-  return { rows, rest: { name: `그 밖에 ${k}${unit}`, n: count, amount, share: r.total > 0 ? amount / r.total : 0 }, more: true };
+  return { rows, rest: { name: '그 밖에', n: count, amount, share: r.total > 0 ? amount / r.total : 0 }, more: true };
 }
 
 /** 기간 글: "11월", "9월부터 11월", 해가 바뀌어도 달만("12월부터 11월") */

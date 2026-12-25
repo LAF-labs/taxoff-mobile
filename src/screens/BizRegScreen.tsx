@@ -29,7 +29,6 @@ interface Shot {
 export interface BizRegPreview {
   phase: 'camera' | 'confirm';
   denied?: boolean;
-  fromAlbum?: boolean;
   err?: string;
   shot?: Shot;
   values?: BizRegFields & { email: string };
@@ -64,7 +63,6 @@ export function BizRegScreen({
   const [touched, setTouched] = useState<Set<string>>(new Set());
   const [poor, setPoor] = useState(!!preview?.poor);
   const [err, setErr] = useState<string | null>(preview?.err ?? null);
-  const [fromAlbum, setFromAlbum] = useState(!!preview?.fromAlbum);
   const [zoom, setZoom] = useState(false);
   const temp = useRef<string[]>([]);
   const gone = useRef(false);
@@ -126,7 +124,6 @@ export function BizRegScreen({
       const r = await pickPhoto();
       if (!r) return;
       if (r.kind === 'pdf') return setErr(PDF_LINE);
-      setFromAlbum(true);
       await process(r, false);
     } catch {
       setErr('사진을 고르지 못했어요.');
@@ -135,7 +132,6 @@ export function BizRegScreen({
 
   async function take() {
     setErr(null);
-    setFromAlbum(false);
     tap();
     try {
       const r = await cam.current?.takePictureAsync({ quality: 0.92, exif: false, shutterSound: true });
@@ -235,16 +231,13 @@ export function BizRegScreen({
         <Group title="세금계산서 받을 곳">
           <Field testID="bz-email" label="이메일" mask="email" value={v.email} onChange={set('email')} placeholder="tax@example.com" multiline={v.email.length > 24} error={badEmail ? '이메일 모양이 아니에요' : null} />
         </Group>
-        <T v="meta" c="ink3" style={{ paddingHorizontal: space.s1 }} testID="bizreg-privacy">
-          {fromAlbum ? '사진은 PC에 보관하고 앨범 원본은 그대로 둬요' : '사진은 PC에 보관하고 이 폰에서는 지워요'}
-        </T>
 
         <Modal visible={zoom} animationType="fade" onRequestClose={() => setZoom(false)}>
           <SafeAreaView style={{ flex: 1, backgroundColor: p.camera }}>
             <ScrollView maximumZoomScale={4} minimumZoomScale={1} centerContent contentContainerStyle={{ flexGrow: 1 }}>
               <Image source={{ uri: shot.uri }} style={{ flex: 1, minHeight: 400 }} resizeMode="contain" accessibilityLabel="찍은 등록증" />
             </ScrollView>
-            <View style={{ padding: space.s5 }}>
+            <View style={{ padding: space.s4 }}>
               <Button kind="secondary" label="닫기" onPress={() => setZoom(false)} />
             </View>
           </SafeAreaView>
@@ -268,7 +261,7 @@ export function BizRegScreen({
         </Pressable>
         <View style={st.camSide} />
       </View>
-      <T v="subStrong" c="onCamera" center style={{ paddingHorizontal: space.s5, paddingBottom: space.s2 }}>
+      <T v="subStrong" c="onCamera" center style={{ paddingHorizontal: space.s4, paddingBottom: space.s2 }}>
         사업자등록증 전체가 보이게 찍어 주세요
       </T>
       <View style={{ flex: 1 }} onLayout={(e) => setView(e.nativeEvent.layout)}>
@@ -294,9 +287,6 @@ export function BizRegScreen({
             <View style={{ gap: space.s1 }}>
               <T v="subStrong" c="onCamera" center>
                 등록증을 찍으려면 카메라가 필요해요
-              </T>
-              <T v="meta" c="onCamera" center style={{ opacity: 0.72 }}>
-                사진은 사진 앱에 저장하지 않아요
               </T>
             </View>
             <Button small kind="secondary" label={camera.label('카메라 허용')} onPress={camera.open} testID={camera.blocked ? 'bizreg-open-settings' : 'bizreg-ask-camera'} />
@@ -340,7 +330,7 @@ const st = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   camTop: { height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.s4 },
   camSide: { minWidth: 56, height: 44, justifyContent: 'center' },
-  camBar: { paddingHorizontal: space.s5, paddingTop: space.s4, paddingBottom: space.s4, gap: space.s4, alignItems: 'center' },
+  camBar: { paddingHorizontal: space.s4, paddingTop: space.s4, paddingBottom: space.s4, gap: space.s4, alignItems: 'center' },
   guide: { position: 'absolute' },
   shutterRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch' },
   side: { width: 72, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
@@ -348,8 +338,8 @@ const st = StyleSheet.create({
   shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   shutterIn: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#FFFFFF' },
   corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: '#FFFFFF' },
-  tl: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 10 },
-  tr: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 10 },
-  bl: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 10 },
-  br: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 10 },
+  tl: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 12 },
+  tr: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 12 },
+  bl: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 12 },
+  br: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 12 },
 });

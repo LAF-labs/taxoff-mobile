@@ -67,5 +67,5 @@ export function InboxScreen({ onNotice, onQueue, now = Date.now() }: { onNotice:
 
 const st = StyleSheet.create({
   clearRow: { flexDirection: 'row', justifyContent: 'flex-end' },
-  clear: { minHeight: 32, justifyContent: 'center', paddingHorizontal: space.s1 },
+  clear: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.s1 },
 });

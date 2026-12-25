@@ -154,7 +154,7 @@ export function OnbTop({ onBack, onSkip, skip = '건너뛰기' }: { onBack?: () 
   );
 }
 
-export function OnbHead({ title, line, active = true }: { title: string; line: string; active?: boolean }) {
+export function OnbHead({ title, line, active = true }: { title: string; line?: string; active?: boolean }) {
   const reduce = useReducedMotion();
   const a = useOnce(active, reduce, 600);
   const b = useOnce(active, reduce, 600, 70);
@@ -167,11 +167,13 @@ export function OnbHead({ title, line, active = true }: { title: string; line: s
           </T>
         </TextCapContext.Provider>
       </Animated.View>
-      <Animated.View style={rise(b)}>
-        <T v="body" c="ink2">
-          {line}
-        </T>
-      </Animated.View>
+      {line && (
+        <Animated.View style={rise(b)}>
+          <T v="body" c="ink2">
+            {line}
+          </T>
+        </Animated.View>
+      )}
     </View>
   );
 }
@@ -306,30 +308,30 @@ const ART_HEIGHT = 380;
 const TITLE_TEXT_CAP = 1.15;
 
 const st = StyleSheet.create({
-  top: { height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: space.s5, paddingRight: space.s2 },
+  top: { height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: space.s4, paddingRight: space.s2 },
   topLeft: { flexDirection: 'row', alignItems: 'center' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   brandMark: { width: 24, height: 24 },
   mark: { width: 96, height: 96 },
-  markRing: { position: 'absolute', top: -12, left: -12, right: -12, bottom: -12, borderRadius: radius.xl + 14, borderWidth: 2 },
-  brandText: { fontWeight: '700' },
+  markRing: { position: 'absolute', top: -12, left: -12, right: -12, bottom: -12, borderRadius: radius.full, borderWidth: 2 },
+  brandText: { fontWeight: '600' },
   round: { width: 44, height: 44, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   skip: { minWidth: 44, height: 44, paddingHorizontal: space.s3, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
-  head: { gap: space.s2 + 2, paddingHorizontal: space.s5 + space.s1, paddingTop: space.s5 },
-  body: { flex: 1, minHeight: 0, justifyContent: 'center', paddingHorizontal: space.s5, paddingTop: space.s5, paddingBottom: space.s2 },
-  art: { flex: 1, maxHeight: ART_HEIGHT, borderRadius: radius.xl, overflow: 'hidden', justifyContent: 'center', gap: space.s3, padding: space.s5 },
+  head: { gap: space.s3, paddingHorizontal: space.s4, paddingTop: space.s4 },
+  body: { flex: 1, minHeight: 0, justifyContent: 'center', paddingHorizontal: space.s4, paddingTop: space.s4, paddingBottom: space.s2 },
+  art: { flex: 1, maxHeight: ART_HEIGHT, borderRadius: radius.xl, overflow: 'hidden', justifyContent: 'center', gap: space.s3, padding: space.s4 },
   fit: { flex: 1, justifyContent: 'center' },
   glowA: { position: 'absolute', width: 170, height: 170, top: -40, right: -30, borderRadius: radius.full, opacity: 0.9 },
   glowB: { position: 'absolute', width: 120, height: 120, bottom: -30, left: -20, borderRadius: radius.full, opacity: 0.6 },
   surface: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingVertical: space.s3, paddingHorizontal: space.s3 + 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingVertical: space.s3, paddingHorizontal: space.s4 },
   rowText: { flex: 1 },
   regular: { fontWeight: '400' },
   tile: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   chipWrap: { alignSelf: 'center' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 36, paddingVertical: space.s1, paddingHorizontal: space.s3 + 2, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 36, paddingVertical: space.s1, paddingHorizontal: space.s4, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth },
   chipText: { flexShrink: 1 },
-  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, height: 6 },
+  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, height: 6 },
   dot: { height: 6, borderRadius: radius.full },
-  foot: { paddingHorizontal: space.s5, paddingTop: space.s3, gap: space.s4 },
+  foot: { paddingHorizontal: space.s4, paddingTop: space.s3, gap: space.s4 },
 });

@@ -13,7 +13,6 @@ import { space, type TextSize } from '../theme';
 import { Toggle } from '../ui/form';
 import { Group, Row, Screen, Seg, T, Toast, success, tap } from '../ui/kit';
 import { pcLine } from './HomeScreen';
-import { kstParts } from '../kst';
 import { FeedbackSheet } from './FeedbackSheet';
 import { NotifyScreen } from './NotifyScreen';
 
@@ -23,12 +22,6 @@ const HELP = {
 } as const;
 
 const open = (url: string) => () => void Linking.openURL(url).catch(() => {});
-
-/** 주간 한도가 다시 채워지는 날(한국 시간), 예: "12월 1일 월요일". */
-export function resetDay(ms: number): string {
-  const d = kstParts(ms);
-  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${'일월화수목금토'[d.getUTCDay()]}요일`;
-}
 
 export function SettingsScreen({
   onDone, onPair, onDevices, bioPreview, permPreview, usagePreview, sub: initialSub = null,
@@ -142,7 +135,6 @@ export function SettingsScreen({
             />
           )}
           {usage && <Row testID="settings-usage" label="이번 주 남은 대화" value={`${100 - usage.percent}%`} />}
-          {usage && <Row testID="settings-usage-reset" label="다시 채워지는 날" value={resetDay(usage.resetAt)} />}
         </Group>
 
         <Group title="도움말">

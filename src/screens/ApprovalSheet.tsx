@@ -121,11 +121,6 @@ export function ApprovalSheet({
   } else {
     footer = (
       <>
-        {state.armed && state.needsAck && (
-          <T v="sub" c="ink2" testID="sheet-ack-hint">
-            위 경고를 확인하면 승인할 수 있어요
-          </T>
-        )}
         <Actions>
           <Button
             kind="approve"
@@ -165,9 +160,11 @@ export function ApprovalSheet({
           onScroll={(e) => setBox((b) => ({ ...b, y: e.nativeEvent.contentOffset.y }))}
         >
           {notice}
-          <T v="sub" c={open && state.urgent ? 'attention' : 'ink2'} testID={open ? 'sheet-left' : undefined}>
-            {open ? `승인하면 바로 발급돼요. 남은 시간 ${mmss(state.leftMs)}` : 'PC가 홈택스에서 되읽은 값이에요.'}
-          </T>
+          {open && (
+            <T v="sub" c={state.urgent ? 'attention' : 'ink2'} testID="sheet-left">
+              {`남은 시간 ${mmss(state.leftMs)}`}
+            </T>
+          )}
           {open &&
             r.dups.map((d) => {
               const ok = acked.has(d.key);

@@ -1,5 +1,4 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { clock } from '../chat';
 import type { PcStatus } from '../net/pc';
 import { outLine } from '../net/pcWhy';
 import { atPortal, pcTurnOf, type RefuseReason, type RunView, type Step } from '../run';
@@ -11,8 +10,6 @@ import { Actions, ListCard } from '../ui/card';
 import { Button, Empty, Group, Row, Screen, T, tap, won } from '../ui/kit';
 import { SwipeAway } from '../ui/SwipeAway';
 import { CardApprove } from './CardApprove';
-
-const NB = ' ';
 
 const SECTION: Record<JobState, string> = {
   confirmStart: '시작할 일',
@@ -104,18 +101,14 @@ export function QueueScreen({ onDone, onConnection, onOpen, now = Date.now() }: 
   return (
     <Screen title="밀린 일" onBack={onDone} testID="queue" scroll={!empty} footer={footer}>
       {empty ? (
-        <Empty
-          testID="queue-empty"
-          title="밀린 일이 없어요"
-          sub={q.last ? `마지막으로 끝난 일은 ${q.last.title}예요. ${clock(q.last.finishedAt).replace(' ', NB)}에 끝났어요.` : '맡긴 일은 PC가 다 했어요.'}
-        />
+        <Empty testID="queue-empty" title="밀린 일이 없어요" />
       ) : (
         <>
           {groups.map((g) => {
             const open = g.jobs.filter((j) => !isClosedJob(j, g.state));
             if (!open.length) return null;
             return (
-              <Section key={g.state} title={`${SECTION[g.state]} ${open.length}건`} testID={`queue-${g.state}`}>
+              <Section key={g.state} title={SECTION[g.state]} testID={`queue-${g.state}`}>
                 {open.map((j) => (
                   <JobCard key={j.id} job={j} state={g.state} onAction={(a) => act(j, a)} />
                 ))}
@@ -125,7 +118,7 @@ export function QueueScreen({ onDone, onConnection, onOpen, now = Date.now() }: 
           {done.length > 0 && (
             <Section
               testID="queue-closed"
-              title={`발급 안 된 일 ${done.length}건`}
+              title="발급 안 된 일"
               right={
                 <Pressable
                   testID="queue-dismiss-all"
@@ -196,12 +189,13 @@ function JobCard({ job, state, onAction }: { job: Job; state: JobState; onAction
   const label = button?.key === 'approve' ? '승인하기' : button?.label;
   const side = approve ? (button?.key === 'redate' ? { key: 'cancel' as const, label: '취소' } : null) : button && label ? { key: button.key, label } : null;
 
+  const inCard = button?.key === 'approve' && job.id.startsWith('cmd-') && !!job.gate;
   const lineInk = attention ? 'attention' : state === 'approval' ? 'accent' : dim ? 'ink3' : 'ink2';
   return (
     <ListCard
       title={job.title}
-      amount={job.amount !== null ? won(job.amount) : null}
-      line={line}
+      amount={job.amount !== null && !inCard ? won(job.amount) : null}
+      line={inCard ? undefined : line}
       lineInk={lineInk}
       lineTestID={`job-${job.id}-line`}
       dim={dim}
@@ -211,7 +205,7 @@ function JobCard({ job, state, onAction }: { job: Job; state: JobState; onAction
       a11y={`${job.title}. ${line}`}
       a11yHint={isClosed ? '누르면 이유를 볼 수 있어요. 옆으로 밀면 치워져요' : '누르면 진행 화면을 열어요'}
     >
-      {button?.key === 'approve' && job.id.startsWith('cmd-') && job.gate ? (
+      {inCard && job.gate ? (
         <CardApprove job={job} gate={job.gate} onDetail={() => onAction('approve')} />
       ) : (
         ((approve && button) || side) && (
@@ -227,5 +221,5 @@ function JobCard({ job, state, onAction }: { job: Job; state: JobState; onAction
 
 const st = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.s1, gap: space.s2, minHeight: 28 },
-  headBtn: { borderRadius: radius.full, paddingHorizontal: space.s3, minHeight: 28, justifyContent: 'center' },
+  headBtn: { borderRadius: radius.full, paddingHorizontal: space.s3, minHeight: 44, justifyContent: 'center' },
 });

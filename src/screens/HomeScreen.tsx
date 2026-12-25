@@ -474,8 +474,8 @@ export interface Held {
   corners: Record<string, number>;
 }
 
-const PLUS = 38;
-const INPUT_PAD = 7;
+const PLUS = 44;
+const INPUT_PAD = 10;
 const PICKS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const BAR_H = 52;
 const ROW_H = 48;
@@ -522,8 +522,8 @@ function HoldOverlay({ held, onClose, onReact, onReply, onCopy }: { held: Held; 
 function CopyGlyph({ color }: { color: string }) {
   return (
     <View style={{ width: 18, height: 18 }}>
-      <View style={{ position: 'absolute', left: 0, top: 0, width: 12, height: 12, borderRadius: 3, borderWidth: 2, borderColor: color }} />
-      <View style={{ position: 'absolute', left: 5, top: 5, width: 12, height: 12, borderRadius: 3, borderWidth: 2, borderColor: color }} />
+      <View style={{ position: 'absolute', left: 0, top: 0, width: 12, height: 12, borderRadius: 4, borderWidth: 2, borderColor: color }} />
+      <View style={{ position: 'absolute', left: 5, top: 5, width: 12, height: 12, borderRadius: 4, borderWidth: 2, borderColor: color }} />
     </View>
   );
 }
@@ -593,9 +593,6 @@ function Intro({ onPair, onTour }: { onPair: () => void; onTour?: () => void }) 
     <ShownCard title="먼저 PC와 연결해 주세요" testID="unpaired">
       <T v="sub" c="ink2">
         PC의 {BRAND} 왼쪽 아래 [폰{'\u00A0'}연결]을 누르면 QR이 떠요. 이 폰으로 찍으면 끝나요.
-      </T>
-      <T v="sub" c="ink2">
-        연결하면 PC에 일을 시키고, 발급을 승인하고, 현금 매출을 보낼 수 있어요.
       </T>
       <Actions>
         <Button testID="go-pair" label="PC와 연결" onPress={onPair} />
@@ -922,7 +919,7 @@ function DraftCard({ card, openNow, draft, onIssue, cp, stale, edited, onEdit }:
         <Kv>
           <KvRow label="공급가액" value={won(a.supply)} />
           <KvRow label="부가세" value={won(a.tax)} />
-          <KvRow label="품목" value={val.item || '없음'} quiet={!val.item} />
+          {val.item && <KvRow label="품목" value={val.item} />}
           <KvRow label="합계" value={won(a.total)} total />
         </Kv>
       </ShownCard>
@@ -971,7 +968,7 @@ function DraftCard({ card, openNow, draft, onIssue, cp, stale, edited, onEdit }:
       </AmountEdit>
       <Kv>
         <KvRow label="작성일" value={dayLabel(kstDay())} testID="card-day" />
-        <KvRow label="받는 이메일" value={email ?? '없음'} quiet={!email} testID="card-email" />
+        {email && <KvRow label="받는 이메일" value={email} testID="card-email" />}
       </Kv>
       {(closed || stale) && (
         <T v="sub" c="attention" testID={closed ? 'card-closed' : 'card-stale'}>
@@ -1068,26 +1065,26 @@ const st = StyleSheet.create({
   bottomFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '50%' },
   fill: { flex: 1 },
   pcDot: { width: 8, height: 8, borderRadius: radius.full },
-  relink: { marginHorizontal: space.s5, marginBottom: space.s3 },
-  lines: { paddingHorizontal: space.s5, gap: space.s2, paddingBottom: space.s2 },
+  relink: { marginHorizontal: space.s4, marginBottom: space.s3 },
+  lines: { paddingHorizontal: space.s4, gap: space.s2, paddingBottom: space.s2 },
   pcLine: { minHeight: size.hit, flexDirection: 'row', alignItems: 'center', gap: space.s3, marginHorizontal: -space.s2, paddingHorizontal: space.s2, borderRadius: radius.md },
   newReplyWrap: { position: 'absolute', left: 0, right: 0, bottom: space.s3, alignItems: 'center' },
-  list: { paddingHorizontal: space.s5, paddingTop: space.s4, paddingBottom: space.s3 },
+  list: { paddingHorizontal: space.s4, paddingTop: space.s4, paddingBottom: space.s3 },
   row: { gap: space.s4, paddingTop: space.s4 },
   listEnd: { gap: space.s4, paddingTop: space.s4 },
-  chat: { paddingHorizontal: space.s5, paddingTop: space.s3, paddingBottom: space.s4, gap: space.s4, flexGrow: 1, justifyContent: 'flex-end' },
+  chat: { paddingHorizontal: space.s4, paddingTop: space.s3, paddingBottom: space.s4, gap: space.s4, flexGrow: 1, justifyContent: 'flex-end' },
   msg: { gap: space.s1, alignSelf: 'stretch' },
   follow: { marginTop: -(space.s4 - space.s1) },
   mine: { alignItems: 'flex-end' },
   theirs: { alignItems: 'flex-start' },
   /** 대화 카드 자리: 말풍선은 글 폭만큼 왼쪽, 오른쪽에 붙지만 카드는 종류와 상관없이 언제나 대화 폭을 다 쓴다(대표 11-24). */
   cardSlot: { alignSelf: 'stretch' },
-  typing: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 44, paddingHorizontal: 15, borderRadius: 22 },
+  typing: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 44, paddingHorizontal: 16, borderRadius: 24 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   reacted: { marginBottom: 12 },
-  reaction: { position: 'absolute', right: 4, bottom: -20, height: 28, minWidth: 38, paddingHorizontal: 8.5, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  reaction: { position: 'absolute', right: 4, bottom: -20, height: 28, minWidth: 38, paddingHorizontal: 8, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   reactionGlyph: { fontSize: 16, lineHeight: 18 },
-  bubble: { borderRadius: 22, minHeight: 44, maxWidth: '90%', paddingHorizontal: 15, paddingVertical: 11, justifyContent: 'center' },
+  bubble: { borderRadius: 24, minHeight: 44, maxWidth: '90%', paddingHorizontal: 16, paddingVertical: 12, justifyContent: 'center' },
   note: { flexDirection: 'row', gap: space.s2, alignItems: 'flex-start' },
   failed: { borderRadius: radius.lg, paddingHorizontal: space.s4, paddingVertical: space.s3, gap: space.s2 },
   replies: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s2 },
@@ -1099,13 +1096,13 @@ const st = StyleSheet.create({
   menu: { borderRadius: radius.lg, paddingVertical: space.s1, overflow: 'hidden' },
   menuRow: { minHeight: size.row, flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingHorizontal: space.s4, paddingVertical: space.s2 },
   plus: { width: PLUS, height: PLUS, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
-  send: { width: 32, height: 32, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },
+  send: { width: 44, height: 44, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   chip: { minHeight: size.hit, paddingHorizontal: space.s4, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   replyBar: { flexDirection: 'row', alignItems: 'center', gap: space.s2, borderRadius: radius.lg, paddingLeft: space.s4, paddingRight: space.s1, paddingVertical: space.s2 },
-  replyX: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  replyCtx: { borderRadius: 22, maxWidth: '90%', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24, marginBottom: -20 },
+  replyX: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  replyCtx: { borderRadius: 24, maxWidth: '90%', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24, marginBottom: -20 },
   pickBar: { position: 'absolute', height: BAR_H, flexDirection: 'row', alignItems: 'center', borderRadius: BAR_H / 2, paddingHorizontal: space.s1, gap: 2 },
-  pick: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  pick: { width: 44, height: 44, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   pickGlyph: { fontSize: 26, lineHeight: 32 },
   lifted: { maxWidth: undefined },
   holdMenu: { position: 'absolute', minWidth: 200, borderRadius: radius.lg, paddingVertical: space.s1, overflow: 'hidden' },

@@ -33,9 +33,6 @@ const KIND_GROUP: Array<{ kind: DocKind; title: string }> = [
   { kind: 'invoice', title: '세금계산서' },
 ];
 
-/** 증명서를 낸 곳. 지방세는 위택스, 나머지 앱이 떼는 증명서는 홈택스다. */
-const issuerOf = (it: DocItem): string => (/지방세/.test(it.name) ? '위택스' : /주민등록/.test(it.name) ? '정부24' : '홈택스');
-
 function Mark({ it }: { it: DocItem }) {
   const p = usePalette();
   return (
@@ -47,7 +44,7 @@ function Mark({ it }: { it: DocItem }) {
 
 const shownName = (name: string) => name.replace(/\.pdf$/i, '');
 
-const lineOf = (it: DocItem) => [kindOf(it.docType) === 'other' ? '직접 올림' : issuerOf(it), it.issuedOn ? fullDay(it.issuedOn) : null].filter(Boolean).join(', ');
+const lineOf = (it: DocItem) => (it.issuedOn ? fullDay(it.issuedOn) : '');
 
 /** 발급일의 달로 묶는다. 올해가 아니면 해를 붙인다. 날짜가 없는 문서는 맨 아래 제목 없는 묶음. */
 function groups(items: DocItem[], filter: Filter): Array<{ title?: string; items: DocItem[] }> {
@@ -146,7 +143,7 @@ export function DocsScreen({ preview }: { preview?: DocsPreview }) {
     <Screen title="문서함" shell testID="docs">
       <View style={{ gap: space.s3 }}>
         <SearchField value={query} onChange={setQuery} placeholder="문서 찾기" label="문서 찾기" testID="docs-search" />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.s5 }} contentContainerStyle={{ paddingHorizontal: space.s5 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.s4 }} contentContainerStyle={{ paddingHorizontal: space.s4 }}>
           <Seg options={FILTERS} value={filter} onChange={setFilter} testID="docs-filter" />
         </ScrollView>
       </View>

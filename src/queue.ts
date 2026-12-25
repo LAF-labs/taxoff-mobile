@@ -45,11 +45,6 @@ export interface Job {
   waitDay?: string;
 }
 
-export interface DoneJob {
-  title: string;
-  finishedAt: number;
-}
-
 const ORDER: JobState[] = ['confirmStart', 'approval', 'needPc', 'verify', 'running', 'entrusted', 'phoneWaiting', 'expired', 'done'];
 
 export type JobAction = 'cancel' | 'progress' | 'approve' | 'retry' | 'result' | 'dismiss' | 'redate';

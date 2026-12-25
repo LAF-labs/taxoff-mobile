@@ -15,7 +15,7 @@ export function AiConsent({ onYes, onClose }: { onYes: () => void; onClose: () =
       footer={
         <Actions>
           <Button label="동의하고 보내기" onPress={onYes} testID="ai-consent-yes" />
-          <Button kind="secondary" label="그만두기" onPress={onClose} testID="ai-consent-no" />
+          <Button kind="secondary" label="취소" onPress={onClose} testID="ai-consent-no" />
         </Actions>
       }
     >
