@@ -25,12 +25,6 @@ export function findByBizNo(all: Counterparty[], bizNo: string): Counterparty | 
   return d.length === 10 ? (all.find((c) => c.bizNo.replace(/\D/g, '') === d) ?? null) : null;
 }
 
-export interface IssuedToday {
-  counterpartyId: string;
-  total: number;
-  at: number;
-}
-
 export type VatMode = 'excl' | 'incl';
 
 export interface Amounts {
@@ -64,10 +58,6 @@ export function searchCounterparties(all: Counterparty[], q: string): Counterpar
   const digits = q.replace(/\D/g, '');
   const named = new Set(findIn(all, q, (c) => [c.name]));
   return all.filter((c) => named.has(c) || (digits.length >= 3 && c.bizNo.replace(/\D/g, '').includes(digits)));
-}
-
-export function findDuplicate(today: IssuedToday[], counterpartyId: string, total: number): IssuedToday | null {
-  return today.find((d) => d.counterpartyId === counterpartyId && d.total === total) ?? null;
 }
 
 export function orderedCounterparties(all: Counterparty[]): Counterparty[] {

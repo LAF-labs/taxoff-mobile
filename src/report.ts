@@ -313,7 +313,6 @@ export function topOf(r: Rank, n = 5): { rows: RankRow[]; rest: RankRow | null; 
   return { rows, rest: { name: '그 밖에', n: count, amount, share: r.total > 0 ? amount / r.total : 0 }, more: true };
 }
 
-/** 기간 글: "11월", "9월부터 11월", 해가 바뀌어도 달만("12월부터 11월") */
 /**
  * 리포트가 아직 없을 때 무엇을 말할지. PC가 켜져 있는데 "PC가 켜지면"이라고 하지 않는다(2026-11-26 실기기, PC 0.1.41).
  * off: PC가 꺼졌거나 연결 중이 아님. loading: 켜졌고 이번 연결의 사본을 기다림. pc_old: 사본을 보낸 PC가 리포트를 모름. not_made: PC가 리포트를 만들지 못함(PC 로그 main.phone_copy_report).

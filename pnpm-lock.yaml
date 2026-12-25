@@ -129,9 +129,6 @@ importers:
       react-native-web:
         specifier: ~0.21.4
         version: 0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      toqr:
-        specifier: 0.1.1
-        version: 0.1.1
       typescript:
         specifier: ~6.0.3
         version: 6.0.3

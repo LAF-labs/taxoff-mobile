@@ -416,7 +416,6 @@ export function CaptureScreen({ onDone, preview }: { onDone: () => void; preview
           <CamSeg value={mode} onChange={setMode} />
         </View>
         <View style={st.shutterRow}>
-          {}
           <Pressable testID="capture-album" accessibilityRole="button" accessibilityLabel="앨범에서 고르기" onPress={() => void album()} disabled={phase === 'reading'} style={({ pressed }) => [st.side, pressed && { opacity: 0.6 }]}>
             <T v="subStrong" c="onCamera">
               앨범

@@ -168,21 +168,18 @@ function SplashCover({ cover, breath }: { cover: Animated.Value; breath: Animate
 }
 
 export function OnboardingStep({
-  step, onBack, onNext, onTour, art, title, body, action, testID,
-}: { step?: number; onTour?: () => void; onBack?: () => void; onNext?: () => void; art: ReactNode; title: string; body?: string; action: ReactNode; testID?: string }) {
+  step, onBack, onTour, art, title, body, action, testID,
+}: { step?: number; onTour?: () => void; onBack?: () => void; art: ReactNode; title: string; body?: string; action: ReactNode; testID?: string }) {
   const p = usePalette();
   const inset = useSafeAreaInsets();
   const back = useRef(onBack);
   back.current = onBack;
-  const fwd = useRef(onNext);
-  fwd.current = onNext;
   const pan = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 2 && (g.dx > 0 ? !!back.current : !!fwd.current),
+        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 2 && g.dx > 0 && !!back.current,
         onPanResponderRelease: (_, g) => {
           if (g.dx > 60 || (g.dx > 20 && g.vx > 0.5)) back.current?.();
-          else if (g.dx < -60 || (g.dx < -20 && g.vx < -0.5)) fwd.current?.();
         },
       }),
     [],

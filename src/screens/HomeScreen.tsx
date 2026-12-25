@@ -270,7 +270,6 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
 
   return (
     <SafeAreaView edges={['left', 'right']} style={[st.fill, { backgroundColor: p.canvas }]} testID="home">
-      {}
       <KeyboardAvoidingView style={st.fill} behavior="translate-with-padding">
         <FieldTouched.Provider value={fieldView.touched}>
         <View ref={frame} style={st.fill} onLayout={fieldView.later}>
@@ -1066,8 +1065,6 @@ const st = StyleSheet.create({
   fill: { flex: 1 },
   pcDot: { width: 8, height: 8, borderRadius: radius.full },
   relink: { marginHorizontal: space.s4, marginBottom: space.s3 },
-  lines: { paddingHorizontal: space.s4, gap: space.s2, paddingBottom: space.s2 },
-  pcLine: { minHeight: size.hit, flexDirection: 'row', alignItems: 'center', gap: space.s3, marginHorizontal: -space.s2, paddingHorizontal: space.s2, borderRadius: radius.md },
   newReplyWrap: { position: 'absolute', left: 0, right: 0, bottom: space.s3, alignItems: 'center' },
   list: { paddingHorizontal: space.s4, paddingTop: space.s4, paddingBottom: space.s3 },
   row: { gap: space.s4, paddingTop: space.s4 },

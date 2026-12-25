@@ -34,8 +34,7 @@ const iosVision: OcrEngine = {
   },
 };
 
-export function ocrEngine(enabled = true): OcrEngine {
-  if (!enabled) return none;
+export function ocrEngine(): OcrEngine {
   if (Platform.OS === 'ios' && SaxNative?.ocrAvailable()) return iosVision;
   return none;
 }
