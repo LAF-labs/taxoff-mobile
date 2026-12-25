@@ -16,7 +16,7 @@ export const RULES = {
   'raw-color': '색은 src/theme.ts 토큰으로만 쓴다.',
   'raw-type': '글자 크기는 src/theme.ts의 type으로만 쓴다.',
   'raw-radius': '모서리 값은 src/theme.ts의 radius로만 쓴다.',
-  'card-adhoc': '카드와 묶음 면(모서리 16, 22)을 화면에서 따로 짓지 않는다. src/ui/card.tsx의 Card, Kv와 kit의 Group을 쓴다.',
+  'card-adhoc': '카드와 묶음 면(모서리 16, 24)을 화면에서 따로 짓지 않는다. src/ui/card.tsx의 Card, Kv와 kit의 Group을 쓴다.',
   'button-adhoc': '단추 모양(폭, 면 색, 높이)을 화면에서 덧입히지 않는다. 단추 줄은 src/ui/card.tsx의 Actions가 정한다.',
   'gray-note': '묶음 아래 회색 설명 줄(Group note)을 더하지 않는다.',
   'part-dup': '공용 부품은 src/ui 안에 한 번만 정의한다. 같은 이름의 부품이 두 파일에 있으면 하나를 지운다.',

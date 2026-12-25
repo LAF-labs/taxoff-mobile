@@ -4,16 +4,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueue } from '../queueStore';
 import { useSession } from '../session';
 import { radius, space, usePalette } from '../theme';
-import { T, bigWon, tap } from '../ui/kit';
+import { T, tap } from '../ui/kit';
 import { DEFAULT_PREFS, runEvents, wakeOn, type RunEvent } from './events';
 import { cancelMoney, configureNotifications, notifyNow, onOpened } from './local';
-import { lastNotices, noticesOf } from './inbox';
 import type { Job } from '../queue';
-
-const newApprovals = (prev: readonly Job[], next: readonly Job[]): Job[] => {
-  const before = new Set(prev.filter((j) => j.gate && j.state === 'approval').map((j) => j.id));
-  return next.filter((j) => j.gate && j.state === 'approval' && !before.has(j.id));
-};
 
 const SHOW_MS = 6000;
 
@@ -47,17 +41,9 @@ export function NotifyHost({ onOpen, onMoney, onRunScreen, preview }: {
     void cancelMoney();
   }, []);
 
-  const notices = noticesOf(s.data.pcCopy);
-  useEffect(() => {
-    if (notices.length) void s.update((d) => ({ ...d, noticeLast: { ...d.noticeLast, ...lastNotices(undefined, noticesOf(d.pcCopy)) } }));
-  }, [notices.map((n) => `${n.id}|${n.text}`).join()]);
-
   useEffect(() => {
     const evs = runEvents(prev.current, q.jobs);
-    const asks = newApprovals(prev.current, q.jobs);
     prev.current = q.jobs;
-    const told = [...asks.map((j) => ({ k: 'gate' as const, text: `승인이 필요해요, ${j.title}${j.amount !== null ? ` ${bigWon(j.amount)}` : ''}` })), ...evs.map((e) => ({ k: e.kind === 'myTurn' ? ('gate' as const) : ('end' as const), text: `${e.title}, ${e.line}` }))];
-    if (told.length) void s.update((d) => ({ ...d, noticeLast: { ...d.noticeLast, ...Object.fromEntries(told.map((t) => [t.k, t.text])) } }));
     const shown = evs.filter((e) => (e.kind === 'myTurn' ? wakeOn(prefs) : prefs.run));
     const ev = shown[shown.length - 1];
     if (!ev) return;

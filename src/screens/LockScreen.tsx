@@ -138,7 +138,7 @@ function ErrBlock({ line, sub, detail, code }: { line: string; sub?: string; det
 
 const st = StyleSheet.create({
   fill: { flex: 1 },
-  mid: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.s4 + 2, paddingHorizontal: space.s5 + space.s1 },
+  mid: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.s4, paddingHorizontal: space.s4 },
   actions: { gap: space.s1 },
   err: { gap: space.s1, alignItems: 'center' },
 });

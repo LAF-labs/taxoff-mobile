@@ -119,7 +119,7 @@ describe('폰 월 리포트 사본 읽기(tex ADR-068 결정 8)', () => {
     const r = reportView(COPY, '2026-11', 1).ranks!;
     const top = topOf(r.ps);
     assert.deepEqual(top.rows.map((x) => x.name), ['거래처1', '거래처2', '거래처3', '거래처4', '거래처5']);
-    assert.deepEqual(top.rest, { name: '그 밖에 6곳', n: 7, amount: 3_000 + 2_000 + 1_000 + 900, share: 6_900 / 40_000 });
+    assert.deepEqual(top.rest, { name: '그 밖에', n: 7, amount: 3_000 + 2_000 + 1_000 + 900, share: 6_900 / 40_000 });
     assert.equal(top.more, true);
     assert.deepEqual(r.ps.rows[0]!.pm, COPY.pm![0]);
     assert.equal(r.ps.rows[0]!.left, 2_500);

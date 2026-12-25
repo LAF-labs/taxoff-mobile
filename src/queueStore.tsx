@@ -6,7 +6,7 @@ import { jobTimers } from './jobTimers';
 import { josa } from './ui/josa';
 import type { AttestState } from './approval';
 import type { ChatItem } from './chat';
-import { actionsFor, applyAction, startAll as startAllJobs, stateAt, type DoneJob, type Job, type JobAction, type NeedPcReason } from './queue';
+import { actionsFor, applyAction, startAll as startAllJobs, stateAt, type Job, type JobAction, type NeedPcReason } from './queue';
 import type { RunAction, RunView } from './run';
 import { pcAwayText } from './net/pcWhy';
 import type { Counterparty, VatMode } from './issue';
@@ -18,7 +18,6 @@ export interface ApprovalSettings {
 
 interface QueueStore {
   jobs: Job[];
-  last: DoneJob | null;
   act: (id: string, action: JobAction) => void;
   startAll: () => void;
   noteCmd: (jobId: string) => void;
@@ -67,9 +66,9 @@ export interface IssuePrefill {
 const Ctx = createContext<QueueStore | null>(null);
 
 export function QueueProvider({
-  initial = [], last = null, notes: initialNotes = [], approval: approvalProp, sheet = null, focus: initialFocus = null, counterparties: initialCps = [], pick = null, children,
+  initial = [], notes: initialNotes = [], approval: approvalProp, sheet = null, focus: initialFocus = null, counterparties: initialCps = [], pick = null, children,
 }: {
-  initial?: Job[]; last?: DoneJob | null; notes?: ChatItem[]; approval?: ApprovalSettings;
+  initial?: Job[]; notes?: ChatItem[]; approval?: ApprovalSettings;
   sheet?: string | null;
   focus?: string | null;
   counterparties?: Counterparty[];
@@ -111,7 +110,6 @@ export function QueueProvider({
   const store = useMemo<QueueStore>(
     () => ({
       jobs,
-      last,
       notes,
       addCard: (item) => setNotes((n) => [...n, item]),
       markSent: (itemId) => setNotes((n) => n.map((x) => (x.id === itemId && x.kind === 'msg' && x.card ? { ...x, card: { ...x.card, sent: true } } : x))),
@@ -250,7 +248,7 @@ export function QueueProvider({
         setSheetId(null);
       },
     }),
-    [jobs, last, notes, draftEdits, sheetId, simpleId, focusId, cps, pickId, prefill, approval, sess],
+    [jobs, notes, draftEdits, sheetId, simpleId, focusId, cps, pickId, prefill, approval, sess],
   );
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }

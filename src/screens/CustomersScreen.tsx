@@ -155,7 +155,7 @@ function ListView({ list, query: q0 = '', onOpen, onAdd, sheet }: { list: Custom
   const found = useMemo(() => searchCustomers(list, query), [list, query]);
   const t = query.trim();
   const groups = useMemo(() => {
-    if (sort === 'recent') return [{ label: `${list.length}곳`, items: byRecent(list) }];
+    if (sort === 'recent') return [{ label: '', items: byRecent(list) }];
     const out: Array<{ label: string; items: Customer[] }> = [];
     for (const c of byName(list)) {
       const g = firstSound(c.name);
@@ -190,7 +190,7 @@ function ListView({ list, query: q0 = '', onOpen, onAdd, sheet }: { list: Custom
       </View>
       {t ? (
         found.length ? (
-          <Group title={`${found.length}곳`} testID="customers-found">
+          <Group testID="customers-found">
             {found.map((c) => row(c, `found-${c.id}`, t))}
           </Group>
         ) : (
@@ -200,7 +200,7 @@ function ListView({ list, query: q0 = '', onOpen, onAdd, sheet }: { list: Custom
         )
       ) : (
         groups.map((g) => (
-          <Group key={g.label} title={g.label} testID="customers-all">
+          <Group key={g.label} title={g.label || undefined} testID="customers-all">
             {g.items.map((c) => row(c, c.id))}
           </Group>
         ))
@@ -260,7 +260,7 @@ function DetailView({
             {shown.map((r, i) => (
               <Row key={`${r.day}-${i}`} label={dayLabel(r.day)} value={r.total === null ? undefined : bigWon(r.total)} valueInk="ink" />
             ))}
-            {!more && issued.length > RECENT ? <Row label="모두 보기" value={`${issued.length}장`} onPress={() => setMore(true)} testID="customer-issued-all" /> : null}
+            {!more && issued.length > RECENT ? <Row label="모두 보기" onPress={() => setMore(true)} testID="customer-issued-all" /> : null}
           </Group>
       )}
     </Screen>
@@ -305,7 +305,6 @@ function EditView({ c, onBack, onSave }: { c: Customer; onBack: () => void; onSa
       title="수정"
       onBack={leave}
       backLabel="수정 그만두기"
-      backText={c.name}
       gap={space.s4}
       testID="customer-form"
       cta={<Button label="저장" onPress={() => void save()} disabled={!name.trim()} busy={busy} testID="customer-save" />}
@@ -355,8 +354,7 @@ function AddSheet({
   if (step === 'number') {
     return (
       <Sheet
-        title="거래처 추가"
-        step="1/2"
+        title="등록번호를 알려 주세요"
         onClose={onClose}
         preview={!!preview}
         testID="customer-add"
@@ -387,8 +385,7 @@ function AddSheet({
   }
   return (
     <Sheet
-      title="거래처 추가"
-      step="2/2"
+      title="상호를 알려 주세요"
       onBack={() => setStep('number')}
       onClose={onClose}
       preview={!!preview}

@@ -88,8 +88,6 @@ export interface AppData {
   /** 알림함에서 지운 알림(id|글). PC 사본에서 사라진 것은 다음 지우기 때 덜어 낸다. */
   inboxGone?: string[];
   noticeOff?: NoticeKind[];
-  /** 설정 > 알림 스위치 밑 글: 종류마다 마지막으로 받은 알림. */
-  noticeLast?: Partial<Record<NoticeKind | 'gate' | 'end', string>>;
 }
 
 export const emptyData = (): AppData => ({ v: 1, pair: null, ikTs: 0, lastSeenPc: null, cash: [], recent: [], queueSeq: 0, qbundleSeq: 0 });

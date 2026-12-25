@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Animated, Easing, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, TextInput } from 'react-native';
 import { PASS_CARRIERS, SIMPLE_APPS, simpleAppOf } from '../run';
 import { draftOf, stepOk, stepsOf, toId, type SimpleDraft, type SimpleStep } from '../simpleAuth';
 export { draftOf, type SimpleDraft, type SimpleStep } from '../simpleAuth';
@@ -87,29 +87,19 @@ export function SimpleAuthSheet({ remembered, failed, onSend, onClose, start }: 
     />
   );
 
-  const app = simpleAppOf(draft.provider);
   let body;
   let primary: { label: string; on: boolean; go: () => void } | null = null;
   if (step === 'confirm' && known) {
-    const a = simpleAppOf(known.provider);
     body = (
-      <View style={{ gap: space.s4 }}>
-        <T v="ask" role="header">
-          {`${josa(a?.name ?? '인증 앱', '으로', '로')} 승인 요청을 보낼까요?`}
-        </T>
-        <Kv>
-          <KvRow label="이름" value={known.name} />
-          <KvRow label="휴대폰" value={maskPhone(known.phone)} />
-        </Kv>
-      </View>
+      <Kv>
+        <KvRow label="이름" value={known.name} />
+        <KvRow label="휴대폰" value={maskPhone(known.phone)} />
+      </Kv>
     );
-    primary = { label: '승인 요청 보내기', on: true, go: () => onSend(known) };
+    primary = { label: '보내기', on: true, go: () => onSend(known) };
   } else if (step === 'app') {
     body = (
       <>
-        <T v="ask" role="header">
-          {ASK.app}
-        </T>
         {failed && (
           <T v="sub" c="attention" testID="simple-failed">
             방금 요청은 보내지 못했어요. 다시 골라 주세요.
@@ -119,33 +109,16 @@ export function SimpleAuthSheet({ remembered, failed, onSend, onClose, start }: 
       </>
     );
   } else if (step === 'carrier') {
-    body = (
-      <>
-        <T v="ask" role="header">
-          {ASK.carrier}
-        </T>
-        {pick(PASS_CARRIERS, draft.carrier, (code) => ({ ...draft, carrier: code }), 'simple-carrier')}
-      </>
-    );
+    body = pick(PASS_CARRIERS, draft.carrier, (code) => ({ ...draft, carrier: code }), 'simple-carrier');
   } else if (step === 'name' || step === 'birth' || step === 'phone') {
-    body = (
-      <>
-        {field(step)}
-        {step === 'phone' && (
-          <T v="sub" c="ink2">
-            {`${josa(app?.app ?? '인증 앱', '으로', '로')} 승인 요청이 가요`}
-          </T>
-        )}
-      </>
-    );
+    body = field(step);
     primary = { label: step === 'phone' ? '승인 요청 보내기' : '다음', on: stepOk(step, draft), go: () => next() };
   }
 
   const canBack = idx > 0 || (!!known && step !== 'confirm');
   return (
     <Sheet
-      title="간편인증"
-      step={idx >= 0 ? `${idx + 1}/${order.length}` : undefined}
+      title={step === 'confirm' ? `${josa(simpleAppOf((known ?? draft).provider)?.name ?? '인증 앱', '으로', '로')} 승인 요청을 보낼까요?` : ASK[step]}
       onBack={canBack ? back : undefined}
       onClose={onClose}
       inline

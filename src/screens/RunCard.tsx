@@ -7,7 +7,7 @@ import type { PcStatus } from '../net/pc';
 import { outLine } from '../net/pcWhy';
 import { actionFor, stateAt, type Job, type JobAction } from '../queue';
 import { useSession } from '../session';
-import { ACTION_LABEL, AUTH_APPS, STEPS, STOP_COPY, stepLabel, actionsOf, atPortal, chipOf, elapsed, groupApprovalNo, mmss, pcTurnOf, stepOf, type IssueResult, type RunAction, type RunView } from '../run';
+import { ACTION_LABEL, AUTH_APPS, STEPS, STOP_COPY, stepLabel, actionsOf, atPortal, chipOf, groupApprovalNo, mmss, pcTurnOf, stepOf, type IssueResult, type RunAction, type RunView } from '../run';
 import { space, usePalette } from '../theme';
 import { Actions, Card, Kv, KvRow, type CardKind } from '../ui/card';
 import { Button, Check, Chevron, StatusDot, T, success, won } from '../ui/kit';
@@ -16,8 +16,8 @@ import { AddressCard } from './AddressCard';
 import { CardApprove } from './CardApprove';
 import { statusLine } from './QueueScreen';
 
-
 const pcTurn = (r: RunView) => r.kind === 'myTurn' && (r.auth.method === 'pc' || (r.auth.method === 'simple' && !!r.auth.pc));
+const waitsOnPc = (r: RunView) => r.kind === 'running' && r.step === 'approve' && !!r.pcApproval;
 
 export function actionLabel(a: RunAction, r: RunView): string {
   if (a === 'openApp' && r.kind === 'myTurn' && r.auth.method === 'simple') return `${r.auth.app} 열기`;
@@ -81,21 +81,17 @@ export function RunCard({ job, now: fixedNow, compact, onOpen, onAction, onAppro
               {job.address}
             </T>
           )}
-          <View style={st.chipLine}>
-            <StatusDot tone={chip.tone} label={chip.label} busy={chip.busy} v="sub" />
-            {ticking &&
-              (r.kind === 'myTurn' && r.auth.method === 'simple' && r.auth.deadline !== undefined ? (
-                <T v="sub" c="attention" testID="run-left" style={{ fontVariant: ['tabular-nums'] }}>
-                  {r.auth.deadline > now ? `${mmss(r.auth.deadline - now)} 남았어요` : '시간이 지났어요'}
-                </T>
-              ) : compact ? null : (
-                <T v="sub" c="ink3" testID="run-elapsed">
-                  {elapsed(now - r.startedAt)}
-                </T>
-              ))}
+          {r.kind === 'running' && !waitsOnPc(r) && (compact ? <FoldSteps id={job.id} r={r} portal={job.portal} /> : <StepBar r={r} portal={job.portal} />)}
+          <View style={st.stateRow}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <StateLines r={r} portal={job.portal} />
+            </View>
+            {ticking && r.kind === 'myTurn' && r.auth.method === 'simple' && r.auth.deadline !== undefined && (
+              <T v="sub" c="attention" testID="run-left" style={{ fontVariant: ['tabular-nums'] }}>
+                {r.auth.deadline > now ? mmss(r.auth.deadline - now) : '시간이 지났어요'}
+              </T>
+            )}
           </View>
-          {r.kind !== 'refused' && !(r.kind === 'stopped' && (r.reason === 'pcStopped' || r.reason === 'appOld' || r.reason === 'notIssued' || r.reason === 'notIssuedAmend')) && (compact ? <FoldSteps id={job.id} r={r} portal={job.portal} /> : <StepBar r={r} portal={job.portal} />)}
-          <StateLines r={r} portal={job.portal} />
         </>
       )}
       {r.kind === 'done' && job.cert ? (
@@ -164,13 +160,13 @@ function FoldSteps({ id, r, portal }: { id: string; r: RunView; portal?: CertPor
         style={({ pressed }) => [st.foldRow, pressed && { opacity: 0.6 }]}
         testID="run-steps-toggle"
       >
-        <T v="sub" c="ink2" lines={1} style={{ flex: 1 }}>
-          {cur + 1}/{STEPS.length} <T v="subStrong">{stepLabel(STEPS[cur]!, portal)}</T>
-        </T>
+        <View style={{ flex: 1 }}>
+          <StatusDot busy label={stepLabel(STEPS[cur]!, portal)} v="sub" />
+        </View>
         <T v="meta" c="ink3">
-          {open ? '접기' : '단계 보기'}
+          {cur + 1}/{STEPS.length}
         </T>
-        <View style={{ marginTop: open ? 4 : -4 }}>
+        <View style={{ marginTop: open ? 4 : -4, marginLeft: space.s1 }}>
           <Chevron color={p.ink3} dir={open ? 'up' : 'down'} sizePx={7} />
         </View>
       </Pressable>
@@ -211,7 +207,7 @@ function StateLines({ r, portal }: { r: RunView; portal?: CertPortal }) {
   const p = usePalette();
   switch (r.kind) {
     case 'running':
-      return r.pcApproval && r.step === 'approve' ? (
+      return waitsOnPc(r) ? (
         <T v="sub" c="attention" testID="run-pc-approve">
           PC가 승인을 기다리고 있어요
         </T>
@@ -246,10 +242,8 @@ function StateLines({ r, portal }: { r: RunView; portal?: CertPortal }) {
       );
     case 'inDoubt':
       return (
-        <View style={{ gap: space.s1 }} testID="run-in-doubt">
-          <T v="sub" c="ink2">
-            발급됐는지 확인하고 있어요
-          </T>
+        <View testID="run-in-doubt">
+          <StatusDot busy label="발급됐는지 확인하고 있어요" v="sub" />
         </View>
       );
     case 'verify':
@@ -308,7 +302,7 @@ function EmailText({ value }: { value: string }) {
             .split(/(?<=\.)/)
             .filter(Boolean)
             .map((x, i) => (
-              <T key={i} v="meta" c="ink3" lines={1} style={st.nowrap}>
+              <T key={i} v="sub" lines={1} style={st.nowrap}>
                 {x}
               </T>
             ))}
@@ -339,15 +333,15 @@ function CardActions({ r, now, onAction, onOpen }: { r: RunView; now: number; on
 
 const st = StyleSheet.create({
   doneChip: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
-  chipLine: { flexDirection: 'row', alignItems: 'center', gap: space.s3, flexWrap: 'wrap' },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: space.s1 },
+  stateRow: { flexDirection: 'row', gap: space.s3 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: space.s1 },
   seg: { flex: 1, height: 4, borderRadius: 2 },
-  segCur: { height: 6, borderRadius: 3 },
+  segCur: { height: 6, borderRadius: 4 },
   nowrap: { flexShrink: 0, ...({ whiteSpace: 'nowrap', wordBreak: 'normal', overflowWrap: 'normal' } as object) },
   email: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '100%' },
   emailGroup: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '100%' },
   foldRow: { flexDirection: 'row', alignItems: 'center', gap: space.s1, minHeight: 32 },
   stepList: { gap: space.s2, paddingLeft: 2 },
   stepItem: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
-  stepDot: { width: 6, height: 6, borderRadius: 3 },
+  stepDot: { width: 6, height: 6, borderRadius: 4 },
 });

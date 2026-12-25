@@ -61,7 +61,7 @@ export function CashScreen({ onDone }: { onDone: () => void }) {
       title="현금 매출"
       onBack={onDone}
       testID="cash-screen"
-      footer={<Button testID="cash-save" label={existing ? '고쳐서 PC로 보내기' : '저장하고 PC로 보내기'} onPress={save} busy={busy} disabled={!text || !changed} />}
+      footer={<Button testID="cash-save" label={existing ? '고쳐서 PC로 보내기' : 'PC로 보내기'} onPress={save} busy={busy} disabled={!text || !changed} />}
     >
       <View style={{ gap: space.s4 }}>
         <View style={st.dayRow}>
@@ -101,10 +101,6 @@ export function CashScreen({ onDone }: { onDone: () => void }) {
           {err ? (
             <T v="meta" c="attention">
               {err}
-            </T>
-          ) : existing ? (
-            <T v="meta" c="ink3">
-              {`이미 ${won(existing.amount)}을 적었어요. 새 숫자로 바꿔요.`}
             </T>
           ) : null}
         </View>
@@ -153,7 +149,7 @@ function weekday(day: string): string {
 
 const st = StyleSheet.create({
   dayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  step: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  amount: { minHeight: 56, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: space.s4, flexDirection: 'row', alignItems: 'center', gap: space.s2 },
+  step: { width: 44, height: 44, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  amount: { minHeight: 52, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: space.s4, flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   input: { flex: 1, textAlign: 'right', paddingVertical: space.s3 },
 });

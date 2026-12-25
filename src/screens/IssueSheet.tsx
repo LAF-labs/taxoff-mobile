@@ -129,7 +129,7 @@ export function IssueSheet({ onClose, onPick, onCapture, counterparties: given, 
     body =
       all.length === 0 ? (
         <T v="sub" c="ink2" testID="issue-sheet-empty">
-          아직 거래처가 없어요. 상호와 등록번호를 적으면 바로 쓸 수 있어요
+          아직 거래처가 없어요
         </T>
       ) : (
         <>
@@ -143,7 +143,7 @@ export function IssueSheet({ onClose, onPick, onCapture, counterparties: given, 
               </Group>
             ) : (
               <T v="sub" c="ink2" testID="issue-sheet-none">
-                찾는 거래처가 없어요. 직접 입력해 주세요
+                찾는 거래처가 없어요
               </T>
             )}
           </ScrollView>
@@ -161,8 +161,7 @@ export function IssueSheet({ onClose, onPick, onCapture, counterparties: given, 
 
   return (
     <Sheet
-      title={step === 'cp' ? '어디에 발급할까요?' : '직접 입력'}
-      step={step === 'cp' ? undefined : step === 'name' ? '1/2' : '2/2'}
+      title={ASK[step]}
       onBack={step !== 'cp' ? back : undefined}
       onClose={onClose}
       inline

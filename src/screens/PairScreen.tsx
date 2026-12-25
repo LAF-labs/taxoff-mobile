@@ -18,7 +18,7 @@ import { Button, Notice, Screen, StatusDot, T, success } from '../ui/kit';
 import { STEP_PAIR } from '../ui/onboard';
 import { LinkedArt, PairArt } from '../ui/onboardArt';
 import { Sheet } from '../ui/sheet';
-import { OnboardingStep, StepHint } from './OnboardingScreen';
+import { OnboardingStep } from './OnboardingScreen';
 
 type Phase = 'scan' | 'warn' | 'switch' | 'working' | 'sas' | 'done' | 'failed';
 
@@ -185,11 +185,7 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
         body={`PC ${BRAND}에 뜬 QR을 비춰 주세요`}
         action={
           camera.granted ? (
-            DEV_LOCAL ? (
-              <Button testID="dev-qr" kind="secondary" label="개발: 더미 PC의 QR 받기" onPress={async () => void onQr(await devFetchQr())} />
-            ) : (
-              <StepHint testID="pair-hint">QR이 보이면 저절로 넘어가요</StepHint>
-            )
+            DEV_LOCAL && <Button testID="dev-qr" kind="secondary" label="개발: 더미 PC의 QR 받기" onPress={async () => void onQr(await devFetchQr())} />
           ) : (
             <Button testID="pair-camera" label={camera.label('카메라 켜기')} onPress={camera.open} />
           )
@@ -201,7 +197,7 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
 
   if (phase === 'scan') {
     return (
-      <Frame sheet={relink} step={1} title={relink ? '다시 연결' : 'PC와 연결'} onBack={onDone} backLabel="취소" scroll={false} testID="pair-scan">
+      <Frame sheet={relink} title={relink ? '다시 연결' : 'PC와 연결'} onBack={onDone} backLabel="취소" scroll={false} testID="pair-scan">
         {relink ? (
           <T v="body">PC의 [폰 연결]을 누르고 뜬 QR을 찍어 주세요.</T>
         ) : (
@@ -222,7 +218,7 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
         ) : (
           <View style={[st.scanner, relink && st.scannerFill, st.center, { backgroundColor: p.tint, gap: space.s4, padding: space.s6 }]}>
             <T v="sub" c="ink2" center>
-              QR을 찍으려면 카메라가 필요해요. 찍은 화면은 저장하지 않아요.
+              QR을 찍으려면 카메라가 필요해요
             </T>
             <Button small label={camera.label('카메라 허용')} onPress={camera.open} />
           </View>
@@ -236,21 +232,17 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
     return (
       <Frame
         sheet={relink}
-        step={1}
         title={relink ? '다시 연결' : 'PC와 연결'}
         footer={
           <>
-            <Button testID="warn-stop" label="중단" onPress={stop} />
+            <Button testID="warn-stop" label="취소" onPress={stop} />
             <Button testID="warn-continue" kind="quiet" label="내가 등록한 PC예요. 계속" onPress={() => pendingRef.current && setPhase(afterCheck(pendingRef.current))} />
           </>
         }
       >
         <View style={{ gap: space.s3 }}>
           <StatusDot tone="attention" label="오늘 등록된 PC예요" />
-          <T v="body">직접 등록한 PC가 아니면 여기서 중단하세요.</T>
-          <T v="sub" c="ink2">
-            중단하면 이 폰에 연결 정보를 남기지 않아요. 계정에 다른 기기가 있으면 그 기기와 메일로도 알려요.
-          </T>
+          <T v="body">직접 등록한 PC가 아니면 취소해 주세요.</T>
         </View>
       </Frame>
     );
@@ -258,13 +250,7 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
 
   if (phase === 'sas' && sas) {
     return (
-      <Frame sheet step={2} title={relink ? '다시 연결' : 'PC와 연결'} testID="pair-sas" onBack={onboarding?.onBack ?? onDone}>
-        <View style={{ gap: space.s2 }}>
-          <T v="strong">PC 화면에 이 숫자를 넣어 주세요</T>
-          <T v="sub" c="ink2">
-            넣으면 이 화면이 저절로 넘어가요.
-          </T>
-        </View>
+      <Frame sheet title="PC 화면에 이 숫자를 넣어 주세요" testID="pair-sas" onBack={onboarding?.onBack ?? onDone}>
         <View style={[st.sasBox, { backgroundColor: p.tint }]} accessible accessibilityLabel={`확인 숫자 ${sas.split('').join(' ')}`}>
           <T v="sas" testID="sas-code">
             {sas.slice(0, 3)} {sas.slice(3)}
@@ -275,24 +261,21 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
     );
   }
 
-
   if (phase === 'switch' && pendingRef.current) {
     const next = pendingRef.current.identity.desktopName ?? 'PC';
     return (
       <Frame
         sheet
-        title="다시 연결"
-        step={1}
+        title={`${next}로 바꿀까요?`}
         testID="pair-switch"
         onBack={stop}
         footer={
           <>
             <Button testID="switch-yes" label="바꾸기" onPress={() => pendingRef.current && void save(pendingRef.current)} />
-            <Button testID="switch-no" kind="quiet" label="그대로 두기" onPress={stop} />
+            <Button testID="switch-no" kind="quiet" label="취소" onPress={stop} />
           </>
         }
       >
-        <T v="strong">{next}로 바꿀까요?</T>
         <T v="sub" c="ink2">
           폰은 PC 하나와만 이어져요. 바꾸면 {prev?.desktopName ?? '지금 PC'}와는 끊겨요.
         </T>
@@ -312,7 +295,6 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
     return (
       <Frame
         sheet={relink}
-        step={1}
         title={relink ? '다시 연결' : 'PC와 연결'}
         footer={
           <>
@@ -337,28 +319,25 @@ export function PairScreen({ onDone, onReset, onboarding, previewPhase }: { onDo
   }
 
   return (
-    <Frame sheet step={2} title={relink ? '다시 연결' : 'PC와 연결'} onBack={onboarding?.onBack ?? onDone} testID="pair-working">
+    <Frame sheet title={relink ? '다시 연결' : 'PC와 연결'} onBack={onboarding?.onBack ?? onDone} testID="pair-working">
       <StatusDot busy label="PC와 연결하는 중" />
     </Frame>
   );
 }
 
-type FrameProps = { sheet: boolean; step?: number; title?: string; onBack?: () => void; backLabel?: string; footer?: ReactNode; scroll?: boolean; testID?: string; children: ReactNode };
+type FrameProps = { sheet: boolean; title?: string; onBack?: () => void; backLabel?: string; footer?: ReactNode; scroll?: boolean; testID?: string; children: ReactNode };
 
 /** 처음 연결은 화면, 다시 연결은 지금 화면 위 바텀시트. 단계는 시트 하나 안에서 내용만 바뀐다. */
-function Frame({ sheet, step, ...rest }: FrameProps) {
+function Frame({ sheet, ...rest }: FrameProps) {
   if (!sheet) return <Screen {...rest} />;
-  return <SheetFrame step={step} {...rest} />;
+  return <SheetFrame {...rest} />;
 }
 
-const RELINK_STEPS = 3;
-
-function SheetFrame({ step = 1, title, onBack, footer, testID, children }: Omit<FrameProps, 'sheet'>) {
+function SheetFrame({ title, onBack, footer, testID, children }: Omit<FrameProps, 'sheet'>) {
   const close = onBack ?? (() => undefined);
   return (
     <Sheet
       title={title ?? '다시 연결'}
-      step={`${step}/${RELINK_STEPS}`}
       onClose={close}
       inline
       a11yClose="다시 연결 닫기"
@@ -377,7 +356,7 @@ function RelinkDone({ onDone }: { onDone: () => void }) {
     return () => clearTimeout(t);
   }, [onDone]);
   return (
-    <SheetFrame step={3} title="다시 연결" testID="pair-done" footer={<Button label="확인" onPress={onDone} />}>
+    <SheetFrame title="다시 연결" testID="pair-done" footer={<Button label="확인" onPress={onDone} />}>
       <StatusDot tone="accent" label="다시 연결했어요" />
     </SheetFrame>
   );
@@ -391,7 +370,6 @@ function PairedScene({ onStart, onNotMine, account, pcName }: { onStart: () => v
     <OnboardingStep
       testID="pair-done"
       title="연결됐어요"
-      body="이제 폰에서 PC에 일을 시키고, 발급을 승인하고, 현금 매출을 보낼 수 있어요."
       action={
         <View style={st.doneActions}>
           <Button testID="pair-start" label="시작하기" onPress={onStart} />
@@ -410,10 +388,10 @@ const st = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   reticle: { position: 'absolute', top: '18%', left: '18%', right: '18%', bottom: '18%' },
   corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: '#fff' },
-  tl: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 10 },
-  tr: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 10 },
-  bl: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 10 },
-  br: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 10 },
+  tl: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 12 },
+  tr: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 12 },
+  bl: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 12 },
+  br: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 12 },
   doneActions: { gap: space.s1 },
   sasBox: { alignItems: 'center', paddingVertical: space.s7, borderRadius: radius.lg },
 });

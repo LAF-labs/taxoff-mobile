@@ -10,14 +10,15 @@ import { Chevron, T, tap } from './kit';
  * 리포트 화면은 이것과 card.tsx(Card, Kv, KvRow, Actions), kit의 Seg만 써서 짓는다.
  */
 
-/** 달 넘기기 줄(rp-month-row): ‹ 11월 › 40 단추 둘과 20/700 달, 오른쪽 PDF로 내보내기 40 단추. */
-export function MonthStep({ label, prev, next, onPdf, pdfBusy, testID = 'report-month' }: {
+/** 달 넘기기 줄(rp-month-row): ‹ 11월 › 44 단추 둘과 22/700 달, 오른쪽에 받은 때와 PDF로 내보내기 44 단추. */
+export function MonthStep({ label, prev, next, onPdf, pdfBusy, asOf, testID = 'report-month' }: {
   label: string;
   prev: { a11y: string; onPress: (() => void) | null };
   next: { a11y: string; onPress: (() => void) | null };
   /** 없으면 PDF 단추를 두지 않는다(만들 수 없는 기기) */
   onPdf?: () => void;
   pdfBusy?: boolean;
+  asOf?: string;
   testID?: string;
 }) {
   const p = usePalette();
@@ -46,39 +47,22 @@ export function MonthStep({ label, prev, next, onPdf, pdfBusy, testID = 'report-
         </T>
         {step('right', next)}
       </View>
-      {onPdf && (
-        <Pressable
-          testID="report-pdf"
-          accessibilityRole="button"
-          accessibilityLabel="PDF로 저장"
-          accessibilityState={{ busy: !!pdfBusy }}
-          disabled={pdfBusy}
-          onPress={onPdf}
-          style={({ pressed }) => [st.icon, (pressed || pdfBusy) && { opacity: 0.5 }]}
-        >
-          <Glyph kind="share" color={p.ink2} size={20} />
-        </Pressable>
-      )}
-    </View>
-  );
-}
-
-/** 막대 범례(rp-legend): 매출 진한 칸, 매입 옅은 칸. */
-export function Legend({ a, b }: { a: string; b: string }) {
-  const p = usePalette();
-  return (
-    <View style={st.legend} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {[
-        [a, p.dataSale],
-        [b, p.dataBuy],
-      ].map(([label, color]) => (
-        <View key={label} style={st.legendItem}>
-          <View style={[st.legendDot, { backgroundColor: color }]} />
-          <T v="sub" c="ink2">
-            {label}
-          </T>
-        </View>
-      ))}
+      <View style={st.monthEnd}>
+        {asOf && <T v="meta" c="ink3" style={st.asOf} testID="report-updated">{asOf}</T>}
+        {onPdf && (
+          <Pressable
+            testID="report-pdf"
+            accessibilityRole="button"
+            accessibilityLabel="PDF로 저장"
+            accessibilityState={{ busy: !!pdfBusy }}
+            disabled={pdfBusy}
+            onPress={onPdf}
+            style={({ pressed }) => [st.icon, (pressed || pdfBusy) && { opacity: 0.5 }]}
+          >
+            <Glyph kind="share" color={p.ink2} size={20} />
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
@@ -87,6 +71,7 @@ export interface TipRow {
   k: string;
   v: string;
   warn?: boolean;
+  color?: string;
 }
 
 /** 막대 위 고정 줄: 고른 달의 매출, 매입 합계만 작게(2026-11-26 대표). 막대와 제목을 덮지 않는다. */
@@ -97,6 +82,7 @@ export function Tip({ title, rows, testID }: { title?: string; rows: TipRow[]; t
       {title && <T v="label">{title}</T>}
       {rows.map((r) => (
         <View key={r.k} style={st.tipRow}>
+          {r.color && <View style={[st.legendDot, { backgroundColor: r.color }]} />}
           <T v="meta" c="ink3">
             {r.k}
           </T>
@@ -412,17 +398,17 @@ export function InfoMark({ color, size = 16 }: { color: string; size?: number })
 }
 
 const st = StyleSheet.create({
-  monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  monthRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
+  monthEnd: { flex: 1, minWidth: 124, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  asOf: { flexShrink: 1, textAlign: 'right' },
   month: { flexDirection: 'row', alignItems: 'center', gap: space.s1 },
   monthText: { paddingHorizontal: space.s1 },
   icon: { width: size.buttonSm, height: size.buttonSm, alignItems: 'center', justifyContent: 'center' },
-  legend: { flexDirection: 'row', gap: space.s4 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendDot: { width: 8, height: 8, borderRadius: radius.xs - 1 },
+  legendDot: { width: 8, height: 8, borderRadius: radius.xs },
   chartBox: { gap: space.s2 },
   tipRowAt: { alignSelf: 'stretch' },
   tip: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space.s3, paddingVertical: space.s2, paddingHorizontal: space.s3, borderRadius: radius.sm },
-  tipRow: { flexDirection: 'row', gap: space.s2 },
+  tipRow: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   plot: { flexDirection: 'row' },
   plotBody: { flex: 1, minWidth: 0 },
   chart: { flexDirection: 'row', alignItems: 'flex-end', gap: space.s2 },
@@ -432,10 +418,10 @@ const st = StyleSheet.create({
   colLabel: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   bars: { height: LABEL_H + BARS_H, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: space.s1 },
   bar: { width: 12 },
-  barTop: { borderTopLeftRadius: radius.xs + 1, borderTopRightRadius: radius.xs + 1 },
+  barTop: { borderTopLeftRadius: radius.xs, borderTopRightRadius: radius.xs },
   barDense: { width: 7 },
   rank: { gap: space.s3 },
-  rankRow: { gap: 6 },
+  rankRow: { gap: 8 },
   rankTop: { flexDirection: 'row', alignItems: 'center', gap: space.s3 },
   rankName: { flex: 1, minWidth: 0 },
   rankCount: { width: 36, textAlign: 'right' },
@@ -443,5 +429,5 @@ const st = StyleSheet.create({
   rankPct: { width: 44, textAlign: 'right' },
   track: { height: 6, borderRadius: radius.full, overflow: 'hidden' },
   fill: { height: 6, borderRadius: radius.full },
-  stack: { flexDirection: 'row', gap: 3, height: 12, borderRadius: radius.full, overflow: 'hidden' },
+  stack: { flexDirection: 'row', gap: 4, height: 12, borderRadius: radius.full, overflow: 'hidden' },
 });

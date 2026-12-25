@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactElem
 import { Animated, Easing, PanResponder, ScrollView, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import mark from '../../assets/splash-icon.png';
-import { TextCapContext, space, usePalette, useReducedMotion } from '../theme';
-import { Button, T } from '../ui/kit';
+import { TextCapContext, usePalette, useReducedMotion } from '../theme';
+import { Button } from '../ui/kit';
 import { FIRST_RUN_STEPS, OnbArt, OnbFit, OnbFoot, OnbHead, OnbTop } from '../ui/onboard';
 import { DocsArt, MoneyArt, SafeArt, TalkArt } from '../ui/onboardArt';
 
@@ -169,7 +169,7 @@ function SplashCover({ cover, breath }: { cover: Animated.Value; breath: Animate
 
 export function OnboardingStep({
   step, onBack, onNext, onTour, art, title, body, action, testID,
-}: { step?: number; onTour?: () => void; onBack?: () => void; onNext?: () => void; art: ReactNode; title: string; body: string; action: ReactNode; testID?: string }) {
+}: { step?: number; onTour?: () => void; onBack?: () => void; onNext?: () => void; art: ReactNode; title: string; body?: string; action: ReactNode; testID?: string }) {
   const p = usePalette();
   const inset = useSafeAreaInsets();
   const back = useRef(onBack);
@@ -201,19 +201,8 @@ export function OnboardingStep({
   );
 }
 
-export function StepHint({ children, testID }: { children: string; testID?: string }) {
-  return (
-    <View style={st.hint} testID={testID}>
-      <T v="sub" c="ink3" center>
-        {children}
-      </T>
-    </View>
-  );
-}
-
 const st = StyleSheet.create({
   fill: { flex: 1 },
   splashMark: { width: 96, height: 96 },
   cover: { alignItems: 'center', justifyContent: 'center' },
-  hint: { height: 56, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.s2 },
 });

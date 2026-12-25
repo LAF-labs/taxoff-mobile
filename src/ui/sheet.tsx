@@ -10,15 +10,15 @@ import { Button, Check, Chevron, Raised, T } from './kit';
 export const SHEET_TALL = 544;
 
 /**
- * 공용 시트(docs/design.md v3.0 "시트는 하나다", 기준판 .ph-sheet): 바닥에서 올라오는 overlay 면, 위 모서리 22, 손잡이,
- * 머리 줄(이전 단계, 아이콘, 제목과 단계 수, 닫기). 닫기 단추, 바깥 누르기, 아래로 끌기, 뒤로(안드로이드), Esc(웹)로 닫힌다.
+ * 공용 시트(docs/design.md v3.0 "시트는 하나다", 기준판 .ph-sheet): 바닥에서 올라오는 overlay 면, 위 모서리 24, 손잡이,
+ * 머리 줄(이전 단계, 아이콘, 제목, 닫기). 닫기 단추, 바깥 누르기, 아래로 끌기, 뒤로(안드로이드), Esc(웹)로 닫힌다.
  * 바닥 단추 줄(footer)은 키보드 위에 붙는다. 앱의 바닥 시트는 모두 이것 하나로 그린다(Modal을 화면에서 직접 쓰지 않는다).
  * height: 숫자면 그 높이로 고정(한 단계씩 묻는 입력), 'fit'이면 내용 높이(확인, 고르기).
  */
 export function Sheet({
-  title, kind, step, onBack, onClose, children, footer, testID, height = SHEET_TALL, preview, inline, a11yClose = '닫기',
+  title, kind, onBack, onClose, children, footer, testID, height = SHEET_TALL, preview, inline, a11yClose = '닫기',
 }: {
-  title: string; kind?: CardKind; step?: string; onBack?: () => void; onClose: () => void; children?: ReactNode; footer?: ReactNode; testID?: string; height?: number | 'fit';
+  title: string; kind?: CardKind; onBack?: () => void; onClose: () => void; children?: ReactNode; footer?: ReactNode; testID?: string; height?: number | 'fit';
   /** 갤러리: Modal 없이 그 자리에 그리고 올라오는 움직임도 없다. */
   preview?: boolean;
   /** 이미 앱 맨 위 층에 그리는 곳(알림 승인, 간편인증 같은 Host): Modal 없이 그 자리에 그린다. */
@@ -89,16 +89,9 @@ export function Sheet({
               </Pressable>
             )}
             {kind && <CardIcon kind={kind} />}
-            <View style={st.title}>
-              <T v="title" role="header" lines={1}>
-                {title}
-              </T>
-              {step && (
-                <T v="sub" c="ink3" testID={testID ? `${testID}-step` : undefined}>
-                  {step}
-                </T>
-              )}
-            </View>
+            <T v="ask" role="header" style={st.title}>
+              {title}
+            </T>
             <Pressable testID={testID ? `${testID}-close` : undefined} onPress={onClose} hitSlop={6} accessibilityRole="button" accessibilityLabel="닫기" style={[st.round, { backgroundColor: p.raisedTint }]}>
               <Glyph kind="close" color={p.ink2} size={14} />
             </Pressable>
@@ -153,19 +146,19 @@ export function ChoiceGrid({ choices, value, onPick, testID }: { choices: Readon
 
 const st = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s2 },
-  choice: { minHeight: 48, width: '31.5%', alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, paddingHorizontal: space.s2 },
+  choice: { minHeight: 52, width: '31%', alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, paddingHorizontal: space.s1 },
   choiceCheck: { position: 'absolute', top: 6, right: 8 },
-  sheet: { position: 'absolute', left: 0, right: 0, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: space.s2, paddingHorizontal: space.s5, gap: space.s4 },
+  sheet: { position: 'absolute', left: 0, right: 0, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: space.s2, paddingHorizontal: space.s4, gap: space.s4 },
   grip: { gap: space.s2 },
-  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: radius.full },
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 32 },
-  title: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: space.s1 + 2 },
-  round: { width: 32, height: 32, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: radius.full },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 44 },
+  title: { flex: 1, minWidth: 0 },
+  round: { width: 44, height: 44, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, minHeight: 0, gap: space.s4 },
   bodyFit: { flexShrink: 1, minHeight: 0, gap: space.s4 },
   footer: { gap: space.s2 },
   rows: { borderRadius: radius.lg, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingHorizontal: space.s4, paddingVertical: 10, minHeight: 52 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingHorizontal: space.s4, paddingVertical: 12, minHeight: 52 },
 });
 
 /**
@@ -216,7 +209,7 @@ export function ConfirmSheet({ title, body, yes, no, onYes, onNo, onClose, kind,
 export function PickRows<V extends string>({ groups, value, onPick, testID }: { groups: ReadonlyArray<{ label?: string; items: ReadonlyArray<{ value: V; label: string; hint?: string }> }>; value: V | null; onPick: (v: V) => void; testID?: string }) {
   const p = usePalette();
   return (
-    <View style={{ gap: space.s5 }} testID={testID}>
+    <View style={{ gap: space.s4 }} testID={testID}>
       {groups.map((g, gi) => (
         <View key={gi} style={{ gap: space.s2 }}>
           {g.label && (

@@ -12,14 +12,6 @@ export const NOTICE_TITLE: Record<NoticeKind, string> = {
   bank: '통장',
 };
 
-export const NOTICE_SAMPLE: Record<NoticeKind, string> = {
-  invoice: '지난달처럼 이번 달도 발급할까요?',
-  doc: '서류를 발급한 지 30일이 지났어요.',
-  recv: '기한이 지난 돈이 있어요.',
-  deposit: '누가 보냈는지 모르는 입금이 있어요.',
-  bank: '통장 내역을 못 받고 있어요.',
-};
-
 export const NOTICE_KINDS = Object.keys(NOTICE_TITLE) as NoticeKind[];
 
 const keyOf = (n: CopyNotice) => `${n.id}|${n.text}`;
@@ -34,12 +26,6 @@ export function dismiss(list: readonly CopyNotice[] | undefined, gone: readonly 
   const now = new Set((list ?? []).map(keyOf));
   const kept = (gone ?? []).filter((k) => now.has(k));
   return n ? [...kept, keyOf(n)] : [...now];
-}
-
-export function lastNotices(prev: Partial<Record<NoticeKind, string>> | undefined, list: readonly CopyNotice[] | undefined): Partial<Record<NoticeKind, string>> {
-  const out = { ...prev };
-  for (const n of [...(list ?? [])].sort((a, b) => a.at - b.at)) out[n.kind] = n.text;
-  return out;
 }
 
 export function whenLabel(at: number, now: number): string {

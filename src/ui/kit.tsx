@@ -78,7 +78,7 @@ export function Screen({
       {}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={footer && Platform.OS === 'ios' ? 'padding' : undefined} enabled={!!footer}>
       {scroll ? (
-        <KeyboardAwareScrollView enabled={!footer} bottomOffset={cta ? CTA_COVER : space.s5} contentContainerStyle={[st.content, top, !footer && { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
+        <KeyboardAwareScrollView enabled={!footer} bottomOffset={cta ? CTA_COVER : space.s4} contentContainerStyle={[st.content, top, !footer && { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
           {children}
         </KeyboardAwareScrollView>
       ) : (
@@ -187,7 +187,7 @@ export function Button({
       style={({ pressed }) => [
         st.btn,
         small && st.btnSm,
-        { backgroundColor: off ? (onCard && !small ? p.sunken : p.tint) : pressed ? pressedBg : bg },
+        { backgroundColor: off ? (onCard ? p.sunken : p.tint) : pressed ? pressedBg : bg },
         kind === 'approve' && pressed && !off && { opacity: 0.85 },
         kind === 'quiet' && { alignSelf: 'center', paddingHorizontal: space.s4 },
         style,
@@ -561,42 +561,42 @@ export function Toast({ text, onDone, testID }: { text: string; onDone: () => vo
 
 export const st = StyleSheet.create({
   toastWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  toast: { paddingHorizontal: space.s4 + 2, paddingVertical: 10, borderRadius: radius.full },
+  toast: { paddingHorizontal: space.s4, paddingVertical: 12, borderRadius: radius.full },
   header: { height: size.header, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.s2 },
   headerSide: { width: 72, justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center' },
   headerWide: { width: 120 },
   back: { width: size.hit, height: size.hit, alignItems: 'center', justifyContent: 'center' },
-  backText: { height: size.hit, flexDirection: 'row', alignItems: 'center', gap: space.s1, paddingLeft: space.s2 + 2, paddingRight: space.s2 },
+  backText: { height: size.hit, flexDirection: 'row', alignItems: 'center', gap: space.s1, paddingLeft: space.s3, paddingRight: space.s2 },
   textBtn: { height: size.hit, paddingHorizontal: space.s3, justifyContent: 'center' },
   cta: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  ctaRow: { paddingHorizontal: space.s5, gap: space.s2 },
-  content: { paddingHorizontal: space.s5, paddingTop: space.s3, paddingBottom: space.s6, gap: space.s6 },
-  footer: { paddingHorizontal: space.s5, paddingTop: space.s3, gap: space.s2, borderTopWidth: StyleSheet.hairlineWidth },
-  btn: { minHeight: size.button, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.s5 },
+  ctaRow: { paddingHorizontal: space.s4, gap: space.s2 },
+  content: { paddingHorizontal: space.s4, paddingTop: space.s3, paddingBottom: space.s6, gap: space.s6 },
+  footer: { paddingHorizontal: space.s4, paddingTop: space.s3, gap: space.s2, borderTopWidth: StyleSheet.hairlineWidth },
+  btn: { minHeight: size.button, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.s4 },
   btnSm: { minHeight: size.buttonSm, paddingHorizontal: space.s4 },
   group: { borderRadius: radius.lg, overflow: 'hidden' },
   sep: { height: StyleSheet.hairlineWidth, marginLeft: space.s4 },
   row: { minHeight: size.row, flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingHorizontal: space.s4, paddingVertical: space.s3 },
   rowWords: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.s3, rowGap: 2 },
   rowName: { flexGrow: 1, maxWidth: '100%' },
-  noteRow: { gap: 2, paddingHorizontal: space.s4, paddingVertical: space.s3 + 2 },
+  noteRow: { gap: 2, paddingHorizontal: space.s4, paddingVertical: space.s4 },
   noteHead: { flexDirection: 'row', alignItems: 'center', gap: space.s3 },
-  noteBody: { gap: 2, paddingLeft: 18 + space.s3 },
+  noteBody: { gap: 2, paddingLeft: 16 + space.s3 },
   noteNew: { width: 8, height: 8, borderRadius: radius.full },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  pill: { minHeight: 36, minWidth: 52, paddingHorizontal: space.s3, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
-  empty: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.s5, paddingHorizontal: space.s3, paddingBottom: space.s7 },
+  pill: { minHeight: 44, minWidth: 52, paddingHorizontal: space.s3, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  empty: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.s4, paddingHorizontal: space.s3, paddingBottom: space.s7 },
   notice: { borderRadius: radius.md, paddingVertical: space.s3, paddingHorizontal: space.s4 },
-  noticeRow: { flexDirection: 'row', alignItems: 'center', gap: space.s3 - 2, padding: space.s3 },
+  noticeRow: { flexDirection: 'row', alignItems: 'center', gap: space.s3, padding: space.s3 },
   reply: { minHeight: size.row, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.s4, paddingVertical: space.s3, flexDirection: 'row', alignItems: 'center', gap: space.s3 },
   ringBox: { width: 18, height: 18 },
   ring: { width: 18, height: 18, borderRadius: radius.full, borderWidth: 2.2 },
-  seg: { flexDirection: 'row', borderRadius: radius.full, padding: 3 },
+  seg: { flexDirection: 'row', borderRadius: radius.full, padding: 4 },
   segInline: { alignSelf: 'flex-start' },
   segFill: { alignSelf: 'stretch' },
-  segItem: { minHeight: 32, paddingHorizontal: 14, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  segItem: { minHeight: 36, paddingHorizontal: 16, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   segItemFill: { flex: 1, paddingHorizontal: 2 },
 });
 

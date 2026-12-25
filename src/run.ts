@@ -106,8 +106,8 @@ export const ACTION_LABEL: Record<RunAction, string> = {
   retryPrepare: '다시 준비',
   reserveOnPc: 'PC에서 열기 예약',
   resendAuth: '다시 요청',
-  retryCert: '인증서로 다시 시도',
-  simpleAuth: '간편인증으로 로그인',
+  retryCert: '인증서로 다시',
+  simpleAuth: '간편인증',
   simpleInfo: '정보 넣기',
   authDone: '승인했어요',
   checkIssued: '다시 확인',
@@ -200,14 +200,6 @@ export function actionsOf(r: RunView, now = Date.now()): RunAction[] {
 export function mmss(ms: number): string {
   const t = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-}
-
-export function elapsed(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  if (s < 60) return `${s}초`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return s % 60 ? `${m}분 ${s % 60}초` : `${m}분`;
-  return m % 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${Math.floor(m / 60)}시간`;
 }
 
 export function groupApprovalNo(no: string): string {

@@ -7,16 +7,15 @@ import { radius, space, usePalette } from '../theme';
 
 /**
  * 폰 틀: 아래 탭바 없이 왼쪽 위 더보기, 오른쪽 위 PC 상태(대화 화면만), 아래에 떠 있는 입력창.
- * ChatGPT iOS 캡처(393pt)를 재서 맞춘 값을 따른다(2026-11-24 대표 승인, 기준판 폰 화면).
- * 위 단추: 44, 화면 끝에서 16, 상태 막대 바로 아래. 입력창: 양옆 38, 높이 46, 홈 인디케이터 위 4. 맨 아래로 단추: 34, 입력창 위 14.
+ * 위 단추: 44, 화면 끝에서 16, 상태 막대 바로 아래. 입력창: 양옆 16, 높이 52, 홈 인디케이터 위 4. 맨 아래로 단추: 44, 입력창 위 16.
  */
 export const FLOAT_H = 44;
 /** 위 단추 줄이 차지하는 높이(상태 막대 아래). 본문 맨 위 여백으로 쓴다. */
 export const TOP_SPACE = space.s1 + FLOAT_H + space.s3;
-export const CAPSULE_H = 46;
-export const CAPSULE_SIDE = 38;
-export const DOWN_SIZE = 34;
-export const DOWN_GAP = 14;
+export const CAPSULE_H = 52;
+export const CAPSULE_SIDE = 16;
+export const DOWN_SIZE = 44;
+export const DOWN_GAP = 16;
 
 /** 더보기 메뉴와 오른쪽 위 PC 상태. 맨 위 화면이 같이 쓰고, PC 상태는 대화 화면만 보인다. */
 export interface ShellValue {
@@ -199,10 +198,10 @@ const st = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', gap: space.s2, paddingHorizontal: space.s4 },
   round: { width: FLOAT_H, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 7, right: 7, width: 8, height: 8, borderRadius: radius.full },
-  menuGlyph: { width: 18, gap: 5, alignItems: 'flex-start' },
+  menuGlyph: { width: 18, gap: 4, alignItems: 'flex-start' },
   menuLine: { height: 2, borderRadius: radius.full },
   downWide: { paddingLeft: space.s3, paddingRight: space.s4 },
   fade: { position: 'absolute', top: 0, left: 0, right: 0 },
-  capsule: { flexDirection: 'row', alignItems: 'flex-end', minHeight: CAPSULE_H, borderRadius: CAPSULE_H / 2, borderWidth: StyleSheet.hairlineWidth, paddingLeft: space.s1, paddingRight: 7, paddingVertical: (CAPSULE_H - 38) / 2, shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
+  capsule: { flexDirection: 'row', alignItems: 'flex-end', minHeight: CAPSULE_H, borderRadius: CAPSULE_H / 2, borderWidth: StyleSheet.hairlineWidth, paddingLeft: space.s1, paddingRight: space.s1, paddingVertical: (CAPSULE_H - 44) / 2, shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
   down: { minWidth: DOWN_SIZE, height: DOWN_SIZE, flexDirection: 'row', gap: space.s1, borderRadius: radius.full, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
 });
