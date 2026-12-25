@@ -136,8 +136,8 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
         </Notice>
       )}
 
-      <TotalCard title="매출" testID="report-sales" total={v.sales.total} prev={v.prev?.sales} comparable={v.prev?.comparable.sales} names={prevNames(v)} months={months} days={v.days} known={v.known.sales} trend={<Trend values={v.chart.map((c) => (c.future ? null : c.sales.total.amount))} labels={[monthText(v.chart[0]!), monthText(v.chart.at(-1)!)]} color={p.dataSale} tip={(i) => <MonthTip c={v.chart[i]!} side="sales" />} testID="report-sales-trend" />} />
-      <TotalCard title="매입" testID="report-purchase" total={v.purchase.total} prev={v.prev?.purchase} comparable={v.prev?.comparable.purchase} names={prevNames(v)} months={months} days={v.days} known={v.known.purchase} trend={<Trend values={v.chart.map((c) => (c.future ? null : c.purchase.total.amount))} labels={[monthText(v.chart[0]!), monthText(v.chart.at(-1)!)]} color={p.dataBuy} tip={(i) => <MonthTip c={v.chart[i]!} side="purchase" />} testID="report-purchase-trend" />} />
+      <TotalCard title="매출" testID="report-sales" total={v.sales.total} prev={v.prev?.sales} comparable={v.prev?.comparable.sales} names={prevNames(v)} months={months} days={v.days} known={v.known.sales} trend={<Trend key={`${v.chart[0]!.month}:${v.chart.length}`} values={v.chart.map((c) => (c.future ? null : c.sales.total.amount))} labels={[monthText(v.chart[0]!), monthText(v.chart.at(-1)!)]} color={p.dataSale} tip={(i) => <MonthTip c={v.chart[i]!} side="sales" />} testID="report-sales-trend" />} />
+      <TotalCard title="매입" testID="report-purchase" total={v.purchase.total} prev={v.prev?.purchase} comparable={v.prev?.comparable.purchase} names={prevNames(v)} months={months} days={v.days} known={v.known.purchase} trend={<Trend key={`${v.chart[0]!.month}:${v.chart.length}`} values={v.chart.map((c) => (c.future ? null : c.purchase.total.amount))} labels={[monthText(v.chart[0]!), monthText(v.chart.at(-1)!)]} color={p.dataBuy} tip={(i) => <MonthTip c={v.chart[i]!} side="purchase" />} testID="report-purchase-trend" />} />
       {v.vat && (
         <Section
           title={vatTitle(v.vat)}
