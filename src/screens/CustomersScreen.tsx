@@ -3,7 +3,7 @@ import { Alert, BackHandler, TextInput, View } from 'react-native';
 import { byName, byRecent, findCustomer, searchCustomers, type Customer } from '../book';
 import { validBizNo } from '../capture/parser';
 import { useCustomers } from '../customers';
-import { counterpartyOf, dayLabel } from '../net/pcCopy';
+import { chatCopyOf, counterpartyOf, dayLabel } from '../net/pcCopy';
 import type { Counterparty } from '../issue';
 import { useQueue } from '../queueStore';
 import { useSession } from '../session';
@@ -107,7 +107,7 @@ export function CustomersScreen({ go, onIssue, preview }: { go: (to: HomeRoute) 
     return (
       <DetailView
         c={current}
-        issued={(s.data.pcCopy?.issued ?? []).filter((r) => !!current.ref && r.ref === current.ref)}
+        issued={(chatCopyOf(s.data.pcCopy)?.issued ?? []).filter((r) => !!current.ref && r.counterpartyId === current.ref)}
         canEdit={customers.paired}
         onBack={() => setView({ at: 'list' })}
         onEdit={() => setView({ ...view, at: 'edit' })}
@@ -218,7 +218,7 @@ function ListView({ list, query: q0 = '', onOpen, onAdd, sheet }: { list: Custom
 
 function DetailView({
   c, issued, canEdit, onBack, onEdit, onIssue,
-}: { c: Customer; issued: Array<{ day: string; total: number | null }>; canEdit: boolean; onBack: () => void; onEdit: () => void; onIssue: () => void }) {
+}: { c: Customer; issued: Array<{ date: string; total: number | null }>; canEdit: boolean; onBack: () => void; onEdit: () => void; onIssue: () => void }) {
   const [more, setMore] = useState(false);
   const shown = more ? issued : issued.slice(0, RECENT);
   return (
@@ -258,7 +258,7 @@ function DetailView({
       {issued.length > 0 && (
           <Group title="최근 발급" testID="customer-issued">
             {shown.map((r, i) => (
-              <Row key={`${r.day}-${i}`} label={dayLabel(r.day)} value={r.total === null ? undefined : bigWon(r.total)} valueInk="ink" />
+              <Row key={`${r.date}-${i}`} label={dayLabel(r.date)} value={r.total === null ? undefined : bigWon(r.total)} valueInk="ink" />
             ))}
             {!more && issued.length > RECENT ? <Row label="모두 보기" value={`${issued.length}장`} onPress={() => setMore(true)} testID="customer-issued-all" /> : null}
           </Group>

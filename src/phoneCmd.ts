@@ -358,7 +358,7 @@ export function runViewOf(c: PhoneCmd, now = Date.now()): RunView | null {
           total: c.result?.total ?? 0,
           email: null,
           ...(c.result?.emailSent === undefined ? {} : { emailSent: c.result.emailSent }),
-          issuedAt: c.at ?? Date.now(),
+          issueDate: c.amend?.values.issueDate ?? c.req.day,
           doc: { name: `${c.amend ? '수정세금계산서' : '세금계산서'}_${c.cpName.replace(/\s+/g, '')}_${c.req.day.replace(/-/g, '')}.pdf`, issuedOn: c.req.day, uri: '' },
         },
       };

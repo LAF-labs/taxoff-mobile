@@ -25,7 +25,6 @@ interface QueueStore {
   add: (job: Job, note: string) => void;
   notes: ChatItem[];
   addCard: (item: ChatItem) => void;
-  markSent: (itemId: string) => void;
   draftEdits: ReadonlyMap<string, DraftEdit>;
   editDraft: (itemId: string, edit: DraftEdit) => void;
   approval: ApprovalSettings;
@@ -113,8 +112,7 @@ export function QueueProvider({
       jobs,
       last,
       notes,
-      addCard: (item) => setNotes((n) => [...n, item]),
-      markSent: (itemId) => setNotes((n) => n.map((x) => (x.id === itemId && x.kind === 'msg' && x.card ? { ...x, card: { ...x.card, sent: true } } : x))),
+      addCard: (item) => void (sess?.chat ? sess.chat.keep([item]) : setNotes((n) => [...n, item])),
       draftEdits,
       editDraft: (itemId, edit) => setDraftEdits((m) => new Map(m).set(itemId, edit)),
       approval,
@@ -128,7 +126,7 @@ export function QueueProvider({
         if (!j || !actionsFor(j, stateAt(j, now)).includes(action)) return;
         if (action === 'retry' && id.startsWith('cmd-')) {
           const cmdId = id.slice(4);
-          void sess?.update((d) => ({ ...d, cmds: (d.cmds ?? []).map((c) => (c.cmdId === cmdId ? reentrust(c, now) : c)) }));
+          void sess?.update((d) => ({ ...d, cmds: (d.cmds ?? []).map((c) => (c.cmdId === cmdId ? reentrust(c, now) : c)) })).then(() => sess.sync());
           return;
         }
         if (action === 'dismiss' && id.startsWith('cmd-')) {

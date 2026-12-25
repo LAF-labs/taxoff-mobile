@@ -78,7 +78,7 @@ export function useOfflineChat(): OfflineChatView {
   const send = useCallback(
     async (text: string, reply: ReplyTo | null = null, agreed = !!s.data.aiConsentAt) => {
       if (!chat || sending.current) return;
-      const replyTo = reply ? { replyTo: { text: reply.text, mine: reply.mine } } : {};
+      const replyTo = reply ? { replyTo: reply } : {};
       const vat = vatDefaultSaid(text);
       if (vat) {
         const at = Date.now();
@@ -136,11 +136,12 @@ export function useOfflineChat(): OfflineChatView {
       if (!chat || !n || n.kind !== 'note' || !n.failed?.retry || sending.current) return;
       const text = n.failed.retry;
       const prev = all[i - 1];
-      const gone = [noteId, ...(prev && prev.kind === 'msg' && prev.state === 'failed' ? [prev.id] : [])];
+      const mine = prev?.kind === 'msg' && prev.state === 'failed' ? prev : null;
+      const gone = [noteId, ...(mine ? [mine.id] : [])];
       setExtra((x) => x.filter((y) => !gone.includes(y.id)));
       setLog((l) => l.filter((y) => !gone.includes(y.id)));
       await chat.forget(gone);
-      await send(text);
+      await send(text, mine?.replyTo?.id ? { ...mine.replyTo, id: mine.replyTo.id } : null);
     },
     [chat, log, extra, send],
   );

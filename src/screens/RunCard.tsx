@@ -4,6 +4,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import type { CertPortal } from '@sax/chat-core';
 import { REJECT_LINE } from '../phoneCmd';
 import type { PcStatus } from '../net/pc';
+import { dayLabel } from '../net/pcCopy';
 import { outLine } from '../net/pcWhy';
 import { actionFor, stateAt, type Job, type JobAction } from '../queue';
 import { useSession } from '../session';
@@ -273,10 +274,9 @@ function ResultRows({ result, full }: { result: IssueResult; full: boolean }) {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
-  const d = new Date(result.issuedAt);
   return (
     <Kv>
-      <KvRow label="작성일" value={`${d.getMonth() + 1}월 ${d.getDate()}일`} />
+      <KvRow label="작성일" value={dayLabel(result.issueDate)} />
       {full && (
         <KvRow label="승인번호">
           <Pressable style={{ flexShrink: 1 }} onLongPress={() => void copy()} accessibilityRole="button" accessibilityLabel={`승인번호 ${result.approvalNo}`} accessibilityHint="길게 누르면 복사해요" testID="result-approval-no">

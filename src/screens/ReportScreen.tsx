@@ -200,8 +200,8 @@ function Report({ copy, copyAt, onMoney, onAsk, preview }: { copy: CopyReport; c
       {why && (
         <Section title={why.title} testID="report-why">
           <Kv>
-            {why.rows.map((x) => (
-              <KvRow key={x.label} label={x.label} value={`${x.delta > 0 ? '+' : '−'}${shortWon(Math.abs(x.delta))}`} />
+            {why.rows.map((x, i) => (
+              <KvRow key={i} label={x.label} value={`${x.delta > 0 ? '+' : '−'}${shortWon(Math.abs(x.delta))}`} />
             ))}
           </Kv>
           {onAsk && <Button kind="secondary" label="대화에서 더 묻기" onPress={() => onAsk(`${span} 매출이 ${prevNames(v).than}보다 왜 ${why.up ? '늘었는지' : '줄었는지'} 알려줘`)} testID="report-why-ask" />}
@@ -339,8 +339,8 @@ function MixCard({ title, slices, more, testID }: { title: string; slices: Slice
         <Donut parts={slices.map((x) => ({ share: x.amount, color: x.color }))} track={p.sunken} sizePx={144} />
       </View>
       <View style={{ gap: space.s1 }}>
-        {slices.map((x) => (
-          <Pressable key={x.label} disabled={!x.onPress} onPress={x.onPress} accessibilityRole={x.onPress ? 'button' : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 36 }}>
+        {slices.map((x, i) => (
+          <Pressable key={i} disabled={!x.onPress} onPress={x.onPress} accessibilityRole={x.onPress ? 'button' : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 36 }}>
             <View style={{ width: 8, height: 8, borderRadius: radius.xs, backgroundColor: x.color }} />
             <T v="sub" c="ink2" lines={1} style={{ flex: 1, minWidth: 0 }}>
               {`${x.label} ${Math.round((x.amount / sum) * 100)}%`}
