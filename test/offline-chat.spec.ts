@@ -253,7 +253,7 @@ describe('앱을 껐다 켜도 폰 대화가 남는다', () => {
   });
 
   it('첫 말보다 먼저 띄운 발급 카드는 말을 보낸 뒤에도, 다시 열어도 남는다', async () => {
-    const { first, reopen } = twoRuns([[message({ kind: 'said', text: '안녕하세요.', show: [], ask: null })]]);
+    const { first, reopen } = twoRuns([[message({ kind: 'ask', text: '무엇을 도와드릴까요?', show: [], ask: null })]]);
     await first.keep([{ kind: 'msg', id: 'issue-1', from: 'pc', via: 'phone', at: NOW - 60_000, card: { title: '한빛전자 세금계산서', rows: [] } }]);
     await first.send('안녕');
     assert.ok((await first.core.messages()).length > 0);
