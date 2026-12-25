@@ -120,7 +120,8 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
   const submitIssue = useIssueSubmit();
   const customers = useCustomers();
   const cpOf = (id: string): Counterparty | null => (id ? (customers.counterparties.find((c) => c.id === id) ?? null) : null);
-  const issueFrom = async (d: Draft, itemId: string): Promise<IssueSubmit> => {
+  const keepDraft = (it: MsgItem, d: Draft, sent?: true) => offline.update?.({ ...it, card: { ...it.card!, draft: d, ...(sent && { sent }) } });
+  const issueFrom = async (d: Draft, it: MsgItem): Promise<IssueSubmit> => {
     const cp = cpOf(d.counterpartyId) ?? (d.phone?.bizNo ? { id: '', name: d.phone.name, bizNo: d.phone.bizNo, issued: 0 } : null);
     if (!d.phone && !cp) {
       q.setPrefill({ amount: d.amount, vat: d.vat, item: d.item, draftId: d.id });
@@ -129,8 +130,8 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
     }
     const a = splitAmount(d.amount, d.vat === 'included' ? 'incl' : 'excl');
     if (a.supply <= 0) return 'sent';
-    const sent = await submitIssue({ cp, item: d.item ?? '', a, draftId: d.phone ? d.phone.draftId : d.id, itemId });
-    if (sent === 'sent' && d.phone) q.markSent(itemId);
+    const sent = await submitIssue({ cp, item: d.item ?? '', a, draftId: d.phone ? d.phone.draftId : d.id, itemId: it.id });
+    if (sent === 'sent') await keepDraft(it, d, true);
     return sent;
   };
   const entrustAmend = useEntrustAmend();
@@ -215,7 +216,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
     .filter((j) => j.id.startsWith('cmd-') && !carded.has(j.id))
     .map((j) => ({ kind: 'run', id: `run-${j.id}`, at: j.createdAt, jobId: j.id }));
   const entrusted = new Set(q.jobs.flatMap((j) => j.itemId ?? []));
-  const items = [...(chat ?? chatFromData(s.data)), ...q.notes, ...cmdRuns, ...mine, ...(chat && !phone ? [] : offline.items)]
+  const items = [...(chat ?? chatFromData(s.data)), ...q.notes.filter((n) => !offline.items.some((x) => x.id === n.id)), ...cmdRuns, ...mine, ...(chat && !phone ? [] : offline.items)]
     .flatMap((it) => (it.kind === 'msg' && it.card && entrusted.has(it.id) ? (it.text === undefined ? [] : [{ ...it, card: undefined }]) : [it]))
     .sort((a, b) => at(a) - at(b));
   const data = [...items].reverse();
@@ -330,7 +331,7 @@ export function HomeScreen({ go, chat, draft = '', phone, menu: menuOpen = false
                   {it.kind === 'run' ? (
                     <RunItem jobId={it.jobId} go={go} onDocs={onDocs} />
                   ) : (
-                    <Item it={it} newest={it.id === newestCard} group={bubbleGroup(items, i)} onRetry={(id) => void offline.retry(id)} retryOff={offline.busy} openDrafts={offline.openDrafts} onIssue={issueFrom} onAmend={offline.update ? amendFrom : undefined} onCert={offline.update ? certFrom : undefined} cpOf={cpOf} stale={s.pc === 'stale'} onHold={setHeld} onReply={canSend ? startReply : undefined} />
+                    <Item it={it} newest={it.id === newestCard} group={bubbleGroup(items, i)} onRetry={(id) => void offline.retry(id)} retryOff={offline.busy} openDrafts={offline.openDrafts} onIssue={issueFrom} onDraft={(it, d) => void keepDraft(it, d)} onAmend={offline.update ? amendFrom : undefined} onCert={offline.update ? certFrom : undefined} cpOf={cpOf} stale={s.pc === 'stale'} onHold={setHeld} onReply={canSend ? startReply : undefined} />
                   )}
                 </View>
               );
@@ -627,19 +628,20 @@ function RunItem({ jobId, go, onDocs }: { jobId: string; go: (to: HomeRoute) => 
   );
 }
 
+const STARTED = Date.now();
 const openedItems = new Set<string>();
 /** 자판이나 고르는 시트를 스스로 여는 것은 새로 온 카드 하나, 처음 한 번뿐이다. 화면에 다시 들어와 옛 카드까지 함께 그려질 때 옛 카드가 자판을 가져가면 다른 거래처에 금액이 들어간다. */
-function useOpenNow(id: string, newest: boolean): boolean {
-  const [open] = useState(() => newest && !openedItems.has(id));
+function useOpenNow(id: string, made: number, newest: boolean): boolean {
+  const [open] = useState(() => newest && made >= STARTED && !openedItems.has(id));
   useEffect(() => void openedItems.add(id), [id]);
   return open;
 }
 
-function Item({ it, newest, group, onRetry, retryOff, openDrafts, onIssue, onAmend, onCert, cpOf, stale, onHold, onReply }: { it: Exclude<ChatItem, { kind: 'run' }>; newest: boolean; group: { first: boolean; last: boolean }; onRetry: (noteId: string) => void; retryOff?: boolean; openDrafts?: ReadonlySet<string>; onIssue: OnIssue; onAmend?: OnAmend; onCert?: OnCert; cpOf: (id: string) => Counterparty | null; stale: boolean; onHold: (h: Held) => void; onReply?: (r: ReplyTo) => void }) {
+function Item({ it, newest, group, onRetry, retryOff, openDrafts, onIssue, onDraft, onAmend, onCert, cpOf, stale, onHold, onReply }: { it: Exclude<ChatItem, { kind: 'run' }>; newest: boolean; group: { first: boolean; last: boolean }; onRetry: (noteId: string) => void; retryOff?: boolean; openDrafts?: ReadonlySet<string>; onIssue: OnIssue; onDraft: (it: MsgItem, d: Draft) => void; onAmend?: OnAmend; onCert?: OnCert; cpOf: (id: string) => Counterparty | null; stale: boolean; onHold: (h: Held) => void; onReply?: (r: ReplyTo) => void }) {
   const p = usePalette();
   const q = useQueue();
   const bubble = useRef<ComponentRef<typeof Pressable>>(null);
-  const openNow = useOpenNow(it.id, newest);
+  const openNow = useOpenNow(it.id, at(it), newest);
   if (it.kind === 'merged') {
     return (
       <View style={st.mergedWrap} testID="chat-merged">
@@ -723,11 +725,14 @@ function Item({ it, newest, group, onRetry, retryOff, openDrafts, onIssue, onAme
             <Card
               card={it.card}
               openNow={openNow}
-              onIssue={(it.card.draft?.phone ? !it.card.sent : it.card.draft && (!openDrafts || openDrafts.has(it.card.draft.id))) ? (d) => onIssue(d, it.id) : undefined}
+              onIssue={(it.card.draft?.phone ? !it.card.sent : it.card.draft && (!openDrafts || openDrafts.has(it.card.draft.id))) ? (d) => onIssue(d, it) : undefined}
               cp={it.card.draft ? cpOf(it.card.draft.counterpartyId) : null}
               stale={stale}
               edited={q.draftEdits.get(it.id)}
-              onEdit={(e) => q.editDraft(it.id, e)}
+              onEdit={(e) => {
+                q.editDraft(it.id, e);
+                onDraft(it, { ...it.card!.draft!, amount: e.amount, vat: e.vat === 'incl' ? 'included' : 'separate', item: e.item });
+              }}
             />
           )}
         </View>
@@ -864,7 +869,8 @@ const ISSUE_FAILED: Record<Exclude<IssueSubmit, 'sent'>, string> = {
   save_failed: '폰에 저장하지 못해 맡기지 않았어요. 다시 눌러 주세요',
   no_counterparty: '거래처를 찾지 못해 맡기지 않았어요',
 };
-type OnIssue = (d: Draft, itemId: string) => Promise<IssueSubmit>;
+type MsgItem = Extract<ChatItem, { kind: 'msg' }>;
+type OnIssue = (d: Draft, it: MsgItem) => Promise<IssueSubmit>;
 type OnCardIssue = (d: Draft) => Promise<IssueSubmit>;
 type OnAmend = (it: Extract<ChatItem, { kind: 'msg' }>) => { change: (c: AmendState) => void; issue: (c: AmendState) => Promise<AmendIssue> };
 type OnCert = (it: Extract<ChatItem, { kind: 'msg' }>) => { change: (c: PhoneCertDraft) => void; issue: (c: PhoneCertDraft) => Promise<boolean> };

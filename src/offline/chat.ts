@@ -116,7 +116,7 @@ export class OfflineChat {
     const byId = new Map(all.map((m) => [m.id, m]));
     const mine = await this.loadReacts();
     const msgs = all.filter((m) => !m.hidden).map((m) => itemOf(m, byId)).filter(isShown).map((x) => (x.kind === 'msg' && mine[x.id] ? { ...x, myReaction: mine[x.id] } : x));
-    const first = msgs[0]?.at ?? 0;
+    const first = from === 0 ? 0 : (msgs[0]?.at ?? 0);
     return [...msgs, ...shown.filter((x) => x.at >= first)].sort((a, b) => a.at - b.at);
   }
 

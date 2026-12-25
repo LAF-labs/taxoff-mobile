@@ -42,7 +42,7 @@ export function RecordsScreen({ go, onHome, onDocs, phone }: { go: (to: HomeRout
   const fromCopy: Rec[] = (copy?.issued ?? [])
     .filter((r) => !r.amendOf)
     .map((r, i) => ({ key: r.approvalNo ?? `c${i}`, name: r.counterparty, day: r.date, total: r.total, state: amendStateText(r.amend), row: r, jobId: jobOf(r.approvalNo)?.id ?? null }));
-  const known = new Set(fromCopy.map((x) => x.key));
+  const known = new Set(copy?.issued?.map((r) => r.approvalNo));
   const fromPhone: Rec[] = done.flatMap((j) => {
     const r = j.run?.kind === 'done' ? j.run.result : null;
     if (!r || known.has(r.approvalNo)) return [];
