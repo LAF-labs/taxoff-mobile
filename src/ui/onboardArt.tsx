@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Animated, Image, StyleSheet, View } from 'react-native';
+import { Animated, Image, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import mark from '../../assets/splash-icon.png';
+import { platformName } from '../devices';
 import { radius, space, usePalette, useReducedMotion, type Palette } from '../theme';
 import { josa } from './josa';
 import { T } from './kit';
@@ -262,7 +263,7 @@ export function LinkedArt({ active, pcName, account }: { active: boolean; pcName
       <View style={[st.wire, { backgroundColor: p.line }]}>
         <Animated.View style={[st.flow, { backgroundColor: p.accent, transform: [{ translateX: at(flow, [0, 1], [-24, 60]) }] }]} />
       </View>
-      <Device kind="phone" name="이 폰" sub="iPhone" p={p} />
+      <Device kind="phone" name="이 폰" sub={platformName('mobile', Platform.OS)} p={p} />
       <Animated.View style={[st.ok, { backgroundColor: p.ink }, stamp(ok)]}>
         <Svg width={18} height={18} viewBox="0 0 24 24">
           <Path d="M6.5 12.5l3.6 3.6L17.5 8.7" fill="none" stroke={p.canvas} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />

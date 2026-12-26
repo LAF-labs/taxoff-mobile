@@ -52,7 +52,7 @@ interface DevicesView {
 }
 
 const DAY = 86_400_000;
-const platformName = (role: DeviceRole, platform: string): string => {
+export const platformName = (role: DeviceRole, platform: string): string => {
   const p = platform.toLowerCase();
   if (role === 'desktop') return p === 'darwin' || p === 'macos' || p === 'mac' ? 'Mac' : p === 'win32' || p === 'windows' ? 'Windows PC' : 'PC';
   return p === 'ios' ? 'iPhone' : p === 'android' ? 'Android 폰' : '폰';
