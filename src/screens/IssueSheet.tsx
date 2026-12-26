@@ -51,7 +51,7 @@ export function useRedraft(): (jobId: string) => void {
   const { counterparties } = useCustomers();
   return (jobId) => {
     const c = s.data.cmds?.find((x) => `cmd-${x.cmdId}` === jobId);
-    if (!c || c.title) return;
+    if (!c || c.fromPc) return;
     const added = c.req.newCounterparty;
     const cp = added ? findByBizNo(counterparties, added.bizNo) : counterparties.find((x) => x.id === c.req.counterpartyRef);
     const pick = cp ? { cp } : added ? { cp: null, name: added.name, bizNo: added.bizNo } : null;

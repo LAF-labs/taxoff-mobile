@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, View, type PanResponderGestureState } from 'react-native';
 import Svg, { Circle, Line as SvgLine, Path, Polyline } from 'react-native-svg';
 import { radius, size, space, usePalette, useReducedMotion } from '../theme';
@@ -135,6 +135,9 @@ export function BarChart({ cols, onPick, tip, label, step, testID = 'report-char
 }) {
   const p = usePalette();
   const still = useReducedMotion();
+  const on = cols.find((c) => c.on)?.key ?? null;
+  const [held, setHeld] = useState<{ key: string; on?: string | null } | null>(holding === null ? null : { key: holding });
+  useEffect(() => setHeld((h) => (!h || h.on === on ? h : h.on === undefined ? { ...h, on } : null)), [held, on]);
   const dense = cols.length > 6;
   const most = Math.max(1, ...cols.flatMap((c) => [c.a ?? 0, c.b ?? 0]));
   const h = (v: number | null) => Math.max(v ? 2 : 0, Math.round(((v && v > 0 ? v : 0) / most) * BARS_H));
@@ -169,8 +172,8 @@ export function BarChart({ cols, onPick, tip, label, step, testID = 'report-char
     }),
   ).current;
 
-  // 고른 달의 값이 늘 보인다(2026-11-28 대표: 축과 막대 위 숫자 대신 누르면 값)
-  const shown = (holding && cols.some((c) => c.key === holding) ? holding : cols.find((c) => c.on)?.key) ?? null;
+  // 누른 칸, 없으면 고른 달의 값이 늘 보인다(2026-11-28 대표: 축과 막대 위 숫자 대신 누르면 값)
+  const shown = held && (held.on === undefined || held.on === on) && cols.some((c) => c.key === held.key) ? held.key : on;
   return (
     <View style={st.chartBox}>
     {shown && <View style={st.tipRowAt}>{tip(shown)}</View>}
@@ -188,6 +191,7 @@ export function BarChart({ cols, onPick, tip, label, step, testID = 'report-char
             accessibilityState={{ selected: !!c.on }}
             onPress={() => {
               tap();
+              setHeld({ key: c.key });
               if (!c.on) onPick?.(c.key);
             }}
             style={st.col}

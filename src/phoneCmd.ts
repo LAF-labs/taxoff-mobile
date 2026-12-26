@@ -363,7 +363,7 @@ export function runViewOf(c: PhoneCmd, now = Date.now()): RunView | null {
         },
       };
     case 'stopped':
-      if (c.doubted) return { kind: 'stopped', step: 'verify', reason: c.amend || c.title ? 'notIssuedAmend' : 'notIssued', startedAt };
+      if (c.doubted) return { kind: 'stopped', step: 'verify', reason: c.amend || c.fromPc ? 'notIssuedAmend' : 'notIssued', startedAt };
       return { kind: 'stopped', step: 'prepare', reason: (c.code && STOP_BY_CODE[c.code]) || 'pcStopped', startedAt };
     case 'approve':
       if (approvedByPhone(c)) return { kind: 'running', step: 'issue', startedAt };
