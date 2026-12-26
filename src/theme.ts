@@ -142,8 +142,12 @@ export function usePalette(): Palette {
   return useColorScheme() === 'dark' ? dark : light;
 }
 
+let reduceMotion = false;
+AccessibilityInfo.isReduceMotionEnabled().then((v) => (reduceMotion = v), () => {});
+AccessibilityInfo.addEventListener('reduceMotionChanged', (v) => (reduceMotion = v));
+
 export function useReducedMotion(): boolean {
-  const [r, setR] = useState(false);
+  const [r, setR] = useState(reduceMotion);
   useEffect(() => {
     let live = true;
     AccessibilityInfo.isReduceMotionEnabled().then((v) => live && setR(v), () => {});

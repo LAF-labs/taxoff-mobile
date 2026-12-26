@@ -75,6 +75,7 @@ export default function App() {
     keysRef.current = null;
     setUnlocked(null);
     setTour(false);
+    setFirstPair(false);
     setStack(['tabs']);
     setTab('home');
   }, []);

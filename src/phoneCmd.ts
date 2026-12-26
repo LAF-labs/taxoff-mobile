@@ -363,7 +363,7 @@ export function runViewOf(c: PhoneCmd, now = Date.now()): RunView | null {
         },
       };
     case 'stopped':
-      if (c.doubted) return { kind: 'stopped', step: 'verify', reason: c.amend ? 'notIssuedAmend' : 'notIssued', startedAt };
+      if (c.doubted) return { kind: 'stopped', step: 'verify', reason: c.amend || c.fromPc ? 'notIssuedAmend' : 'notIssued', startedAt };
       return { kind: 'stopped', step: 'prepare', reason: (c.code && STOP_BY_CODE[c.code]) || 'pcStopped', startedAt };
     case 'approve':
       if (approvedByPhone(c)) return { kind: 'running', step: 'issue', startedAt };
@@ -373,7 +373,7 @@ export function runViewOf(c: PhoneCmd, now = Date.now()): RunView | null {
   }
 }
 
-export const canRetryCert = (c: PhoneCmd): boolean => !!c.turn && c.code === 'login.simple_auth' && !!c.runId && c.resumeAt === undefined;
+export const canRetryCert = (c: PhoneCmd): boolean => !!c.turn && (c.code === 'login.simple_auth' || !!c.code?.startsWith('login.simple_sent')) && !!c.runId && c.resumeAt === undefined;
 
 export function askRetryCert(c: PhoneCmd, now = Date.now()): PhoneCmd {
   return canRetryCert(c) ? { ...c, resumeAt: now, resumeSentAt: undefined } : c;
