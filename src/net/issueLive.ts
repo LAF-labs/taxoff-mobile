@@ -58,7 +58,8 @@ export async function driveCmds(ch: Ch, peerCaps: readonly string[], io: CmdIo, 
       bookIds.add(b.cmdId);
       try {
         ch.send('cmd.run', bookRun(b));
-      } catch {
+      } catch (e) {
+        if (ch.closed) throw e;
         await book.save((bs) => bs.map((x) => (x.cmdId === b.cmdId ? { ...x, failed: 'input_invalid' as const } : x)));
         continue;
       }

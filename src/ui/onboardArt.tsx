@@ -3,6 +3,7 @@ import { Animated, Image, StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import mark from '../../assets/splash-icon.png';
 import { radius, space, usePalette, useReducedMotion, type Palette } from '../theme';
+import { josa } from './josa';
 import { T } from './kit';
 import { OnbChip, OnbIcon, OnbRow, OnbSurface, rise, stamp, useCycle, useOnce, useSwing } from './onboard';
 
@@ -256,7 +257,7 @@ export function LinkedArt({ active, pcName, account }: { active: boolean; pcName
   const acct = useOnce(active, reduce, 550, 800);
   return (
     <View style={st.stackLink}>
-    <View style={st.link} accessible accessibilityLabel={`${pcName}와 이 폰이 연결됐어요`}>
+    <View style={st.link} accessible accessibilityLabel={`${josa(pcName, '과', '와')} 이 폰이 연결됐어요`}>
       <Device kind="pc" name={pcName} sub="PC" p={p} />
       <View style={[st.wire, { backgroundColor: p.line }]}>
         <Animated.View style={[st.flow, { backgroundColor: p.accent, transform: [{ translateX: at(flow, [0, 1], [-24, 60]) }] }]} />

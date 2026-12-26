@@ -53,14 +53,16 @@ export function Sheet({
   const drag = useRef(new Animated.Value(0)).current;
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const back = () => Animated.spring(drag, { toValue: 0, useNativeDriver: Platform.OS !== 'web' }).start();
   const pan = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderMove: (_, g) => drag.setValue(Math.max(0, g.dy)),
       onPanResponderRelease: (_, g) => {
         if (g.dy > 80 || g.vy > 0.6) closeRef.current();
-        else Animated.spring(drag, { toValue: 0, useNativeDriver: Platform.OS !== 'web' }).start();
+        back();
       },
+      onPanResponderTerminate: back,
     }),
   ).current;
 

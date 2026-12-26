@@ -51,8 +51,11 @@ export function useRedraft(): (jobId: string) => void {
   const { counterparties } = useCustomers();
   return (jobId) => {
     const c = s.data.cmds?.find((x) => `cmd-${x.cmdId}` === jobId);
-    const cp = c && counterparties.find((x) => x.id === c.req.counterpartyRef);
-    if (c && cp) q.addCard(issueCard({ cp }, { amount: c.req.supply, vat: 'separate', item: c.req.item }, vatDefaultOf(s.data.vatPref, s.data.pcCopy)));
+    if (!c || c.title) return;
+    const added = c.req.newCounterparty;
+    const cp = added ? findByBizNo(counterparties, added.bizNo) : counterparties.find((x) => x.id === c.req.counterpartyRef);
+    const pick = cp ? { cp } : added ? { cp: null, name: added.name, bizNo: added.bizNo } : null;
+    if (pick) q.addCard(issueCard(pick, { amount: c.req.supply, vat: 'separate', item: c.req.item }, vatDefaultOf(s.data.vatPref, s.data.pcCopy)));
   };
 }
 

@@ -135,12 +135,13 @@ export function BarChart({ cols, onPick, tip, label, step, testID = 'report-char
 }) {
   const p = usePalette();
   const still = useReducedMotion();
-  const [held, setHeld] = useState<string | null>(holding);
   const dense = cols.length > 6;
   const most = Math.max(1, ...cols.flatMap((c) => [c.a ?? 0, c.b ?? 0]));
   const h = (v: number | null) => Math.max(v ? 2 : 0, Math.round(((v && v > 0 ? v : 0) / most) * BARS_H));
 
   const x = useRef(new Animated.Value(0)).current;
+  const stillRef = useRef(still);
+  stillRef.current = still;
   const steps = useRef(step);
   steps.current = step;
   const horizontal = (g: PanResponderGestureState) => !!steps.current && Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5;
@@ -151,7 +152,7 @@ export function BarChart({ cols, onPick, tip, label, step, testID = 'report-char
       onMoveShouldSetPanResponderCapture: (_, g) => horizontal(g),
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, g) => {
-        if (still) return;
+        if (stillRef.current) return;
         // 끝 쪽으로는 조금만 따라온다
         const open = g.dx > 0 ? steps.current?.prev : steps.current?.next;
         x.setValue(open ? g.dx * 0.5 : g.dx * 0.15);
@@ -168,8 +169,8 @@ export function BarChart({ cols, onPick, tip, label, step, testID = 'report-char
     }),
   ).current;
 
-  // 누른 칸, 없으면 고른 달의 값이 늘 보인다(2026-11-28 대표: 축과 막대 위 숫자 대신 누르면 값)
-  const shown = (held && cols.some((c) => c.key === held) ? held : cols.find((c) => c.on)?.key) ?? null;
+  // 고른 달의 값이 늘 보인다(2026-11-28 대표: 축과 막대 위 숫자 대신 누르면 값)
+  const shown = (holding && cols.some((c) => c.key === holding) ? holding : cols.find((c) => c.on)?.key) ?? null;
   return (
     <View style={st.chartBox}>
     {shown && <View style={st.tipRowAt}>{tip(shown)}</View>}
@@ -187,7 +188,6 @@ export function BarChart({ cols, onPick, tip, label, step, testID = 'report-char
             accessibilityState={{ selected: !!c.on }}
             onPress={() => {
               tap();
-              setHeld(c.key);
               if (!c.on) onPick?.(c.key);
             }}
             style={st.col}
